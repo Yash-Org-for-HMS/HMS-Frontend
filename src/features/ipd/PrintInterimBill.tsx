@@ -128,7 +128,9 @@ export default function PrintInterimBill() {
             <MetaRow k="Name" v={<b>{a.patientName}</b>} />
             <MetaRow k="UHID / MRN" v={a.uhid} />
             <MetaRow k="Consultant" v={a.doctorName} />
-            <MetaRow k="Payer" v={PAYER_LABEL[a.payerType ?? "CASH"] ?? a.payerType} />
+            <MetaRow k="Payer" v={a.claim?.payerName || a.claim?.tpaName || (PAYER_LABEL[a.payerType ?? "CASH"] ?? a.payerType)} />
+            {a.claim?.policyOrCardNumber && <MetaRow k="Policy / card no" v={a.claim.policyOrCardNumber} />}
+            {a.claim?.claimNumber && <MetaRow k="Claim no" v={a.claim.claimNumber} />}
           </div>
           <div style={{ border: `1px solid ${LINE}`, borderRadius: 5, padding: "9px 11px" }}>
             <div style={{ fontSize: 10, fontWeight: 700, color: ACCENT, letterSpacing: 0.6, marginBottom: 5 }}>ADMISSION</div>

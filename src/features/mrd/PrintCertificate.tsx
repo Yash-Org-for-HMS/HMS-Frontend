@@ -1,3 +1,4 @@
+import { letterheadAddress } from "@/hooks/useLetterhead";
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Box, Typography, Divider } from "@mui/material";
@@ -89,7 +90,7 @@ export default function PrintCertificate() {
         <Box sx={{ flex: 1 }}>
           <Typography sx={{ fontSize: "16pt", fontWeight: 700 }}>{h?.hospitalName || "Hospital"}</Typography>
           {h?.branchName && <Typography sx={{ fontSize: "10.5pt", fontWeight: 700 }}>{h.branchName}</Typography>}
-          <Typography sx={{ fontSize: "9.5pt", color: "#555" }}>{[h?.addressLine1, h?.addressLine2, h?.city].filter(Boolean).join(", ")}</Typography>
+          <Typography sx={{ fontSize: "9.5pt", color: "#555" }}>{letterheadAddress(h)}</Typography>
           <Typography sx={{ fontSize: "9.5pt", color: "#555" }}>{[h?.officialPhone, h?.officialEmail].filter(Boolean).join(" · ")}</Typography>
         </Box>
       </Box>

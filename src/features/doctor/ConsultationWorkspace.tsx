@@ -7,7 +7,7 @@ import { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   Box, Grid, Typography, Paper,
-  Button, TextField, Divider, Avatar, IconButton, Tab, Tabs
+  Button, TextField, Divider, Avatar, IconButton, Tab, Tabs, Checkbox, FormControlLabel, Tooltip
 } from "@mui/material";
 import {
   ArrowBackRounded, CheckCircleRounded, SaveRounded, MonitorHeartRounded,
@@ -217,14 +217,18 @@ export default function ConsultationWorkspace() {
     }));
   };
 
+  // The visit-confirmation SMS goes out on completing unless unticked.
+  const [sendConfirmation, setSendConfirmation] = useState(true);
+
   const handleComplete = async () => {
     try {
       setCompleting(true);
       // Auto-save first (a reason is asked for if this amends a completed visit)
       await withConsultReason(askReason, (reason) => axiosInstance.post(`/doctor/consultation/appointments/${appointmentId}`, { ...form, reason }));
       
-      // Then mark complete
-      await axiosInstance.post(`/doctor/consultation/appointments/${appointmentId}/complete`);
+      // Then mark complete - and send the visit confirmation SMS if left ticked.
+      const done = await axiosInstance.post(`/doctor/consultation/appointments/${appointmentId}/complete`, { sendVisitConfirmation: sendConfirmation });
+      if (done.data?.sms) toast.info(done.data.sms);
       
       navigate("/doctor/queue");
     } catch (err: unknown) {
@@ -308,6 +312,13 @@ export default function ConsultationWorkspace() {
           >
             Save Draft
           </Button>
+          <Tooltip title="Sends the patient the visit confirmation SMS when you complete">
+            <FormControlLabel
+              sx={{ mr: 0 }}
+              control={<Checkbox size="small" checked={sendConfirmation} onChange={(e) => setSendConfirmation(e.target.checked)} />}
+              label={<Typography variant="body2">Send visit SMS</Typography>}
+            />
+          </Tooltip>
           <Button
             variant="contained"
             onClick={handleComplete}

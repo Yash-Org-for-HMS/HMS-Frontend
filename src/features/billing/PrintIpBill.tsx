@@ -113,6 +113,17 @@ export default function PrintIpBill() {
   const bed = adm?.bed;
   const totalPaid = paidTotal(inv);
   const totalRefunded = refundedTotal(inv);
+  // Who actually paid what. "Paid" used to add the deposit and the insurer's
+  // settlement in with the desk's takings, so a bill that also listed "Deposit
+  // applied" read as if the patient had paid twice, and an insurer-settled
+  // bill read as if the patient had paid it all.
+  const pays: Array<{ paidAmount: unknown; gatewayProvider?: string | null; payerType?: string | null }> = inv.Payment ?? [];
+  const sumOf = (keep: (x: (typeof pays)[number]) => boolean) => pays.filter(keep).reduce((s, x) => s + n(x.paidAmount), 0);
+  const fromDeposit = sumOf((x) => x.gatewayProvider === "DEPOSIT");
+  const byInsurer = sumOf((x) => x.payerType === "INSURER" || x.gatewayProvider === "CLAIM");
+  const atDesk = totalPaid - fromDeposit - byInsurer;
+  const claim = adm?.claim;
+  const insurerName = claim?.payerName || claim?.tpaName || null;
   const balance = n(inv.netAmount) - (totalPaid - totalRefunded);
   const patientAddress = p ? [p.addressLine1, p.addressLine2, p.city, p.district, p.state, p.postalCode].filter(Boolean).join(", ") : "";
   const bedLabel = bed ? [bed.wardName, bed.roomNumber ? `Room ${bed.roomNumber}` : null, bed.bedNumber ? `Bed ${bed.bedNumber}` : null, bed.roomClass].filter(Boolean).join(" · ") : "-";
@@ -164,11 +175,25 @@ export default function PrintIpBill() {
             <MetaRow k="Admitted" v={formatDateTime(adm?.admissionDate)} />
             <MetaRow k="Discharged" v={formatDateTime(adm?.dischargeDate)} />
             <MetaRow k="Ward/Bed" v={bedLabel} />
-            {dep && <MetaRow k="Deposit" v={`${inr(dep.available)} available`} />}
+            {dep && n(dep.available) > 0.005 && <MetaRow k="Deposit" v={`${inr(dep.available)} available`} />}
           </div>
         </div>
 
-        {/* ── Category summary strip ── */}
+        {/* ── Payer: insurer / TPA, policy and claim, for a stay someone else pays for ── */}
+        {claim && (
+          <div style={{ border: `1px solid ${LINE}`, borderRadius: 5, padding: "9px 11px", marginBottom: 14, display: "grid", gridTemplateColumns: "1fr 1fr", columnGap: 20 }}>
+            <div style={{ gridColumn: "1 / -1", fontSize: 10, fontWeight: 700, color: ACCENT, letterSpacing: 0.6, marginBottom: 5 }}>PAYER</div>
+            <MetaRow k="Insurer / scheme" v={insurerName || claim.schemeType || "-"} />
+            {claim.tpaName && claim.tpaName !== insurerName ? <MetaRow k="TPA" v={claim.tpaName} /> : <MetaRow k="Claim no" v={claim.claimNumber} />}
+            <MetaRow k="Policy / card no" v={claim.policyOrCardNumber || "-"} />
+            {claim.tpaName && claim.tpaName !== insurerName ? <MetaRow k="Claim no" v={claim.claimNumber} /> : <MetaRow k="Claim status" v={String(claim.status ?? "").replace(/_/g, " ").toLowerCase()} />}
+          </div>
+        )}
+
+        {/* ── Category summary strip. In the detailed view a bill of one or two
+            groups already shows each subtotal right below, so the strip only
+            repeats them - and on a short bill pushes the totals onto a 2nd page. ── */}
+        {(mode === "summary" || groups.length > 2) && (
         <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: mode === "summary" ? 0 : 14 }}>
           <thead>
             <tr>
@@ -192,6 +217,7 @@ export default function PrintIpBill() {
             {groups.length === 0 && <tr><td colSpan={5} style={{ ...td, textAlign: "center", color: "#9ca3af" }}>No charges on this bill</td></tr>}
           </tbody>
         </table>
+        )}
 
         {/* ── Detailed itemisation - each charge group its own section, dates within ── */}
         {mode === "detailed" && groups.map((g) => (
@@ -253,8 +279,9 @@ export default function PrintIpBill() {
           </div>
         ))}
 
-        {/* ── Totals panel ── */}
-        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 6, breakInside: "avoid" }}>
+        {/* ── Totals panel (and the footer, kept with it) ── */}
+        <div style={{ breakInside: "avoid" }}>
+        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 6 }}>
           <div style={{ width: 320, border: `1px solid ${LINE}`, borderRadius: 6, padding: "10px 14px" }}>
             <TotalRow k="Taxable value" v={inr(inv.grossAmount)} />
             {n(inv.discountAmount) > 0 && <TotalRow k="Discount" v={`- ${inr(inv.discountAmount)}`} color="#059669" />}
@@ -266,14 +293,16 @@ export default function PrintIpBill() {
             <div style={{ borderTop: `1px solid ${LINE}`, margin: "5px 0" }} />
             <TotalRow k="Net payable" v={inr(inv.netAmount)} bold big />
             <div style={{ borderTop: `1px dashed ${LINE}`, margin: "6px 0" }} />
-            {dep && n(dep.applied) > 0 && <TotalRow k="Deposit applied" v={`- ${inr(dep.applied)}`} color={SUB} />}
-            {totalPaid > 0 && <TotalRow k="Paid" v={`- ${inr(totalPaid)}`} color={SUB} />}
+            {fromDeposit > 0.005 && <TotalRow k="Advance (deposit) applied" v={`- ${inr(fromDeposit)}`} color={SUB} />}
+            {byInsurer > 0.005 && <TotalRow k={insurerName ? `Settled by ${insurerName}` : "Settled by insurer"} v={`- ${inr(byInsurer)}`} color={SUB} />}
+            {atDesk > 0.005 && <TotalRow k={fromDeposit > 0.005 || byInsurer > 0.005 ? "Paid by patient at the desk" : "Paid"} v={`- ${inr(atDesk)}`} color={SUB} />}
             {totalRefunded > 0 && <TotalRow k="Refunded" v={`+ ${inr(totalRefunded)}`} color="#8b5cf6" />}
             <TotalRow k={balance > 0.005 ? "Balance due" : "Balance / (Refundable)"} v={inr(balance)} bold color={balance > 0.005 ? "#dc2626" : "#059669"} />
           </div>
         </div>
 
         <BillFooter>Computer-generated tax invoice - no signature required. CGST/SGST as applicable.</BillFooter>
+        </div>
       </Box>
     </Box>
   );

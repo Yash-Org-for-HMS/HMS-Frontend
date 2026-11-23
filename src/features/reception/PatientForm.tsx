@@ -18,6 +18,8 @@ import {
   Autocomplete,
   ToggleButtonGroup,
   ToggleButton,
+  Checkbox,
+  FormControlLabel,
 } from "@mui/material";
 import {
   SaveRounded,
@@ -70,6 +72,9 @@ export default function PatientForm({ isModal = false, onSuccess, onCancel }: Pa
   const navigate = useNavigate();
   const { id } = useParams();
   const isEditing = Boolean(id);
+  // The welcome SMS (with the patient's UHID) goes out on registering unless
+  // the desk unticks it - nobody has to remember to send it afterwards.
+  const [sendWelcome, setSendWelcome] = useState(true);
 
   const [loading, setLoading] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -226,6 +231,12 @@ export default function PatientForm({ isModal = false, onSuccess, onCancel }: Pa
         const mrn = res.data.data.uhidNumber;
         setDirty(false);
         toast.success(`Patient registered! MRN: ${mrn}`);
+        // The patient is registered either way; the SMS reports its own outcome.
+        if (sendWelcome && formData.phone) {
+          axiosInstance.post(`/reception/notifications/patients/${patientId}/registration`)
+            .then((r) => toast.info(r.data?.message || "Welcome SMS sent"))
+            .catch((e) => toast.warning(getApiErrorMessage(e, "The welcome SMS could not be sent - send it from the patient's profile.")));
+        }
         if (isModal && onSuccess) {
           setTimeout(() => onSuccess(patientId, mrn), 1000);
         } else {
@@ -635,6 +646,13 @@ export default function PatientForm({ isModal = false, onSuccess, onCancel }: Pa
                 gap: 2,
               }}
             >
+              {!isEditing && (
+                <FormControlLabel
+                  sx={{ mr: "auto" }}
+                  control={<Checkbox checked={sendWelcome && !!formData.phone} disabled={!formData.phone} onChange={(e) => setSendWelcome(e.target.checked)} />}
+                  label={formData.phone ? `Send welcome SMS to ${formData.phone}` : "Send welcome SMS (add a phone number)"}
+                />
+              )}
               {isModal && onCancel && (
                 <Button
                   variant="outlined"

@@ -8,7 +8,8 @@ import {
   Button, Typography, Box, Alert,
   Divider, TextField, MenuItem, useTheme, alpha, IconButton
 } from "@mui/material";
-import { CheckCircleRounded, PointOfSaleRounded, ReceiptLongRounded, EditRounded } from "@mui/icons-material";
+import { CheckCircleRounded, PointOfSaleRounded, ReceiptLongRounded, EditRounded, PrintRounded } from "@mui/icons-material";
+import InvoiceViewDialog from "./InvoiceViewDialog";
 import ChangePriceDialog, { type PriceChange } from "./ChangePriceDialog";
 import { axiosInstance } from "@/api/axios";
 import HeartbeatLoader from "../HeartbeatLoader";
@@ -18,10 +19,10 @@ interface PointOfCarePOSProps {
   onClose: () => void;
   onSuccess: () => void;
   /**
-   * Fired the moment the payment is recorded, before the success animation.
-   * onSuccess runs behind a 2s delay so the receipt can be read, and callers
-   * were refreshing their data there - so a till showed a just-paid sale as
-   * unpaid for as long as the animation lasted.
+   * Fired the moment the payment is recorded, before the success screen.
+   * onSuccess runs only when the cashier presses Done, and callers were
+   * refreshing their data there - so a till showed a just-paid sale as unpaid
+   * for as long as the success screen stayed up.
    */
   onPaid?: () => void;
   patientId: string;
@@ -55,6 +56,7 @@ export default function PointOfCarePOS({ open, onClose, onSuccess, onPaid, patie
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
   const [receiptData, setReceiptData] = useState<any>(null);
+  const [showBill, setShowBill] = useState(false);
   // Price at billing: what the counter types per test (blank = keep the saved price).
   const [typed, setTyped] = useState<Record<string, string>>({});
   const openTests = item?.typedPrices ?? [];
@@ -159,11 +161,8 @@ export default function PointOfCarePOS({ open, onClose, onSuccess, onPaid, patie
       setSuccess(true);
       onPaid?.();
       
-      // Delay closing to show success animation
-      setTimeout(() => {
-        setSuccess(false);
-        onSuccess();
-      }, 2000);
+      // No auto-close: the counter hands the customer a bill, so the success
+      // screen stays until the cashier prints it or presses Done.
       
     } catch (err: unknown) {
       setError(getApiErrorMessage(err, "Payment processing failed. Please try again."));
@@ -179,16 +178,30 @@ export default function PointOfCarePOS({ open, onClose, onSuccess, onPaid, patie
   };
 
   if (success) {
+    const invoiceId: string | undefined = receiptData?.invoice?.invoiceId;
+    const done = () => { setSuccess(false); setShowBill(false); onSuccess(); };
     return (
-      <Dialog open={open} maxWidth="xs" fullWidth>
-        <DialogContent sx={{ textAlign: "center", py: 6 }}>
-          <CheckCircleRounded color="success" sx={{ fontSize: 80, mb: 2 }} />
-          <Typography variant="h5" fontWeight="700" color="success.main">Payment Successful!</Typography>
-          <Typography variant="body1" color="text.secondary" sx={{ mt: 1 }}>
-            Invoice #{receiptData?.invoice?.invoiceNumber} generated.
-          </Typography>
-        </DialogContent>
-      </Dialog>
+      <>
+        <Dialog open={open && !showBill} maxWidth="xs" fullWidth onClose={done}>
+          <DialogContent sx={{ textAlign: "center", pt: 6, pb: 3 }}>
+            <CheckCircleRounded color="success" sx={{ fontSize: 80, mb: 2 }} />
+            <Typography variant="h5" fontWeight="700" color="success.main">Payment Successful!</Typography>
+            <Typography variant="body1" color="text.secondary" sx={{ mt: 1 }}>
+              Invoice #{receiptData?.invoice?.invoiceNumber} generated.
+            </Typography>
+          </DialogContent>
+          <DialogActions sx={{ justifyContent: "center", pb: 3, gap: 1 }}>
+            {invoiceId && (
+              <Button variant="contained" startIcon={<PrintRounded />} onClick={() => setShowBill(true)} sx={{ textTransform: "none" }}>
+                Print bill
+              </Button>
+            )}
+            <Button variant="outlined" onClick={done} sx={{ textTransform: "none" }}>Done</Button>
+          </DialogActions>
+        </Dialog>
+        {/* The bill as it prints, with its own Print button; closing it finishes the sale screen. */}
+        {showBill && invoiceId && <InvoiceViewDialog open invoiceId={invoiceId} readOnly onClose={done} />}
+      </>
     );
   }
 

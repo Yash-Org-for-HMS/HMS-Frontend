@@ -293,7 +293,7 @@ export function BillTitleBar({ title, right }: { title: string; right?: ReactNod
 export function BillFooter({ children }: { children?: ReactNode }) {
   return (
     <div style={{
-      marginTop: 32, borderTop: "1px solid #e5e7eb", paddingTop: 8,
+      marginTop: 16, borderTop: "1px solid #e5e7eb", paddingTop: 8,
       display: "flex", justifyContent: "space-between", gap: 16,
       fontSize: 10, color: "#9ca3af",
     }}>

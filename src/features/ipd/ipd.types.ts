@@ -122,6 +122,11 @@ export interface StayPackageView {
 
 /** GET /ipd/admissions/:id - the row above plus everything discharge needs. */
 export interface AdmissionDetail extends AdmissionRow {
+  /** The stay's latest claim, for an insured or scheme stay (null for cash). */
+  claim?: {
+    claimNumber: string; policyOrCardNumber: string | null; tpaName: string | null;
+    schemeType: string | null; status: string; payerName: string | null; payerType: string | null;
+  } | null;
   bedSegments: BedSegment[];
   /** Bed charge for the whole stay, summed across segments. */
   estimatedBedCharge: Money;

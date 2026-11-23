@@ -4,6 +4,7 @@ import { useAutoPrint } from "@/utils/useAutoPrint";
 import type { LabOrderDetail, LabReportRow } from "./labOrders.types";
 import { formatDate, formatDateTime } from "@/utils/format";
 import { assetUrl } from "@/utils/assetUrl";
+import { letterheadAddress } from "@/hooks/useLetterhead";
 import { getApiErrorMessage } from "@/utils/apiError";
 import ErrorState from "@/components/ErrorState";
 import { Box, Typography, Table, TableBody, TableCell, TableHead, TableRow, Grid, Divider } from "@mui/material";
@@ -102,7 +103,7 @@ export default function PrintLabReport() {
               <Typography variant="subtitle2" sx={{ fontWeight: 700, color: "text.primary" }}>{order.hospital.branchName}</Typography>
             )}
             <Typography variant="body2" sx={{ color: "text.secondary", mt: 0.5 }}>
-              {order.hospital?.addressLine1} {order.hospital?.addressLine2 ? `, ${order.hospital.addressLine2}` : ""}
+              {letterheadAddress(order.hospital)}
             </Typography>
             {(order.hospital?.officialPhone || order.hospital?.officialEmail) && (
               <Typography variant="body2" sx={{ color: "text.secondary" }}>
@@ -173,6 +174,7 @@ export default function PrintLabReport() {
             <TableRow>
               <TableCell>Investigation</TableCell>
               <TableCell>Result</TableCell>
+              <TableCell>Unit</TableCell>
               <TableCell>Reference Range</TableCell>
               <TableCell>Remarks</TableCell>
             </TableRow>
@@ -187,7 +189,9 @@ export default function PrintLabReport() {
                   <TableCell sx={{ fontWeight: 600 }}>{report.labTest?.testName}</TableCell>
                   {/* L / H beside a result outside its normal range, as on any printed lab report. */}
                   <TableCell sx={{ fontWeight: 700 }}>{report.resultValue}{rangeFlag(report.resultValue, report.normalRange) ? ` ${rangeFlag(report.resultValue, report.normalRange)}` : ""}</TableCell>
-                  <TableCell>{report.normalRange}</TableCell>
+                  {/* A number without its unit is not a result: 11.2 of what. */}
+                  <TableCell>{report.labTest?.unit || "-"}</TableCell>
+                  <TableCell>{report.normalRange || report.labTest?.defaultNormalRange || "-"}</TableCell>
                   <TableCell sx={{ fontStyle: report.remarks ? "italic" : "normal" }}>
                     {report.remarks || "-"}
                   </TableCell>
@@ -202,8 +206,11 @@ export default function PrintLabReport() {
       <Box sx={{ mt: "auto", display: "flex", justifyContent: "flex-end", pt: 6 }}>
         <Box sx={{ textAlign: "center", width: "200px" }}>
           <Box sx={{ borderBottom: "1px solid rgba(0,0,0,0.5)", height: "40px", mb: 1 }}></Box>
-          <Typography variant="body2" sx={{ fontWeight: 600 }}>Verified By</Typography>
-          <Typography variant="caption" sx={{ color: "text.secondary" }}>Pathologist / Lab Technician</Typography>
+          {/* Who verified it and when - recorded at verification, so printed by name. */}
+          <Typography variant="body2" sx={{ fontWeight: 600 }}>{order.verifiedByName ? `Verified by ${order.verifiedByName}` : "Verified By"}</Typography>
+          <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>
+            {order.verifiedAt ? `Pathologist / Lab Technician · ${formatDateTime(order.verifiedAt)}` : order.verifiedByName ? "Pathologist / Lab Technician" : "Not yet verified - preliminary report"}
+          </Typography>
         </Box>
       </Box>
       

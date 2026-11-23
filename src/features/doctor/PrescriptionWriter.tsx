@@ -387,6 +387,16 @@ export default function PrescriptionWriter({ consultationId, patientId, patientA
     }
   };
 
+  // What the printout needs beyond the medicines: the prescriber's qualification
+  // and registration number (required on an Indian prescription) and the
+  // follow-up date. Fetched ahead so Print can open its window inside the click.
+  const { data: printInfo } = useQuery<{ qualification: string | null; registrationNumber: string | null; followUpDate: string | null }>({
+    queryKey: ["prescription-print-info", consultationId],
+    queryFn: async () => (await axiosInstance.get(`/doctor/prescription/consultations/${consultationId}/print-info`)).data.data,
+    enabled: !!consultationId,
+    staleTime: 0,
+  });
+
   const handlePrint = () => {
     if (items.length === 0) {
       toast.error("Add at least one medicine to print.");
@@ -477,10 +487,14 @@ export default function PrescriptionWriter({ consultationId, patientId, patientA
           ? `<div style="margin-top:16px;font-size:13px"><b>Instructions:</b><div style="margin-top:4px;color:#334155;white-space:pre-wrap">${esc(specialInstructions)}</div></div>`
           : ""}
 
+        ${printInfo?.followUpDate
+          ? `<div style="margin-top:14px;font-size:13px"><b>Follow-up:</b> ${esc(new Date(printInfo.followUpDate).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }))}</div>`
+          : ""}
         <div style="margin-top:48px;display:flex;justify-content:flex-end">
           <div style="text-align:center;min-width:220px">
             <div style="border-top:1px solid #94a3b8;padding-top:6px;font-weight:700">${esc(doctorName)}</div>
-            <div style="font-size:12px;color:#64748b">${esc(doctorRole)}</div>
+            <div style="font-size:12px;color:#64748b">${esc(printInfo?.qualification || doctorRole)}</div>
+            ${printInfo?.registrationNumber ? `<div style="font-size:12px;color:#64748b">Reg. No. ${esc(printInfo.registrationNumber)}</div>` : ""}
           </div>
         </div>
         <div style="margin-top:24px;font-size:10px;color:#94a3b8;text-align:center;border-top:1px dashed #cbd5e1;padding-top:8px">

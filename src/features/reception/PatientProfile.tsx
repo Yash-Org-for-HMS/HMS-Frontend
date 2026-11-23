@@ -1,3 +1,5 @@
+import SmsButton from "@/components/messaging/SmsButton";
+import { useLastSent } from "@/components/messaging/useLastSent";
 import { SEMANTIC, BRAND } from "@/styles/accents";
 import { DETAIL_PAGE_WIDTH } from "@/components/layout/pageWidth";
 import { getApiErrorMessage } from "@/utils/apiError";
@@ -13,7 +15,7 @@ import {
 import {
   EditRounded, ArrowBackRounded, BadgeRounded, CakeRounded, LocalPhoneRounded,
   EmailRounded, LocationOnRounded, WcRounded, BloodtypeRounded, ContactPhoneRounded,
-  WarningAmberRounded, CalendarTodayRounded, PersonRounded, NotificationsActiveRounded,
+  WarningAmberRounded, CalendarTodayRounded, PersonRounded,
   EventAvailableRounded, EventRepeatRounded, CallSplitRounded, LoginRounded,
   QrCode2Rounded, ReceiptLongRounded, MoreVertRounded, EventRounded,
   PaymentsRounded, AccountBalanceWalletRounded, VaccinesRounded, MedicalServicesRounded, HistoryRounded,
@@ -149,7 +151,8 @@ export default function PatientProfile(
   const [tab, setTab] = useState(requestedTab ? TAB_BY_NAME[requestedTab] ?? 0 : 0);
   const { isModuleEnabled } = useEnabledModules();
   const billingEnabled = isModuleEnabled("Billing");
-  const [notifProcessing, setNotifProcessing] = useState(false);
+  // When this patient was last sent the welcome SMS, shown on the SMS button.
+  const { data: lastSent } = useLastSent([id]);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [checkinId, setCheckinId] = useState<string | null>(null);
   const [idCardOpen, setIdCardOpen] = useState(false);
@@ -196,20 +199,6 @@ export default function PatientProfile(
       toast.error(getApiErrorMessage(err, "Failed to check in"));
     } finally {
       setCheckinId(null);
-    }
-  };
-
-  const handleSendWelcome = async () => {
-    setMenuAnchor(null);
-    try {
-      setNotifProcessing(true);
-      setSuccessMsg(null);
-      const res = await axiosInstance.post(`/reception/notifications/patients/${id}/registration`);
-      setSuccessMsg(res.data.message || "Welcome message queued");
-    } catch (err: unknown) {
-      toast.error(getApiErrorMessage(err, "Failed to send notification"));
-    } finally {
-      setNotifProcessing(false);
     }
   };
 
@@ -321,6 +310,12 @@ export default function PatientProfile(
                 Edit
               </Button>
             )}
+            {canEdit && (
+              <SmsButton
+                size="medium" patientId={id} lastSent={lastSent}
+                options={[{ kind: "REGISTRATION_WELCOME", label: "Welcome SMS", path: `/reception/notifications/patients/${id}/registration` }]}
+              />
+            )}
             <Tooltip title="More actions">
               <IconButton onClick={(e) => setMenuAnchor(e.currentTarget)} sx={{ border: "1px solid", borderColor: "divider", borderRadius: 2 }}>
                 <MoreVertRounded />
@@ -332,12 +327,6 @@ export default function PatientProfile(
                 <ListItemIcon><QrCode2Rounded fontSize="small" /></ListItemIcon>
                 <ListItemText>Print ID Card</ListItemText>
               </MenuItem>
-              {canEdit && (
-                <MenuItem onClick={handleSendWelcome} disabled={notifProcessing}>
-                  <ListItemIcon>{notifProcessing ? <HeartbeatLoader size={22} /> : <NotificationsActiveRounded fontSize="small" />}</ListItemIcon>
-                  <ListItemText>Send Welcome SMS</ListItemText>
-                </MenuItem>
-              )}
             </Menu>
           </Stack>
         </Box>

@@ -1,3 +1,5 @@
+import SmsButton from "@/components/messaging/SmsButton";
+import { useLastSent } from "@/components/messaging/useLastSent";
 import { useState, useMemo } from "react";
 import { getApiErrorMessage, apiErrorText } from "@/utils/apiError";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
@@ -10,7 +12,7 @@ import {
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import {
   AddRounded, SearchRounded, CancelRounded, CheckCircleRounded,
-  WarningAmberRounded, ReceiptRounded, NotificationsActiveRounded, ChecklistRounded,
+  WarningAmberRounded, ReceiptRounded,
   ChevronLeftRounded, ChevronRightRounded, CalendarMonthRounded,
   FilterAltRounded, EventRepeatRounded, EditCalendarRounded
 } from "@mui/icons-material";
@@ -146,14 +148,6 @@ export default function AppointmentsList({ readOnly = false }: { readOnly?: bool
   });
   const [processing, setProcessing] = useState(false);
   const [billingDialog, setBillingDialog] = useState<{ open: boolean, appt: any }>({ open: false, appt: null });
-  // Keyed by `${appointmentId}:${type}` so one row's send in flight doesn't
-  // disable another row's button, and a reminder in flight doesn't block a
-  // visit confirmation on the same appointment. Without this a double-click,
-  // or clicking again because the request felt slow, queued and sent the SAME
-  // message twice - each click hits the backend with nothing to say "one for
-  // this appointment is already on its way", so two real, separately-charged
-  // SMS went out for one click's worth of intent.
-  const [sendingNotification, setSendingNotification] = useState<string | null>(null);
 
   const [page, setPage] = useState(1);
   const debouncedSearch = useDebouncedValue(search.trim(), 300);
@@ -186,6 +180,8 @@ export default function AppointmentsList({ readOnly = false }: { readOnly?: bool
     placeholderData: keepPreviousData,
   });
   const appointments: any[] = listResponse?.data ?? [];
+  // When each patient on this page was last sent each SMS - one request.
+  const { data: lastSent } = useLastSent(appointments.map((a) => a.patientId));
   const totalPages: number = listResponse?.pagination?.totalPages ?? 1;
 
   const handleAction = async () => {
@@ -205,21 +201,6 @@ export default function AppointmentsList({ readOnly = false }: { readOnly?: bool
       toast.error(getApiErrorMessage(err, "Failed to process action"));
     } finally {
       setProcessing(false);
-    }
-  };
-
-  const handleSendNotification = async (apptId: string, type: 'reminder' | 'visit-confirmation') => {
-    const key = `${apptId}:${type}`;
-    if (sendingNotification === key) return; // already in flight - the disabled button should prevent this, but a queued click can still land
-    try {
-      setSendingNotification(key);
-      setSuccessMsg(null);
-      const res = await axiosInstance.post(`/reception/notifications/appointments/${apptId}/${type}`);
-      setSuccessMsg(res.data.message || "Notification queued");
-    } catch (err: unknown) {
-      toast.error(getApiErrorMessage(err, "Failed to send notification"));
-    } finally {
-      setSendingNotification(null);
     }
   };
 
@@ -434,20 +415,10 @@ export default function AppointmentsList({ readOnly = false }: { readOnly?: bool
                                 <CancelRounded fontSize="small" />
                               </IconButton>
                             </Tooltip>
-                            <Tooltip title="Send Reminder">
-                              <span>
-                                <IconButton
-                                  size="small"
-                                  disabled={sendingNotification === `${appt.appointmentId}:reminder`}
-                                  onClick={() => handleSendNotification(appt.appointmentId, 'reminder')}
-                                  sx={{ color: "text.secondary", "&:hover": { color: "#8b5cf6", bgcolor: "rgba(139,92,246,0.08)" } }}
-                                >
-                                  {sendingNotification === `${appt.appointmentId}:reminder`
-                                    ? <HeartbeatLoader size={16} />
-                                    : <NotificationsActiveRounded fontSize="small" />}
-                                </IconButton>
-                              </span>
-                            </Tooltip>
+                            <SmsButton
+                              patientId={appt.patientId} lastSent={lastSent}
+                              options={[{ kind: "APPOINTMENT_REMINDER", label: "Appointment reminder", path: `/reception/notifications/appointments/${appt.appointmentId}/reminder` }]}
+                            />
                           </>
                         )}
                         {/* A checked-in patient who leaves before being seen, or a
@@ -480,20 +451,10 @@ export default function AppointmentsList({ readOnly = false }: { readOnly?: bool
                                 <EventRepeatRounded fontSize="small" />
                               </IconButton>
                             </Tooltip>
-                            <Tooltip title="Send Visit Confirmation">
-                              <span>
-                                <IconButton
-                                  size="small"
-                                  disabled={sendingNotification === `${appt.appointmentId}:visit-confirmation`}
-                                  onClick={() => handleSendNotification(appt.appointmentId, 'visit-confirmation')}
-                                  sx={{ color: "text.secondary", "&:hover": { color: SEMANTIC.success, bgcolor: "rgba(16,185,129,0.08)" } }}
-                                >
-                                  {sendingNotification === `${appt.appointmentId}:visit-confirmation`
-                                    ? <HeartbeatLoader size={16} />
-                                    : <ChecklistRounded fontSize="small" />}
-                                </IconButton>
-                              </span>
-                            </Tooltip>
+                            <SmsButton
+                              patientId={appt.patientId} lastSent={lastSent}
+                              options={[{ kind: "VISIT_CONFIRMATION", label: "Visit confirmation", path: `/reception/notifications/appointments/${appt.appointmentId}/visit-confirmation` }]}
+                            />
                           </>
                         )}
                         </>}

@@ -12,7 +12,7 @@ import {
   SearchRounded, MedicationRounded, MedicalServicesRounded, DescriptionRounded, VaccinesRounded,
   ScienceRounded, CameraAltRounded,
   MonitorHeartRounded, WaterDropRounded, SwapHorizRounded, AssignmentRounded, Inventory2Rounded,
-  HotelRounded, ViewModuleRounded, ViewListRounded,
+  HotelRounded, ViewModuleRounded, ViewListRounded, PrintRounded,
 } from "@mui/icons-material";
 import { axiosInstance } from "@/api/axios";
 import { BRAND, SEMANTIC, NEUTRAL } from "@/styles/accents";
@@ -32,6 +32,7 @@ import IpdMedicinesDialog from "@/components/ipd/IpdMedicinesDialog";
 import IpdRadiologyOrdersDialog from "@/components/ipd/IpdRadiologyOrdersDialog";
 import AdmissionChargesDialog from "@/components/ipd/AdmissionChargesDialog";
 import { apiErrorText } from "@/utils/apiError";
+import { usePrintWindow } from "@/utils/usePrintWindow";
 
 /**
  * The ward, grouped by ward - a flat list made a nurse pick their patients out
@@ -64,6 +65,7 @@ export default function NurseWard() {
   const [assignMedsFor, setAssignMedsFor] = useState<AdmissionRow | null>(null);
   const [chargesFor, setChargesFor] = useState<AdmissionRow | null>(null);
   const navigate = useNavigate();
+  const openPrint = usePrintWindow();
 
   const { data: admissions = [], isLoading, isError, error, refetch } = useQuery<AdmissionRow[]>({
     queryKey: ["nurse-ward-admissions"],
@@ -158,6 +160,8 @@ export default function NurseWard() {
         // priced from the rate card at billing, never typed in on the ward.
         { key: "surgery", label: "Surgery", icon: <MedicalServicesRounded fontSize="small" />, open: setSurgeryFor, tone: NEUTRAL.muted },
         { key: "handover", label: "Handover", icon: <SwapHorizRounded fontSize="small" />, open: setHandoverFor, tone: NEUTRAL.muted },
+        // The doctor writes and signs it; the ward prints it to hand over at discharge.
+        { key: "discharge", label: "Discharge summary", icon: <PrintRounded fontSize="small" />, open: (a) => openPrint(`/nurse/ipd/admissions/${a.admissionId}/discharge-summary/print`), tone: NEUTRAL.muted },
       ],
     },
   ];

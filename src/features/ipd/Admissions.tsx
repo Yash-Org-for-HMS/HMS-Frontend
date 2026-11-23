@@ -434,6 +434,13 @@ export default function Admissions({ readOnly = false }: { readOnly?: boolean } 
             <PrintRounded fontSize="small" sx={{ mr: 1 }} /> Interim bill
           </MenuItem>
         )}
+        {/* The discharge summary the doctor wrote, with the stay's facts - for the
+            patient to take home and for an insurance claim. */}
+        {menu.row && (
+          <MenuItem onClick={() => { const r = menu.row; if (!r) return; setMenu({ anchor: null, row: null }); openPrint(`/reception/ipd/admissions/${r.admissionId}/discharge-summary/print`); }}>
+            <PrintRounded fontSize="small" sx={{ mr: 1 }} /> Discharge summary
+          </MenuItem>
+        )}
         {/* The first step of leaving (workbook bed lifecycle): the bed reads
             "discharge initiated" so the desk can plan the next patient, while
             billing and paperwork are finished. */}

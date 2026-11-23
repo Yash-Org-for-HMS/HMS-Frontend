@@ -280,12 +280,14 @@ export default function InvoiceViewDialog({ open, invoiceId, onClose, onChanged,
                       return { cgst: c / 100, sgst: (paise - c) / 100 };
                     };
                     return (
+                  <>
                   <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: 12 }}>
                     <thead><tr>
                       <th style={{ ...cell, textAlign: "left", fontWeight: 700 }}>Description</th>
                       {showHsn && <th style={{ ...cell, textAlign: "left", fontWeight: 700 }}>HSN/SAC</th>}
                       <th style={{ ...cell, textAlign: "center", fontWeight: 700 }}>Qty</th>
-                      {showTax && <th style={{ ...cell, textAlign: "right", fontWeight: 700 }}>Rate</th>}
+                      <th style={{ ...cell, textAlign: "right", fontWeight: 700 }}>Rate</th>
+                      {showTax && <th style={{ ...cell, textAlign: "right", fontWeight: 700 }}>GST</th>}
                       {showTax && <th style={{ ...cell, textAlign: "right", fontWeight: 700 }}>Taxable</th>}
                       {showTax && <th style={{ ...cell, textAlign: "right", fontWeight: 700 }}>CGST</th>}
                       {showTax && <th style={{ ...cell, textAlign: "right", fontWeight: 700 }}>SGST</th>}
@@ -300,22 +302,31 @@ export default function InvoiceViewDialog({ open, invoiceId, onClose, onChanged,
                         // return cannot disagree.
                         const taxable = Number(it.totalPrice ?? 0) - Number(it.discountAmount ?? 0);
                         const { cgst, sgst } = halves(tax);
+                        // A medicine at its MRP (GST inside) before the discount, as it is sold.
+                        const amount = it.mrpAmount != null ? Number(it.mrpAmount) : Number(it.totalPrice ?? 0) + tax;
+                        const qty = Number(it.quantity) || 1;
                         return (
                         <tr key={i}>
                           <td style={cell}>{it.description}</td>
                           {showHsn && <td style={cell}>{it.hsnCode || "-"}</td>}
                           <td style={{ ...cell, textAlign: "center" }}>{it.quantity}</td>
+                          <td style={{ ...cell, textAlign: "right" }}>{formatINR(amount / qty)}</td>
                           {showTax && <td style={{ ...cell, textAlign: "right" }}>{rate > 0 ? `${rate}%` : "Exempt"}</td>}
                           {showTax && <td style={{ ...cell, textAlign: "right" }}>{formatINR(taxable)}</td>}
                           {showTax && <td style={{ ...cell, textAlign: "right" }}>{rate > 0 ? formatINR(cgst) : "-"}</td>}
                           {showTax && <td style={{ ...cell, textAlign: "right" }}>{rate > 0 ? formatINR(sgst) : "-"}</td>}
-                          {/* A medicine at its MRP (GST inside) before the discount, as it is sold. */}
-                          <td style={{ ...cell, textAlign: "right" }}>{formatINR(it.mrpAmount != null ? Number(it.mrpAmount) : Number(it.totalPrice ?? 0) + tax)}</td>
+                          <td style={{ ...cell, textAlign: "right" }}>{formatINR(amount)}</td>
                         </tr>
                         );
                       })}
                     </tbody>
                   </table>
+                  {showTax && Number(invoice.discountAmount ?? 0) > 0 && (
+                    <div style={{ fontSize: 10, color: "#6b7280", marginTop: -8, marginBottom: 12 }}>
+                      Rate and Amount are before the discount; Taxable and GST are after it, as GST is charged.
+                    </div>
+                  )}
+                  </>
                     );
                   })()}
                 </BillDocument>

@@ -1,9 +1,20 @@
 import { useEffect, useRef, useState } from "react";
-import { Grid, TextField, MenuItem, InputAdornment, CircularProgress, Link } from "@mui/material";
+import { Grid, TextField, MenuItem, InputAdornment, CircularProgress, Link, Autocomplete, Box, Typography, Popper, type PopperProps } from "@mui/material";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { axiosInstance } from "@/api/axios";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useLetterhead } from "@/hooks/useLetterhead";
 
 interface GeoOption { stateId?: number; districtId?: number; name: string }
+type PinInfo = { code: string; state: { stateId: number; name: string } | null; district: { districtId: number; name: string } | null; places?: string[] };
+type PlaceHit = { name: string; pincode: string; state: { stateId: number; name: string } | null; district: { districtId: number; name: string } | null };
+type CityOption = { name: string; hit?: PlaceHit };
+
+/** The place list is wider than the narrow City field, so "382421 · Gandhinagar, Gujarat" fits on a line. */
+function WidePopper(props: PopperProps) {
+  const w = Number((props.style as { width?: number } | undefined)?.width) || 0;
+  return <Popper {...props} style={{ ...props.style, width: Math.max(340, w) }} placement="bottom-start" />;
+}
 
 export interface GeoValue {
   stateId?: number | "" | null;      // id-based forms (Hospital: stateId)
@@ -72,6 +83,33 @@ export default function GeoAddressPicker({ value, onChange, colSpan = 3, require
 
   const city = value.city ?? "";
   const pincode = value.pincode ?? "";
+  const pinValid = /^\d{6}$/.test(pincode.trim());
+
+  // The PIN's post office places (India Post) - the same request the autofill
+  // below makes, read from the same cache, so no extra call.
+  const { data: pinInfo } = useQuery<PinInfo | null>({
+    queryKey: ["geo-pincode", pincode.trim()],
+    queryFn: async () => (await axiosInstance.get(`/geo/pincode/${pincode.trim()}`)).data?.data ?? null,
+    enabled: pinValid,
+    staleTime: Infinity,
+    retry: false,
+  });
+
+  // No PIN yet: a patient often knows their village but not its PIN. After 3
+  // letters and a pause, places whose name starts with it - nearest the
+  // hospital first. Answered from the server's memory, cached for the session.
+  const typed = useDebouncedValue(city.trim(), 350);
+  const searching = !pinValid && typed.length >= 3;
+  const near = useLetterhead(searching)?.postalCode ?? "";
+  const { data: found = [] } = useQuery<PlaceHit[]>({
+    queryKey: ["geo-places", typed.toLowerCase(), near],
+    queryFn: async () => (await axiosInstance.get("/geo/places", { params: { q: typed, near: near || undefined } })).data.data,
+    enabled: searching,
+    staleTime: Infinity,
+  });
+  const cityOptions: CityOption[] = pinValid
+    ? [...new Set([pinInfo?.district?.name, ...(pinInfo?.places ?? [])].filter(Boolean) as string[])].map((name) => ({ name }))
+    : found.map((h) => ({ name: h.name, hit: h }));
 
   // Pincode autofill: 6 digits → set State + District (city stays user-entered).
   const lastLookup = useRef<string>("");
@@ -96,6 +134,8 @@ export default function GeoAddressPicker({ value, onChange, colSpan = 3, require
           stateId: d.state.stateId, stateName: d.state.name,
           districtId: d.district?.districtId ?? null, districtName: d.district?.name ?? "",
           pincode: code,
+          // An empty city starts as the district; the list offers the PIN's places.
+          ...(city.trim() ? {} : d.district?.name ? { city: d.district.name } : {}),
         });
       })
       .catch(() => { /* unknown pincode - leave as-is */ })
@@ -137,12 +177,46 @@ export default function GeoAddressPicker({ value, onChange, colSpan = 3, require
       </Grid>
 
       <Grid size={{ xs: 12, md: colSpan }}>
-        <TextField
-          fullWidth label="City / Town" required={isRequired("city")} disabled={disabled}
-          error={!!errors.city} helperText={errors.city}
-          value={city}
-          onChange={(e) => onChange({ city: e.target.value })}
-          placeholder="e.g. Hyderabad"
+        <Autocomplete<CityOption, false, false, true>
+          freeSolo disabled={disabled}
+          slots={{ popper: WidePopper }}
+          options={cityOptions}
+          filterOptions={(opts) => opts}
+          getOptionLabel={(o) => (typeof o === "string" ? o : o.name)}
+          inputValue={city}
+          onInputChange={(_, v, reason) => { if (reason !== "reset") onChange({ city: v }); }}
+          onChange={(_, o) => {
+            if (!o || typeof o === "string") return;
+            // A village picked from the search fills the whole address.
+            if (o.hit) {
+              lastLookup.current = o.hit.pincode;
+              onChange({
+                city: o.hit.name, pincode: o.hit.pincode,
+                stateId: o.hit.state?.stateId ?? null, stateName: o.hit.state?.name ?? "",
+                districtId: o.hit.district?.districtId ?? null, districtName: o.hit.district?.name ?? "",
+              });
+            } else onChange({ city: o.name });
+          }}
+          renderOption={(props, o) => (
+            <li {...props} key={`${o.name}|${o.hit?.pincode ?? ""}`}>
+              <Box>
+                <Typography variant="body2">{o.name}</Typography>
+                {o.hit && (
+                  <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                    {o.hit.pincode} · {[o.hit.district?.name, o.hit.state?.name].filter(Boolean).join(", ")}
+                  </Typography>
+                )}
+              </Box>
+            </li>
+          )}
+          renderInput={(params) => (
+            <TextField
+              {...params} fullWidth label="City / Town / Village" required={isRequired("city")}
+              error={!!errors.city}
+              helperText={errors.city ?? (pinValid ? (cityOptions.length > 1 ? "Pick a place for this PIN, or type" : undefined) : "No PIN? Type the village - it finds the PIN")}
+              placeholder="e.g. Adalaj"
+            />
+          )}
         />
       </Grid>
 
@@ -153,7 +227,7 @@ export default function GeoAddressPicker({ value, onChange, colSpan = 3, require
             value={pincode}
             inputProps={{ inputMode: "numeric", maxLength: 6 }}
             onChange={(e) => onChange({ pincode: e.target.value.replace(/\D/g, "").slice(0, 6) })}
-            helperText="6 digits - auto-fills state & district"
+            helperText="6 digits - fills state, district and city"
             InputProps={{ endAdornment: lookingUp ? <InputAdornment position="end"><CircularProgress size={16} /></InputAdornment> : undefined }}
           />
         </Grid>

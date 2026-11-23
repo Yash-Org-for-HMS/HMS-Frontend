@@ -1,3 +1,5 @@
+import DischargeSummaryDialog from "@/components/ipd/DischargeSummaryDialog";
+import { DescriptionRounded } from "@mui/icons-material";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -43,7 +45,7 @@ interface RoundPatient {
   awaitingCosign: number;
 }
 
-type Open = { kind: "note" | "medicine" | "lab" | "scan"; patient: RoundPatient } | null;
+type Open = { kind: "note" | "medicine" | "lab" | "scan" | "discharge"; patient: RoundPatient } | null;
 
 export default function WardRound() {
   const navigate = useNavigate();
@@ -106,6 +108,10 @@ export default function WardRound() {
                     {resident && (
                       <Button size="small" startIcon={<AddRounded />} onClick={(e) => setMenu({ anchor: e.currentTarget, patient: p })}>Order</Button>
                     )}
+                    {/* The consultant's document; a resident's writes go through co-sign. */}
+                    {!resident && (
+                      <Button size="small" startIcon={<DescriptionRounded />} onClick={() => setOpen({ kind: "discharge", patient: p })}>Discharge summary</Button>
+                    )}
                   </TableCell>
                 </TableRow>
               ))}
@@ -122,6 +128,7 @@ export default function WardRound() {
       {open?.kind === "medicine" && dialogAdmission && <IpdMedicinesDialog open onClose={close} admission={dialogAdmission} orderOnly />}
       {open?.kind === "lab" && dialogAdmission && <IpdLabOrdersDialog open onClose={close} admission={dialogAdmission} orderOnly />}
       {open?.kind === "scan" && dialogAdmission && <IpdRadiologyOrdersDialog open onClose={close} admission={dialogAdmission} orderOnly />}
+      {open?.kind === "discharge" && <DischargeSummaryDialog admissionId={open.patient.admissionId} patientName={open.patient.patientName} onClose={close} />}
     </Box>
   );
 }
