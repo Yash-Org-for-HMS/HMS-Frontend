@@ -130,6 +130,25 @@ export default function HospitalSettings({ embedded = false }: { embedded?: bool
     }));
   };
 
+  // The SMS switch takes effect the moment it is flipped - a switch that waits
+  // for "Save Settings" at the bottom of the page looked off while SMS stayed on.
+  const [smsSaving, setSmsSaving] = useState(false);
+  const toggleSms = async (on: boolean) => {
+    setFormData((prev) => ({ ...prev, smsEnabled: on }));
+    setSmsSaving(true);
+    try {
+      await axiosInstance.put("/hospital/settings", { smsEnabled: on });
+      await queryClient.invalidateQueries({ queryKey: ["hospital-settings"] });
+      await queryClient.invalidateQueries({ queryKey: ["enabled-modules"] });
+      toast.success(on ? "SMS turned on" : "SMS turned off - no SMS will be sent");
+    } catch (err: unknown) {
+      setFormData((prev) => ({ ...prev, smsEnabled: !on }));
+      toast.error(getApiErrorMessage(err, "Couldn't change the SMS setting"));
+    } finally {
+      setSmsSaving(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -150,6 +169,8 @@ export default function HospitalSettings({ embedded = false }: { embedded?: bool
       await axiosInstance.put("/hospital/settings", payload);
       // Screens that read these (the lab's Verify button, the doctor's results) pick the change up.
       await queryClient.invalidateQueries({ queryKey: ["hospital-settings"] });
+      // The SMS on/off switch drives the SMS buttons on every screen.
+      await queryClient.invalidateQueries({ queryKey: ["enabled-modules"] });
       toast.success("Settings updated successfully!");
     } catch (err: unknown) {
       toast.error(getApiErrorMessage(err, "Failed to update settings"));
@@ -253,8 +274,8 @@ export default function HospitalSettings({ embedded = false }: { embedded?: bool
                 <Grid container spacing={2}>
                   <Grid size={{ xs: 12, md: 4 }}>
                     <FormControlLabel
-                      control={<Switch checked={formData.smsEnabled} onChange={handleChange} name="smsEnabled" color="primary" />}
-                      label="SMS Notifications"
+                      control={<Switch checked={formData.smsEnabled} disabled={smsSaving || !settingsData} onChange={(e) => void toggleSms(e.target.checked)} name="smsEnabled" color="primary" />}
+                      label={formData.smsEnabled ? "SMS Notifications - on (saved)" : "SMS Notifications - off (saved)"}
                       sx={{ color: "text.primary" }}
                     />
                   </Grid>

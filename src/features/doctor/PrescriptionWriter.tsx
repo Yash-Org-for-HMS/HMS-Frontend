@@ -21,6 +21,7 @@ import { assetUrl } from "@/utils/assetUrl";
 import DoseCalculator from "@/components/doctor/DoseCalculator";
 import HeartbeatLoader from "@/components/HeartbeatLoader";
 import { useLetterhead, letterheadAddress } from "@/hooks/useLetterhead";
+import { stripHtml } from "@/utils/format";
 
 const DOCTOR_BLUE = BRAND.action;
 
@@ -38,6 +39,13 @@ interface PrescriptionWriterProps {
   patientInfo?: PatientPrintInfo;
   patientWeightKg?: number | null;
   diagnosis?: string;
+  /** What the patient came with (SOAP "Subjective"), printed as "Complaints". */
+  complaints?: string;
+  /** This visit's vitals, printed in one line under the patient. */
+  vitals?: {
+    bpSystolic?: number | null; bpDiastolic?: number | null; pulseRate?: number | null;
+    temperatureC?: number | null; oxygenSaturation?: number | null; weightKg?: number | null;
+  } | null;
   onRequireSave: () => Promise<string | undefined>;
 }
 
@@ -111,7 +119,7 @@ function describeFreq(freq: string): string {
   return per > 0 ? `${Math.round(per * 100) / 100}/day` : "";
 }
 
-export default function PrescriptionWriter({ consultationId, patientId, patientAllergies = [], patientInfo, patientWeightKg, diagnosis, onRequireSave }: PrescriptionWriterProps) {
+export default function PrescriptionWriter({ consultationId, patientId, patientAllergies = [], patientInfo, patientWeightKg, diagnosis, complaints, vitals, onRequireSave }: PrescriptionWriterProps) {
   const [saving, setSaving] = useState(false);
   const [repeating, setRepeating] = useState(false);
   const toast = useToast();
@@ -398,6 +406,19 @@ export default function PrescriptionWriter({ consultationId, patientId, patientA
   });
 
   const handlePrint = () => {
+    // The complaints box is rich text ("<p>Fever</p><p>Cough</p>"): printed as
+    // plain words, each paragraph or list item separated by a comma.
+    const complaintsText = stripHtml((complaints ?? "").replace(/<\/(p|li|div)>|<br\s*\/?>/gi, ", "))
+      .replace(/\s*,(\s*,)+/g, ",").replace(/\s+,/g, ",").replace(/^[\s,]+|[\s,]+$/g, "");
+    // One line of this visit's vitals - only those recorded.
+    const num = (x: number | null | undefined) => (x == null || Number.isNaN(Number(x)) ? null : Number(x));
+    const vitalsLine = [
+      num(vitals?.bpSystolic) != null && num(vitals?.bpDiastolic) != null ? `BP ${num(vitals?.bpSystolic)}/${num(vitals?.bpDiastolic)} mmHg` : null,
+      num(vitals?.pulseRate) != null ? `Pulse ${num(vitals?.pulseRate)}/min` : null,
+      num(vitals?.temperatureC) != null ? `Temp ${num(vitals?.temperatureC)} °C` : null,
+      num(vitals?.oxygenSaturation) != null ? `SpO2 ${num(vitals?.oxygenSaturation)}%` : null,
+      num(vitals?.weightKg) != null ? `Weight ${num(vitals?.weightKg)} kg` : null,
+    ].filter(Boolean).join("  ·  ");
     if (items.length === 0) {
       toast.error("Add at least one medicine to print.");
       return;
@@ -464,6 +485,8 @@ export default function PrescriptionWriter({ consultationId, patientId, patientA
         <div style="display:flex;flex-wrap:wrap;gap:6px 20px;font-size:13px;color:#334155;margin-top:14px">
           ${patientBits}
         </div>
+        ${vitalsLine ? `<div style="margin-top:8px;font-size:12.5px;color:#334155"><b>Vitals:</b> ${esc(vitalsLine)}</div>` : ""}
+        ${complaintsText ? `<div style="margin-top:6px;font-size:13px"><b>Complaints:</b> ${esc(complaintsText)}</div>` : ""}
         ${diagnosis ? `<div style="margin-top:6px;font-size:13px"><b>Diagnosis:</b> ${esc(diagnosis)}</div>` : ""}
         ${allergyHtml}
 
@@ -484,7 +507,7 @@ export default function PrescriptionWriter({ consultationId, patientId, patientA
         </table>
 
         ${specialInstructions
-          ? `<div style="margin-top:16px;font-size:13px"><b>Instructions:</b><div style="margin-top:4px;color:#334155;white-space:pre-wrap">${esc(specialInstructions)}</div></div>`
+          ? `<div style="margin-top:16px;font-size:13px"><b>Advice:</b><div style="margin-top:4px;color:#334155;white-space:pre-wrap">${esc(specialInstructions)}</div></div>`
           : ""}
 
         ${printInfo?.followUpDate

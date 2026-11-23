@@ -141,6 +141,7 @@ const DeskHome = lazy(() => import("@/features/roleHome/DeskHome"));
 const WardsHome = lazy(() => import("@/features/roleHome/WardsHome"));
 const WardRound = lazy(() => import("@/features/roleHome/WardRound"));
 const PrintDischargeSummary = lazy(() => import("@/features/ipd/PrintDischargeSummary"));
+const PrintDepositReceipt = lazy(() => import("@/features/ipd/PrintDepositReceipt"));
 // A resident's notes and orders, co-signed by the consultant (backend wardRound).
 const CosignPage = lazy(() => import("@/features/wardRound/CosignPage"));
 const CertificatesToSign = lazy(() => import("@/features/doctor/CertificatesToSign"));
@@ -451,6 +452,7 @@ function App() {
           <Route path="/reception/billing/invoices/:invoiceId/ip-bill/print" element={el(PrintIpBill)} />
           <Route path="/reception/ipd/admissions/:admissionId/interim-bill/print" element={el(PrintInterimBill)} />
           <Route path="/reception/ipd/admissions/:admissionId/discharge-summary/print" element={el(PrintDischargeSummary)} />
+          <Route path="/reception/ipd/deposits/:entryId/receipt/print" element={el(PrintDepositReceipt)} />
           <Route path="/reception/ipd/ot-cases/:id/bill/print" element={el(OtBillPrint)} />
           <Route path="/reception/consent-forms/:id/print" element={el(PrintConsentForm)} />
           <Route path="/reception/mrd/certificates/:id/print" element={el(PrintCertificate)} />

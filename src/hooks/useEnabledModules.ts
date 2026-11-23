@@ -25,9 +25,13 @@ export function useEnabledModules() {
       (await axiosInstance.get("/hospital/module-access")).data.data as {
         enabledModules: string[];
         planModules: string[];
+        smsEnabled?: boolean;
       },
     enabled: hasHospitalSession,
-    staleTime: 5 * 60 * 1000,
+    // A minute, not five: the SMS switch rides on this answer, and a doctor
+    // should not see "Send visit SMS" for long after the admin turned SMS off.
+    // Refetched only on mount / window focus when stale - never polled.
+    staleTime: 60 * 1000,
   });
 
   const enabled = new Set(data?.enabledModules ?? []);
@@ -45,5 +49,11 @@ export function useEnabledModules() {
     enabledModules: enabled,
     /** True if the item should be shown. No module tag → always shown. */
     isModuleEnabled: (moduleKey?: string) => !moduleKey || !data || enabled.has(moduleKey),
+    /**
+     * SMS switched on in Hospital settings. Unlike modules this is NOT
+     * fail-open: until it is known to be on, SMS buttons and tick boxes stay
+     * hidden (the outbox refuses to send when it is off anyway).
+     */
+    smsEnabled: data?.smsEnabled === true,
   };
 }

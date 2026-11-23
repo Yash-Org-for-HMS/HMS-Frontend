@@ -1,3 +1,4 @@
+import { useEnabledModules } from "@/hooks/useEnabledModules";
 import { useState, useEffect } from "react";
 import { FORM_PAGE_WIDTH } from "@/components/layout/pageWidth";
 import { getApiErrorMessage, apiErrorText } from "@/utils/apiError";
@@ -75,6 +76,7 @@ export default function PatientForm({ isModal = false, onSuccess, onCancel }: Pa
   // The welcome SMS (with the patient's UHID) goes out on registering unless
   // the desk unticks it - nobody has to remember to send it afterwards.
   const [sendWelcome, setSendWelcome] = useState(true);
+  const { smsEnabled } = useEnabledModules();
 
   const [loading, setLoading] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -232,7 +234,7 @@ export default function PatientForm({ isModal = false, onSuccess, onCancel }: Pa
         setDirty(false);
         toast.success(`Patient registered! MRN: ${mrn}`);
         // The patient is registered either way; the SMS reports its own outcome.
-        if (sendWelcome && formData.phone) {
+        if (sendWelcome && smsEnabled && formData.phone) {
           axiosInstance.post(`/reception/notifications/patients/${patientId}/registration`)
             .then((r) => toast.info(r.data?.message || "Welcome SMS sent"))
             .catch((e) => toast.warning(getApiErrorMessage(e, "The welcome SMS could not be sent - send it from the patient's profile.")));
@@ -646,7 +648,7 @@ export default function PatientForm({ isModal = false, onSuccess, onCancel }: Pa
                 gap: 2,
               }}
             >
-              {!isEditing && (
+              {!isEditing && smsEnabled && (
                 <FormControlLabel
                   sx={{ mr: "auto" }}
                   control={<Checkbox checked={sendWelcome && !!formData.phone} disabled={!formData.phone} onChange={(e) => setSendWelcome(e.target.checked)} />}

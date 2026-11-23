@@ -9,7 +9,9 @@ import {
   Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField, MenuItem,
   Stack, Typography, Box, InputAdornment,
 } from "@mui/material";
-import { SavingsRounded, UndoRounded } from "@mui/icons-material";
+import { SavingsRounded, UndoRounded, PrintRounded, CheckCircleRounded } from "@mui/icons-material";
+import { usePrintWindow } from "@/utils/usePrintWindow";
+import { formatDateTime } from "@/utils/format";
 import { axiosInstance } from "@/api/axios";
 import { useToast } from "@/providers/ToastContext";
 import HeartbeatLoader from "../HeartbeatLoader";
@@ -32,6 +34,10 @@ export default function DepositDialog({ open, mode, admission, onClose, onDone }
   const [methodId, setMethodId] = useState("");
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
+  // The advance just collected - the dialog then offers its receipt.
+  const [collected, setCollected] = useState<{ entryId: string; amount: number } | null>(null);
+  const openPrint = usePrintWindow();
+  const printReceipt = (entryId: string) => openPrint(`/reception/ipd/deposits/${entryId}/receipt/print`);
   const isRefund = mode === "refund";
   const held = Number(admission?.depositBalance || 0);
   // Refunds already asked for are promised: only the rest can be asked for again.
@@ -45,6 +51,13 @@ export default function DepositDialog({ open, mode, admission, onClose, onDone }
     enabled: open && !isRefund,
   });
 
+  // Earlier advances of this stay, so a lost or jammed receipt can be reprinted.
+  const { data: earlier = [] } = useQuery<Array<{ depositEntryId: string; paidAt: string; amount: number; receiptNumber: string }>>({
+    queryKey: ["deposit-receipts", admission.admissionId],
+    queryFn: async () => (await axiosInstance.get(`/ipd/admissions/${admission.admissionId}/deposit-receipts`)).data.data,
+    enabled: open && !isRefund,
+  });
+
   // A refund is a request an admin approves, and it needs a reason.
   const canSubmit = Number(amount) > 0 && (isRefund ? Number(amount) <= refundable + 0.005 && reason.trim().length >= 3 : true);
 
@@ -53,19 +66,38 @@ export default function DepositDialog({ open, mode, admission, onClose, onDone }
     setSaving(true);
     try {
       const path = isRefund ? `/ipd/admissions/${admission.admissionId}/deposit/refund` : `/ipd/admissions/${admission.admissionId}/deposit`;
-      await axiosInstance.post(path, {
+      const res = await axiosInstance.post(path, {
         amount: Number(amount),
         ...(isRefund ? {} : { paymentMethodId: methodId || undefined }),
         reason: reason || undefined,
       });
       toast.success(isRefund ? "Refund request sent for admin approval" : "Deposit collected");
-      onDone();
+      // A collected advance stays on screen with its receipt; a refund request closes.
+      const entryId: string | undefined = res.data?.data?.depositEntryId;
+      if (!isRefund && entryId) setCollected({ entryId, amount: Number(amount) });
+      else onDone();
     } catch (err: unknown) {
       toast.error(getApiErrorMessage(err, "Failed"));
     } finally {
       setSaving(false);
     }
   };
+
+  if (collected) {
+    return (
+      <Dialog open={open} onClose={onDone} maxWidth="xs" fullWidth>
+        <DialogContent sx={{ textAlign: "center", pt: 5, pb: 2 }}>
+          <CheckCircleRounded color="success" sx={{ fontSize: 64, mb: 1 }} />
+          <Typography variant="h6" sx={{ fontWeight: 700 }}>Advance of {formatINR(collected.amount)} collected</Typography>
+          <Typography variant="body2" sx={{ color: "text.secondary", mt: 0.5 }}>Give {admission.patientName}'s family the receipt.</Typography>
+        </DialogContent>
+        <DialogActions sx={{ justifyContent: "center", pb: 3, gap: 1 }}>
+          <Button variant="contained" startIcon={<PrintRounded />} onClick={() => printReceipt(collected.entryId)} sx={{ textTransform: "none" }}>Print receipt</Button>
+          <Button variant="outlined" onClick={onDone} sx={{ textTransform: "none" }}>Done</Button>
+        </DialogActions>
+      </Dialog>
+    );
+  }
 
   return (
     <Dialog open={open} onClose={saving ? undefined : onClose} maxWidth="xs" fullWidth>
@@ -101,6 +133,17 @@ export default function DepositDialog({ open, mode, admission, onClose, onDone }
             </TextField>
           )}
           <TextField fullWidth required={isRefund} label={isRefund ? "Reason for refund" : "Note (optional)"} value={reason} onChange={(e) => setReason(e.target.value)} multiline rows={2} />
+          {!isRefund && earlier.length > 0 && (
+            <Box>
+              <Typography variant="caption" sx={{ color: "text.secondary", fontWeight: 700 }}>Earlier advances - reprint a receipt</Typography>
+              {earlier.map((e) => (
+                <Box key={e.depositEntryId} sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", py: 0.25 }}>
+                  <Typography variant="body2">{formatINR(e.amount)} <Typography component="span" variant="caption" sx={{ color: "text.secondary" }}>{formatDateTime(e.paidAt)}</Typography></Typography>
+                  <Button size="small" startIcon={<PrintRounded fontSize="small" />} onClick={() => printReceipt(e.depositEntryId)} sx={{ textTransform: "none" }}>Receipt</Button>
+                </Box>
+              ))}
+            </Box>
+          )}
         </Stack>
       </DialogContent>
       <DialogActions sx={{ p: 2 }}>

@@ -72,7 +72,7 @@ export default function ConsultationWorkspace() {
   const [rightTabIndex, setRightTabIndex] = useState(0);
   // Lab & radiology ordering is part of the Laboratory module - hide those tabs
   // when the hospital's plan doesn't include it (the API also rejects the order).
-  const { isModuleEnabled } = useEnabledModules();
+  const { isModuleEnabled, smsEnabled } = useEnabledModules();
   const labEnabled = isModuleEnabled("Laboratory");
 
   const [form, setForm] = useState({
@@ -227,7 +227,7 @@ export default function ConsultationWorkspace() {
       await withConsultReason(askReason, (reason) => axiosInstance.post(`/doctor/consultation/appointments/${appointmentId}`, { ...form, reason }));
       
       // Then mark complete - and send the visit confirmation SMS if left ticked.
-      const done = await axiosInstance.post(`/doctor/consultation/appointments/${appointmentId}/complete`, { sendVisitConfirmation: sendConfirmation });
+      const done = await axiosInstance.post(`/doctor/consultation/appointments/${appointmentId}/complete`, { sendVisitConfirmation: smsEnabled && sendConfirmation });
       if (done.data?.sms) toast.info(done.data.sms);
       
       navigate("/doctor/queue");
@@ -312,13 +312,15 @@ export default function ConsultationWorkspace() {
           >
             Save Draft
           </Button>
-          <Tooltip title="Sends the patient the visit confirmation SMS when you complete">
-            <FormControlLabel
-              sx={{ mr: 0 }}
-              control={<Checkbox size="small" checked={sendConfirmation} onChange={(e) => setSendConfirmation(e.target.checked)} />}
-              label={<Typography variant="body2">Send visit SMS</Typography>}
-            />
-          </Tooltip>
+          {smsEnabled && (
+            <Tooltip title="Sends the patient the visit confirmation SMS when you complete">
+              <FormControlLabel
+                sx={{ mr: 0 }}
+                control={<Checkbox size="small" checked={sendConfirmation} onChange={(e) => setSendConfirmation(e.target.checked)} />}
+                label={<Typography variant="body2">Send visit SMS</Typography>}
+              />
+            </Tooltip>
+          )}
           <Button
             variant="contained"
             onClick={handleComplete}
@@ -533,6 +535,8 @@ export default function ConsultationWorkspace() {
                   }}
                   patientWeightKg={v?.weightKg != null ? Number(v.weightKg) : null}
                   diagnosis={form.diagnosis}
+                  complaints={form.soapSubjective}
+                  vitals={v ?? null}
                   onRequireSave={() => handleSave(true)}
                 />
               </Box>
