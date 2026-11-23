@@ -536,6 +536,13 @@ export function BillingTab({ id, onGoTo }: { id: string; onGoTo?: (tab: number) 
           </Button>
         ) : undefined}>
         {destination.text}
+        {/* Rate-card lines are priced again when the bill is made (discharge, or
+            finishing a day case), from the patient's insurer list if they have one. */}
+        {kase.billedOn !== "INVOICE" && charges.some((c) => (c as Record<string, unknown>).pricedFromCard === true) && (
+          <Box component="span" sx={{ display: "block", mt: 0.5 }}>
+            Lines from the rate card are priced again when the bill is made - an insured patient's take their insurer's rate, so the bill can be lower than the prices shown here. Prices typed for this case stay as they are.
+          </Box>
+        )}
       </Alert>
       <Section title="Charges for this case">
         {charges.length === 0 ? (

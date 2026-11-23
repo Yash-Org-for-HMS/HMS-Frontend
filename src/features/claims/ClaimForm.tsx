@@ -19,7 +19,7 @@ import { SCHEME_OPTIONS, PAYER_TYPE_OPTIONS, RELATION_OPTIONS } from "./claimMet
 
 const ACCENT = BRAND.action;
 const empty = {
-  patientId: "", admissionId: "", schemeType: "INSURANCE", payerId: "", policyOrCardNumber: "", tpaName: "",
+  patientId: "", admissionId: "", surgeryId: "", schemeType: "INSURANCE", payerId: "", policyOrCardNumber: "", tpaName: "",
   patientRelation: "Self", estimatedCost: "", preAuthRequestedAmount: "", preAuthApprovedAmount: "",
   finalClaimedAmount: "", roomRentLimit: "", sumInsured: "", portalReference: "", remarks: "",
 };
@@ -60,6 +60,14 @@ export default function ClaimForm() {
   const admissionValue = form.admissionId
     || (!isEdit && !admissionTouched ? stays.find((st) => st.status === "ADMITTED")?.admissionId ?? "" : "");
 
+  // Not a stay: the day case (theatre case with no admission) it pays for, if
+  // any - the case is then priced from the payer's rate list and its bill joins the claim.
+  const { data: dayCases = [] } = useQuery<{ surgeryId: string; procedureName: string; scheduledStart: string | null; surgeryDate: string | null; status: string; invoiceId: string | null }[]>({
+    queryKey: ["claim-patient-day-cases", form.patientId],
+    queryFn: async () => (await axiosInstance.get(`/claims/patients/${form.patientId}/day-cases`)).data.data ?? [],
+    enabled: !!form.patientId,
+  });
+
   // Patient search (create mode only).
   const [pSearch, setPSearch] = useState("");
   const [pOptions, setPOptions] = useState<any[]>([]);
@@ -91,6 +99,7 @@ export default function ClaimForm() {
     setForm({
       patientId: existing.patientId || "",
       admissionId: existing.admissionId || "",
+      surgeryId: existing.surgeryId || "",
       schemeType: existing.schemeType || "INSURANCE",
       payerId: existing.payerId || "",
       policyOrCardNumber: existing.policyOrCardNumber || "",
@@ -120,6 +129,8 @@ export default function ClaimForm() {
       const payload = {
         patientId: form.patientId,
         admissionId: admissionValue || null,
+        // A stay and a day case are never both: picking a stay clears the case.
+        surgeryId: admissionValue ? null : (form.surgeryId || null),
         schemeType: form.schemeType,
         payerId: form.payerId || undefined,
         policyOrCardNumber: form.policyOrCardNumber || undefined,
@@ -190,6 +201,19 @@ export default function ClaimForm() {
                 {stays.map((st) => (
                   <MenuItem key={st.admissionId} value={st.admissionId}>
                     {st.admissionNumber} · {st.status === "ADMITTED" ? "In hospital" : st.status.toLowerCase()} · {dayjs(st.admissionDate).format("DD MMM YYYY")}
+                  </MenuItem>
+                ))}
+              </TextField>
+            </Grid>
+          )}
+          {form.patientId && !admissionValue && dayCases.length > 0 && (
+            <Grid size={12} >
+              <TextField select fullWidth label="Day-care case" value={form.surgeryId} onChange={(e) => set("surgeryId", e.target.value)}
+                helperText="For a day-care operation: its theatre charges are priced from this payer's rate list and its bill is added to the claim.">
+                <MenuItem value="">- Not a day-care case -</MenuItem>
+                {dayCases.map((d) => (
+                  <MenuItem key={d.surgeryId} value={d.surgeryId}>
+                    {d.procedureName} · {dayjs(d.surgeryDate || d.scheduledStart || undefined).format("DD MMM YYYY")} · {d.invoiceId ? "billed" : d.status.toLowerCase().replace(/_/g, " ")}
                   </MenuItem>
                 ))}
               </TextField>

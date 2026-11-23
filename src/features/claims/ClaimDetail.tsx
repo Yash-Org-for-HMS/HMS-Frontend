@@ -93,6 +93,11 @@ export default function ClaimDetail() {
               <Grid size={{ xs: 12, sm: 6 }} ><Field label="Patient relation" value={claim.patientRelation} /></Grid>
               <Grid size={{ xs: 12, sm: 6 }} ><Field label="Portal reference (CCN)" value={claim.portalReference} /></Grid>
               <Grid size={{ xs: 12, sm: 6 }} ><Field label="Registered" value={claim.registeredAt ? dayjs(claim.registeredAt).format("DD MMM YYYY, hh:mm A") : "-"} /></Grid>
+              {claim.dayCase && (
+                <Grid size={12} >
+                  <Field label="Day-care case" value={`${claim.dayCase.procedureName} · ${dayjs(claim.dayCase.surgeryDate || claim.dayCase.scheduledStart || undefined).format("DD MMM YYYY")}`} />
+                </Grid>
+              )}
               {claim.remarks && <Grid size={12} ><Field label="Remarks" value={claim.remarks} /></Grid>}
             </Grid>
           </Paper>
