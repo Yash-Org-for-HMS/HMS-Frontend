@@ -1,3 +1,4 @@
+import BillingTermsDialog from "./BillingTermsDialog";
 import { SEMANTIC, NEUTRAL, BRAND } from "@/styles/accents";
 import { usePrintWindow } from "@/utils/usePrintWindow";
 import type { ReactNode } from "react";
@@ -91,6 +92,8 @@ const cardSx = { p: { xs: 2.5, md: 4 }, borderRadius: 3, bgcolor: "background.pa
 export default function HospitalOverview() {
   const openPrint = usePrintWindow();
   const { id } = useParams();
+  // Billing start date and this hospital's own days to pay / grace days.
+  const [termsOpen, setTermsOpen] = useState(false);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [tab, setTab] = useState(0);
@@ -415,6 +418,9 @@ export default function HospitalOverview() {
                 <Chip size="small" label={`Downgrade → ${billing.pendingPlanName} (next cycle)`} sx={{ fontWeight: 600, bgcolor: "rgba(245,158,11,0.12)", color: SEMANTIC.warning }} />
               )}
               <Box sx={{ flex: 1 }} />
+              <Button size="small" variant="outlined" onClick={() => setTermsOpen(true)} sx={{ textTransform: "none", borderColor: "divider", color: "text.primary" }}>
+                Billing terms
+              </Button>
               <Button size="small" variant="outlined" startIcon={<SwapHorizRounded />} onClick={() => setChangePlanOpen(true)} sx={{ textTransform: "none", borderColor: "divider", color: "text.primary" }}>
                 Change plan
               </Button>
@@ -563,6 +569,7 @@ export default function HospitalOverview() {
       </Panel>
 
       {/* ── Change plan ── */}
+      {id && <BillingTermsDialog hospitalId={id} open={termsOpen} onClose={() => setTermsOpen(false)} />}
       <Dialog open={changePlanOpen} onClose={() => setChangePlanOpen(false)} maxWidth="xs" fullWidth>
         <DialogTitle sx={{ fontWeight: 800 }}>Change subscription plan</DialogTitle>
         <DialogContent>

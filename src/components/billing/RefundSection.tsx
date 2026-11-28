@@ -7,7 +7,7 @@ import { useToast } from "@/providers/ToastContext";
 import {
   refundablePayments, isPendingRefund, paidTotal, refundedTotal, pendingRefundTotal, totalRefundable, balanceOf,
 } from "@/utils/invoiceMoney";
-import { formatINR } from "@/utils/format";
+import { formatINR, formatDate } from "@/utils/format";
 import RefundReceiptDialog from "@/components/billing/RefundReceiptDialog";
 import VoidMedicinesDeclaration from "@/components/billing/VoidMedicinesDeclaration";
 import {
@@ -56,6 +56,8 @@ interface ReturnableMedicine {
   dispensed: number;
   returned: number;
   returnable: number;
+  /** The batches it came from, still out - where a return is put back. */
+  batches?: { batchNumber: string | null; expiryDate: string | null; returnable: number }[];
 }
 
 /**
@@ -383,9 +385,17 @@ export default function RefundSection({
                 const over = typed > r.returnable;
                 return (
                   <Box key={r.medicineId} sx={{ display: "flex", alignItems: "center", gap: 1.5, py: 0.5 }}>
-                    <Typography variant="body2" sx={{ flex: 1, minWidth: 0, fontWeight: 600 }} noWrap>
-                      {r.medicineName}
-                    </Typography>
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <Typography variant="body2" sx={{ fontWeight: 600 }} noWrap>
+                        {r.medicineName}
+                      </Typography>
+                      {/* The box a returned strip goes back into - the batch it was given from. */}
+                      {!!r.batches?.length && (
+                        <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>
+                          Goes back to batch {r.batches.map((b) => `${b.batchNumber ?? "-"}${b.expiryDate ? ` (exp ${formatDate(b.expiryDate)})` : ""}${r.batches!.length > 1 ? ` - ${b.returnable}` : ""}`).join(", ")}
+                        </Typography>
+                      )}
+                    </Box>
                     <Typography variant="caption" sx={{ color: "text.secondary", whiteSpace: "nowrap" }}>
                       {r.returned > 0
                         ? `${r.returnable} of ${r.dispensed} left`

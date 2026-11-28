@@ -10,13 +10,15 @@ import {
 } from "@mui/material";
 import {
   SearchRounded, AddRounded, VisibilityRounded, ReceiptRounded, LocalHotelRounded, PrintRounded,
-} from "@mui/icons-material";
+  ScienceRounded, SettingsAccessibilityRounded } from "@mui/icons-material";
 import { axiosInstance } from "@/api/axios";
 import ErrorState from "@/components/ErrorState";
 import Mascot from "@/components/Mascot";
 import StatusChip from "@/components/StatusChip";
 import { TableRowsSkeleton } from "@/components/TableRowsSkeleton";
 import GenerateInvoice from "./GenerateInvoice";
+import LabBilling from "@/features/lab/LabBilling";
+import { useEnabledModules } from "@/hooks/useEnabledModules";
 import InvoiceViewDialog from "@/components/billing/InvoiceViewDialog";
 import PageHeader from "@/components/layout/PageHeader";
 import { useSearchParams } from "react-router-dom";
@@ -58,7 +60,10 @@ function balanceColor(r: { balance: number | string; invoiceStatus?: string }): 
  * One billing screen, mounted by several panels. It lives in features/billing
  * rather than under any one panel because four routes render it:
  *
- *   /reception/billing      full - list, collect, void, new invoice
+ *   /reception/billing      full - list, collect, void, new invoice (all in one),
+ *                           and the Lab tests / Radiology queues (Nov 28 2026:
+ *                           the billing desk collects for tests too - LabBilling
+ *                           embedded, same queue and payment path as the lab)
  *   /hospital/billing       read-only oversight across the hospital
  *   /pharmacy/billing       read-only history, pharmacy's share
  *   /lab/billing-history    read-only history, lab's share
@@ -91,7 +96,11 @@ export default function Billing({
 } = {}) {
   const [params] = useSearchParams();
   const billPatientId = params.get("patientId") || undefined;
-  const [tab, setTab] = useState(billPatientId && !readOnly ? 2 : 0);
+  // Named tabs, so adding the Lab / Radiology queues moved no deep link (?patientId= opens New Invoice).
+  const [tab, setTab] = useState<"opd" | "ipd" | "new" | "lab" | "rad">(billPatientId && !readOnly ? "new" : "opd");
+  const { isModuleEnabled } = useEnabledModules();
+  // The billing desk collects for tests too - the same queue the lab counter works from.
+  const testQueues = !readOnly && !department && isModuleEnabled("Laboratory");
   return (
     <Box>
       <PageHeader
@@ -106,15 +115,19 @@ export default function Billing({
       <Paper elevation={0} sx={{ borderRadius: 3, border: "1px solid", borderColor: "divider", mb: 2.5 }}>
         <Tabs value={tab} onChange={(_, v) => setTab(v)}
           sx={{ px: 1, "& .MuiTab-root": { textTransform: "none", fontWeight: 600, minHeight: 56 }, "& .Mui-selected": { color: `${ACCENT} !important` }, "& .MuiTabs-indicator": { bgcolor: ACCENT } }}>
-          <Tab icon={<ReceiptRounded fontSize="small" />} iconPosition="start" label="OPD Billing" />
-          <Tab icon={<LocalHotelRounded fontSize="small" />} iconPosition="start" label="IPD Billing" />
-          {!readOnly && <Tab icon={<AddRounded fontSize="small" />} iconPosition="start" label="New Invoice" />}
+          <Tab value="opd" icon={<ReceiptRounded fontSize="small" />} iconPosition="start" label="OPD Billing" />
+          <Tab value="ipd" icon={<LocalHotelRounded fontSize="small" />} iconPosition="start" label="IPD Billing" />
+          {testQueues && <Tab value="lab" icon={<ScienceRounded fontSize="small" />} iconPosition="start" label="Lab tests" />}
+          {testQueues && <Tab value="rad" icon={<SettingsAccessibilityRounded fontSize="small" />} iconPosition="start" label="Radiology" />}
+          {!readOnly && <Tab value="new" icon={<AddRounded fontSize="small" />} iconPosition="start" label="New Invoice (all in one)" />}
         </Tabs>
       </Paper>
 
-      {tab === 0 ? <BillsList type="OPD" readOnly={readOnly} basePath={basePath} department={department} />
-        : tab === 1 ? <BillsList type="IPD" readOnly={readOnly} basePath={basePath} department={department} />
-          : <GenerateInvoice patientId={billPatientId} />}
+      {tab === "opd" ? <BillsList type="OPD" readOnly={readOnly} basePath={basePath} department={department} />
+        : tab === "ipd" ? <BillsList type="IPD" readOnly={readOnly} basePath={basePath} department={department} />
+          : tab === "lab" && testQueues ? <LabBilling kind="LAB" queuePath="/reception/billing/test-queue" embedded />
+            : tab === "rad" && testQueues ? <LabBilling kind="RADIOLOGY" queuePath="/reception/billing/test-queue" embedded />
+              : <GenerateInvoice patientId={billPatientId} />}
     </Box>
   );
 }

@@ -10,6 +10,7 @@ import {
 import { CheckCircleRounded, CancelRounded } from "@mui/icons-material";
 import { axiosInstance } from "@/api/axios";
 import { formatINR } from "@/utils/format";
+import BatchSelect from "@/components/pharmacy/BatchSelect";
 import Mascot from "@/components/Mascot";
 import ErrorState from "@/components/ErrorState";
 import { useToast } from "@/providers/ToastContext";
@@ -37,10 +38,14 @@ export default function IpdMedicationRequests() {
     else refetch();
   };
 
+  // The batch chosen per request before it is accepted.
+  const [batchFor, setBatchFor] = useState<Record<string, string | null>>({});
+
   const confirm = async (r: any) => {
     setBusyId(r.ipMedOrderId);
     try {
-      await axiosInstance.post(`/pharmacy/ipd-medication-requests/${r.ipMedOrderId}/confirm`);
+      // The batch picked for this request (none = earliest expiry first).
+      await axiosInstance.post(`/pharmacy/ipd-medication-requests/${r.ipMedOrderId}/confirm`, { inventoryId: batchFor[r.ipMedOrderId] ?? null });
       toast.success(`${r.medicineName} dispensed for ${r.patientName || "patient"}`);
       reload();
     } catch (err: unknown) {
@@ -102,7 +107,19 @@ export default function IpdMedicationRequests() {
                     <Box sx={{ fontSize: "0.75rem", color: "text.secondary" }}>{r.uhid}{r.admissionNumber ? ` · ${r.admissionNumber}` : ""}</Box>
                   </TableCell>
                   <TableCell sx={{ color: "text.secondary" }}>{r.bedLabel || "-"}</TableCell>
-                  <TableCell sx={{ fontWeight: 600, color: BRAND.action }}>{r.medicineName || "-"}</TableCell>
+                  <TableCell sx={{ fontWeight: 600, color: BRAND.action }}>
+                    {r.medicineName || "-"}
+                    {/* The box it is issued from - earliest expiry unless picked; a return goes back to it. */}
+                    {r.medicineId && (
+                      <Box sx={{ mt: 1, maxWidth: 280 }}>
+                        <BatchSelect
+                          medicineId={r.medicineId} branchId={r.branchId} quantity={r.quantity}
+                          value={batchFor[r.ipMedOrderId]} disabled={busyId === r.ipMedOrderId}
+                          onChange={(inventoryId) => setBatchFor((prev) => ({ ...prev, [r.ipMedOrderId]: inventoryId }))}
+                        />
+                      </Box>
+                    )}
+                  </TableCell>
                   <TableCell>
                     {[r.dosage, r.frequency].filter(Boolean).join(" · ") || "-"}
                     {r.route ? <Chip label={r.route} size="small" sx={{ ml: 1, height: 18, fontSize: "0.6875rem" }} /> : null}

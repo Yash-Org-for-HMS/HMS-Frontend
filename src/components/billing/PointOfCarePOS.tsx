@@ -177,6 +177,13 @@ export default function PointOfCarePOS({ open, onClose, onSuccess, onPaid, patie
     }
   };
 
+  // The bill is read through the panel's own billing mount: the pharmacy and the
+  // lab may not read reception's, so Print bill loaded nothing at their counters.
+  const billBasePath = () => {
+    const p = typeof window !== "undefined" ? window.location.pathname : "";
+    return p.startsWith("/pharmacy") ? "/pharmacy/billing" : p.startsWith("/lab") ? "/lab/billing" : "/reception/billing";
+  };
+
   if (success) {
     const invoiceId: string | undefined = receiptData?.invoice?.invoiceId;
     const done = () => { setSuccess(false); setShowBill(false); onSuccess(); };
@@ -200,7 +207,7 @@ export default function PointOfCarePOS({ open, onClose, onSuccess, onPaid, patie
           </DialogActions>
         </Dialog>
         {/* The bill as it prints, with its own Print button; closing it finishes the sale screen. */}
-        {showBill && invoiceId && <InvoiceViewDialog open invoiceId={invoiceId} readOnly onClose={done} />}
+        {showBill && invoiceId && <InvoiceViewDialog open invoiceId={invoiceId} readOnly onClose={done} basePath={billBasePath()} />}
       </>
     );
   }

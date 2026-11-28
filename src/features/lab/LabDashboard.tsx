@@ -40,6 +40,9 @@ export default function LabDashboard() {
   const criticals: CriticalAlertRow[] = data?.criticalUnacknowledged ?? [];
   const pendingLab: PendingLabRow[] = data?.pendingLab ?? [];
   const pendingRad: PendingRadiologyRow[] = data?.pendingRadiology ?? [];
+  // Radiology staff get radiology only - the server leaves the lab's figures out
+  // for them (labDashboard.controller), and the page drops the lab's tiles and list.
+  const radOnly = data?.scope === "RADIOLOGY";
 
   if (loading) return <DashboardSkeleton />;
 
@@ -54,8 +57,8 @@ export default function LabDashboard() {
   return (
     <Box>
       <PageHeader
-        title="Lab & Radiology Overview"
-        subtitle="What's waiting, oldest first, across the laboratory and radiology departments."
+        title={radOnly ? "Radiology Overview" : "Lab & Radiology Overview"}
+        subtitle={radOnly ? "What's waiting in radiology, oldest first." : "What's waiting, oldest first, across the laboratory and radiology departments."}
         actions={
           // These were a "Quick Actions" panel occupying a full third of the
           // page for two buttons, which squeezed the two data tables until
@@ -64,13 +67,40 @@ export default function LabDashboard() {
             <Button variant="outlined" onClick={() => navigate("/lab/radiology")} startIcon={<BiotechRounded />} sx={{ borderRadius: 2, textTransform: "none" }}>
               Radiology
             </Button>
-            <Button variant="contained" onClick={() => navigate("/lab/orders")} startIcon={<ScienceRounded />} sx={{ borderRadius: 2, textTransform: "none" }}>
-              Lab worklist
-            </Button>
+            {!radOnly && (
+              <Button variant="contained" onClick={() => navigate("/lab/orders")} startIcon={<ScienceRounded />} sx={{ borderRadius: 2, textTransform: "none" }}>
+                Lab worklist
+              </Button>
+            )}
           </Box>
         }
       />
 
+      {radOnly ? (
+        <Grid container spacing={3} sx={{ mb: 3 }}>
+          <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+            <StatCard
+              label="Radiology pending" info="Radiology orders of any date not marked completed yet. Below: how long the oldest has waited." value={rad.pending}
+              sub={pendingRad[0] ? `oldest ${ageLabel(pendingRad[0].ageDays, pendingRad[0].ageHours)}` : "Nothing waiting"}
+              icon={<BiotechRounded sx={{ color: SEMANTIC.warning }} />} color={SEMANTIC.warning}
+              onClick={() => navigate("/lab/radiology")}
+            />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+            <StatCard
+              label="Completed today" info="Radiology orders completed with a report dated today." value={rad.completedToday}
+              icon={<CheckCircleRounded sx={{ color: SEMANTIC.success }} />} color={SEMANTIC.success}
+            />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 6, md: 4 }}>
+            <StatCard
+              label="Paid today" info="Value of radiology orders raised today that are marked paid. Payments today for orders raised on earlier days are not included." value={inr(rad.revenueToday)}
+              sub="On orders raised today"
+              icon={<AttachMoneyRounded sx={{ color: SEMANTIC.success }} />} color={SEMANTIC.success}
+            />
+          </Grid>
+        </Grid>
+      ) : (
       <Grid container spacing={3} sx={{ mb: 3 }}>
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <StatCard
@@ -103,6 +133,7 @@ export default function LabDashboard() {
           />
         </Grid>
       </Grid>
+      )}
 
       {/* The one clinically time-critical thing in this department, and the
           dashboard never showed it. Only rendered when there are any. */}
@@ -133,6 +164,7 @@ export default function LabDashboard() {
           the oldest pending order is the one that needs chasing, and the old
           layout sorted newest-first with no age shown at all. */}
       <Grid container spacing={3}>
+        {!radOnly && (
         <Grid size={{ xs: 12, md: 6 }}>
           <AttentionList
             title="Lab orders waiting"
@@ -153,8 +185,9 @@ export default function LabDashboard() {
             onAction={() => navigate("/lab/orders")}
           />
         </Grid>
+        )}
 
-        <Grid size={{ xs: 12, md: 6 }}>
+        <Grid size={{ xs: 12, md: radOnly ? 12 : 6 }}>
           <AttentionList
             title="Radiology waiting"
             subtitle="Longest waiting first"

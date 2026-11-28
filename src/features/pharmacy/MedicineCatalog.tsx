@@ -6,7 +6,8 @@ import {
   Button, Dialog, DialogTitle, DialogContent, DialogActions,
   TextField, IconButton, Tooltip, useTheme, Fade, Zoom, alpha, InputAdornment, Chip, Alert, MenuItem
 } from "@mui/material";
-import { EditRounded, DeleteRounded, AddRounded, SearchRounded } from "@mui/icons-material";
+import { EditRounded, DeleteRounded, AddRounded, SearchRounded, HistoryRounded } from "@mui/icons-material";
+import { formatINR, formatDateTime } from "@/utils/format";
 import { useQuery } from "@tanstack/react-query";
 import { axiosInstance } from "@/api/axios";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -72,6 +73,16 @@ export default function MedicineCatalog() {
   const [minStockLevel, setMinStockLevel] = useState("10");
   const [defaultSupplierId, setDefaultSupplierId] = useState("");
   const [saving, setSaving] = useState(false);
+  // Selling price and GST rate are the Pharmacy In-charge's (or the hospital
+  // admin's), with a reason that goes on the price history.
+  const { data: priceRights } = useQuery<{ canChangePrices: boolean }>({
+    queryKey: ["medicine-price-rights"],
+    queryFn: async () => (await axiosInstance.get("/pharmacy/medicines/price-rights")).data.data,
+    staleTime: 5 * 60 * 1000,
+  });
+  const canPrice = !!priceRights?.canChangePrices;
+  const [reason, setReason] = useState("");
+  const [historyFor, setHistoryFor] = useState<{ medicineId: string; medicineName?: string | null; genericName?: string | null } | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string | undefined>>({});
 
   const [errorMsg, setErrorMsg] = useState("");
@@ -121,6 +132,7 @@ export default function MedicineCatalog() {
     setMinStockLevel("10");
     setDefaultSupplierId("");
     setErrorMsg("");
+    setReason("");
     setOpenDialog(true);
   };
 
@@ -137,8 +149,15 @@ export default function MedicineCatalog() {
     setMinStockLevel(med.minStockLevel?.toString() || "10");
     setDefaultSupplierId(med.defaultSupplierId || "");
     setErrorMsg("");
+    setReason("");
     setOpenDialog(true);
   };
+
+  // Did this edit change what the patient pays (price) or its GST split?
+  const priceChanged = !!editMed && (
+    parseFloat(sellingPrice) !== Number(editMed.sellingPrice)
+    || (gstPercent === "" ? 0 : parseFloat(gstPercent)) !== Number(editMed.gstPercent ?? 0));
+  const needsReason = priceChanged && reason.trim().length < 3;
 
   const handleClose = () => {
     setOpenDialog(false);
@@ -180,7 +199,9 @@ export default function MedicineCatalog() {
         // Blank clears it, which is how a wrong typed cost is withdrawn.
         costPrice: costPrice.trim() === "" ? null : parseFloat(costPrice),
         minStockLevel: parseInt(minStockLevel) || 10,
-        defaultSupplierId: defaultSupplierId || null
+        defaultSupplierId: defaultSupplierId || null,
+        // Kept on the price history when the price or GST rate changes.
+        ...(priceChanged ? { reason: reason.trim() } : {}),
       };
 
       if (editMed) {
@@ -227,6 +248,9 @@ export default function MedicineCatalog() {
           variant="contained"
           startIcon={<AddRounded />}
           onClick={handleOpenNew}
+          // A new medicine carries a price: the Pharmacy In-charge's (or admin's).
+          disabled={!canPrice}
+          title={canPrice ? undefined : "Added by the Pharmacy In-charge or the hospital admin"}
           sx={{
             borderRadius: '12px',
             textTransform: 'none',
@@ -364,15 +388,22 @@ export default function MedicineCatalog() {
                             <EditRounded fontSize="small" />
                           </IconButton>
                         </Tooltip>
-                        <Tooltip title="Delete">
-                          <IconButton
-                            color="error"
-                            onClick={() => handleDelete(med.medicineId)}
-                            sx={{ '&:hover': { bgcolor: alpha(SEMANTIC.danger, 0.1) } }}
-                          >
-                            <DeleteRounded fontSize="small" />
+                        <Tooltip title="Price history">
+                          <IconButton onClick={() => setHistoryFor(med)}>
+                            <HistoryRounded fontSize="small" />
                           </IconButton>
                         </Tooltip>
+                        {canPrice && (
+                          <Tooltip title="Delete">
+                            <IconButton
+                              color="error"
+                              onClick={() => handleDelete(med.medicineId)}
+                              sx={{ '&:hover': { bgcolor: alpha(SEMANTIC.danger, 0.1) } }}
+                            >
+                              <DeleteRounded fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                        )}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -426,13 +457,14 @@ export default function MedicineCatalog() {
               <TextField
                 label="Selling Price (₹)"
                 type="number"
+                disabled={!!editMed && !canPrice}
                 value={sellingPrice}
                 onChange={(e) => { setSellingPrice(e.target.value); setFieldErrors((p) => ({ ...p, sellingPrice: undefined })); }}
                 fullWidth
                 variant="outlined"
                 required
                 error={!!fieldErrors.sellingPrice}
-                helperText={fieldErrors.sellingPrice}
+                helperText={fieldErrors.sellingPrice || (editMed && !canPrice ? "Changed by the Pharmacy In-charge or the hospital admin" : undefined)}
                 inputProps={{ min: 0, max: 10000000 }}
               />
             </Box>
@@ -475,6 +507,7 @@ export default function MedicineCatalog() {
                 label="GST % (optional)"
                 type="number"
                 value={gstPercent}
+                disabled={!!editMed && !canPrice}
                 onChange={(e) => setGstPercent(e.target.value)}
                 fullWidth
                 variant="outlined"
@@ -549,6 +582,13 @@ export default function MedicineCatalog() {
               </Box>
             )}
           </Box>
+          {priceChanged && (
+            <TextField
+              label="Reason for the price / GST change" value={reason} onChange={(e) => setReason(e.target.value)}
+              fullWidth required sx={{ mt: 2 }}
+              helperText={'Kept on the price history with your name - e.g. "New MRP on the strip". New sales use the new price; earlier bills keep theirs.'}
+            />
+          )}
         </DialogContent>
         <DialogActions sx={{ p: 2.5, gap: 1 }}>
           <Button onClick={handleClose} color="inherit" sx={{ fontWeight: 600, borderRadius: '8px' }}>
@@ -557,7 +597,7 @@ export default function MedicineCatalog() {
           <Button
             onClick={handleSave}
             variant="contained"
-            disabled={saving}
+            disabled={saving || needsReason}
             sx={{
               fontWeight: 600,
               borderRadius: '8px',
@@ -569,6 +609,7 @@ export default function MedicineCatalog() {
           </Button>
         </DialogActions>
       </Dialog>
+      {historyFor && <MedicinePriceHistoryDialog medicine={historyFor} onClose={() => setHistoryFor(null)} />}
       {levelsOpen && editMed && (
         <BranchLevelsDialog
           medicineId={editMed.medicineId}
@@ -578,5 +619,38 @@ export default function MedicineCatalog() {
         />
       )}
     </PharmacyPage>
+  );
+}
+
+/** Who changed this medicine's selling price or GST rate, when, and why. */
+function MedicinePriceHistoryDialog({ medicine, onClose }: { medicine: { medicineId: string; medicineName?: string | null; genericName?: string | null }; onClose: () => void }) {
+  const { data = [], isLoading } = useQuery<{ medicinePriceHistoryId: string; field: string; oldValue: string | null; newValue: string | null; changeType: string; reason: string | null; changedByName: string | null; changedAt: string }[]>({
+    queryKey: ["medicine-price-history", medicine.medicineId],
+    queryFn: async () => (await axiosInstance.get(`/pharmacy/medicines/${medicine.medicineId}/price-history`)).data.data,
+  });
+  const show = (field: string, v: string | null) => (v == null ? "-" : field === "GST_PERCENT" ? `${Number(v)}%` : formatINR(Number(v)));
+  return (
+    <Dialog open onClose={onClose} maxWidth="sm" fullWidth>
+      <DialogTitle>Price history - {medicine.medicineName || medicine.genericName}</DialogTitle>
+      <DialogContent dividers>
+        {isLoading ? <Typography variant="body2">Loading...</Typography> : data.length === 0 ? (
+          <Typography variant="body2">No price changes recorded yet (changes are logged from 28 Nov 2026).</Typography>
+        ) : (
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 1.25 }}>
+            {data.map((h) => (
+              <Box key={h.medicinePriceHistoryId} sx={{ borderBottom: "1px solid", borderColor: "divider", pb: 1 }}>
+                <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                  {h.field === "GST_PERCENT" ? "GST" : "Selling price"}: {h.changeType === "CREATE" ? `set at ${show(h.field, h.newValue)}` : `${show(h.field, h.oldValue)} -> ${show(h.field, h.newValue)}`}
+                </Typography>
+                <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>
+                  {formatDateTime(h.changedAt)}{h.changedByName ? ` · ${h.changedByName}` : ""}{h.reason ? ` · "${h.reason}"` : ""}
+                </Typography>
+              </Box>
+            ))}
+          </Box>
+        )}
+      </DialogContent>
+      <DialogActions><Button onClick={onClose}>Close</Button></DialogActions>
+    </Dialog>
   );
 }

@@ -168,6 +168,9 @@ const PrintIpBill = lazy(() => import("@/features/billing/PrintIpBill"));
 const PrintInterimBill = lazy(() => import("@/features/ipd/PrintInterimBill"));
 const PrintConsentForm = lazy(() => import("@/features/reception/PrintConsentForm"));
 const RadiologyCatalog = lazy(() => import("@/features/lab/RadiologyCatalog"));
+const LabPatients = lazy(() => import("@/features/lab/LabPatients"));
+const RadiologyPatients = lazy(() => import("@/features/lab/RadiologyPatients"));
+const PharmacyPatients = lazy(() => import("@/features/pharmacy/PharmacyPatients"));
 const LabReports = lazy(() => import("@/features/lab/LabReports"));
 const LabBilling = lazy(() => import("@/features/lab/LabBilling"));
 
@@ -532,6 +535,8 @@ function App() {
             <Route path="/lab/radiology/:id" element={el(RadiologyOrdersQueue)} />
             <Route path="/lab/catalog" element={el(LabTestCatalog)} />
             <Route path="/lab/radiology-catalog" element={el(RadiologyCatalog)} />
+            <Route path="/lab/patients" element={el(LabPatients)} />
+            <Route path="/lab/radiology-patients" element={el(RadiologyPatients)} />
             <Route path="/lab/billing" element={elGated(LabBilling, "Billing", "Lab Billing")} />
             {/* Distinct from the queue above: that is what still needs billing,
                 this is what already was. */}
@@ -565,6 +570,7 @@ function App() {
             <Route path="/pharmacy/my-team" element={el(MyTeam)} />
             <Route path="/pharmacy/dashboard" element={el(PharmacyDashboard)} />
             <Route path="/pharmacy/medicines" element={el(MedicineCatalog)} />
+            <Route path="/pharmacy/patients" element={el(PharmacyPatients)} />
             <Route path="/pharmacy/suppliers" element={el(SupplierDirectory)} />
             <Route path="/pharmacy/inventory" element={el(InventoryManagement)} />
             <Route path="/pharmacy/ward-stock" element={elGated(WardStock, "IPD", "Ward Stock")} />

@@ -100,7 +100,13 @@ function normalizeRow(o: BillableOrderRow): BillableOrder {
   };
 }
 
-export default function LabBilling() {
+/**
+ * The lab counter's billing queue, also the billing desk's Lab / Radiology tabs
+ * (reception Billing): `kind` keeps it to one kind, `queuePath` reads the desk's
+ * mount, `embedded` drops the page header inside the Billing page. One queue,
+ * one payment path - a test collected at either desk is collected once.
+ */
+export default function LabBilling({ kind, queuePath = "/lab/billing-queue", embedded = false }: { kind?: "LAB" | "RADIOLOGY"; queuePath?: string; embedded?: boolean } = {}) {
   const queryClient = useQueryClient();
   const [tabValue, setTabValue] = useState(0);
   const [payOrder, setPayOrder] = useState<BillableOrder | null>(null);
@@ -119,9 +125,9 @@ export default function LabBilling() {
   useEffect(() => setPage(1), [tabValue]); // switching tabs starts at page 1
 
   const queueQ = useQuery({
-    queryKey: ["lab-billing", "queue", tabValue, page],
+    queryKey: ["lab-billing", "queue", queuePath, kind ?? "ALL", tabValue, page],
     queryFn: async () =>
-      (await axiosInstance.get("/lab/billing-queue", { params: { bucket: BUCKETS[tabValue], page, limit: 20 } })).data.data,
+      (await axiosInstance.get(queuePath, { params: { bucket: BUCKETS[tabValue], page, limit: 20, ...(kind ? { kind: kind.toLowerCase() } : {}) } })).data.data,
   });
 
   const orders = useMemo<BillableOrder[]>(() => (queueQ.data?.rows || []).map(normalizeRow), [queueQ.data]);
@@ -157,7 +163,7 @@ export default function LabBilling() {
   if (isError) {
     return (
       <Box>
-        <PageHeader title="Billing" subtitle="Collect payments for lab & radiology orders." />
+        {!embedded && <PageHeader title="Billing" subtitle="Collect payments for lab & radiology orders." />}
         <ErrorState message={apiErrorText(queueQ.error)} onRetry={() => queueQ.refetch()} />
       </Box>
     );
@@ -165,7 +171,7 @@ export default function LabBilling() {
 
   return (
     <Box>
-      <PageHeader title="Billing" subtitle="Collect payments for lab & radiology orders." />
+      {!embedded && <PageHeader title="Billing" subtitle="Collect payments for lab & radiology orders." />}
 
       {/* Summary */}
       <Grid container spacing={3} sx={{ mb: 3 }}>

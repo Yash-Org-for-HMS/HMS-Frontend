@@ -13,6 +13,7 @@ import {
 } from "@mui/material";
 import {
   DashboardRounded, ScienceRounded, SettingsAccessibilityRounded, MenuBookRounded, AssessmentRounded, ReceiptLongRounded,
+  PeopleAltRounded,
 } from "@mui/icons-material";
 import { useHospitalAuth } from "@/providers/HospitalAuthContext";
 import { useEnabledModules } from "@/hooks/useEnabledModules";
@@ -41,6 +42,8 @@ export default function LabLayout() {
     { text: "Dashboard", icon: <DashboardRounded />, path: "/lab/dashboard", section: "Overview" },
     { text: "Lab Orders", icon: <ScienceRounded />, path: "/lab/orders", section: "Orders" },
     { text: "Radiology Orders", icon: <SettingsAccessibilityRounded />, path: "/lab/radiology", section: "Orders" },
+    { text: "Lab Patients", icon: <PeopleAltRounded />, path: "/lab/patients", section: "Patients" },
+    { text: "Radiology Patients", icon: <PeopleAltRounded />, path: "/lab/radiology-patients", section: "Patients" },
     { text: "Billing", icon: <ReceiptLongRounded />, path: "/lab/billing", section: "Billing", module: "Billing" },
     { text: "Billing History", icon: <ReceiptLongRounded />, path: "/lab/billing-history", section: "Billing", module: "Billing" },
     { text: "Lab Catalog", icon: <MenuBookRounded />, path: "/lab/catalog", section: "Catalogs" },

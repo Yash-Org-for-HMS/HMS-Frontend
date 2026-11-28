@@ -1,3 +1,4 @@
+import BatchSelect from "@/components/pharmacy/BatchSelect";
 import { useState, useEffect, useMemo } from "react";
 import { formatDate } from "@/utils/format";
 import { prescriptionToCart } from "./prescriptionToCart";
@@ -11,7 +12,7 @@ import ErrorState from "@/components/ErrorState";
 import { useLocation } from "react-router-dom";
 import { 
   Box, Typography, Paper, Table, TableBody, TableCell, TableHead, TableRow,
-  Button, TextField, IconButton, useTheme, Autocomplete, alpha,
+  Button, TextField, IconButton, useTheme, Autocomplete, alpha, createFilterOptions,
   List, ListItem, ListItemButton, Chip, Pagination, Select, MenuItem, Tooltip, Alert
 } from "@mui/material";
 import { PointOfSaleRounded, AddCircleRounded, RemoveCircleRounded, DeleteRounded, PaymentRounded, LocalPharmacyRounded, DownloadRounded, CancelRounded, CheckCircleRounded } from "@mui/icons-material";
@@ -31,6 +32,12 @@ import { useConfirm } from "@/providers/ConfirmContext";
 import { useHospitalAuth } from "@/providers/HospitalAuthContext";
 import { QUEUE_POLL_MS, QUEUE_LIVE_FALLBACK_MS, LIVE_DASHBOARD_FALLBACK_MS } from "@/constants/intervals";
 import { refetchUnlessFresh, queueEventConcerns } from "@/utils/liveRefresh";
+
+/** Medicine search: name, generic or code, at most 50 shown (the catalogue is ~1,400). */
+const medicineFilter = createFilterOptions<DispensableMedicine>({
+  limit: 50,
+  stringify: (o) => `${o.medicineName ?? ""} ${o.genericName ?? ""} ${o.medicineCode ?? ""}`,
+});
 
 export default function DispensaryPOS() {
   const theme = useTheme();
@@ -204,6 +211,7 @@ export default function DispensaryPOS() {
               // Coerce to a number - an existing order's unitPrice arrives from
               // the API as a Decimal string, which would crash item.unitPrice.toFixed().
               unitPrice: Number(item.unitPrice) || Number(match.sellingPrice),
+              inventoryId: (item as { inventoryId?: string | null }).inventoryId ?? null,
             });
           }
         });
@@ -348,7 +356,7 @@ export default function DispensaryPOS() {
     patientId: patientId || null,
     prescriptionId: selectedPrescriptionId,
     totalAmount: cartGrandTotal,
-    items: cart.map(item => ({ medicineId: item.medicineId, quantity: item.quantity, unitPrice: item.unitPrice })),
+    items: cart.map(item => ({ medicineId: item.medicineId, quantity: item.quantity, unitPrice: item.unitPrice, inventoryId: item.inventoryId ?? null })),
   });
 
   // Offline: sell and collect in one save (POST /pharmacy/orders with its payment).
@@ -384,7 +392,8 @@ export default function DispensaryPOS() {
         items: cart.map(item => ({
           medicineId: item.medicineId,
           quantity: item.quantity,
-          unitPrice: item.unitPrice
+          unitPrice: item.unitPrice,
+          inventoryId: item.inventoryId ?? null,
         }))
       };
       const res = await axiosInstance.post("/pharmacy/orders", payload);
@@ -566,6 +575,9 @@ export default function DispensaryPOS() {
               <Box sx={{ display: 'flex', gap: 2, mb: 4, flexDirection: { xs: 'column', md: 'row' }, flexShrink: 0 }}>
                 <Autocomplete
                   options={availableMedicines}
+                  // The first 50 matches, not all ~1,400 medicines drawn on every open -
+                  // that made the box slow to open. Typing narrows it (name, generic, code).
+                  filterOptions={medicineFilter}
                   getOptionLabel={(option: DispensableMedicine) => option.label}
                   onChange={(e, newValue) => addToCart(newValue)}
                   renderOption={({ key, ...props }, option: DispensableMedicine) => (
@@ -642,6 +654,13 @@ export default function DispensaryPOS() {
                         <TableCell>
                           <Typography variant="body1" fontWeight={700} color="text.primary">{item.medicineName}</Typography>
                           <Typography variant="caption" color="text.secondary">{item.genericName}</Typography>
+                          {/* Which box it is given from - earliest expiry unless the pharmacist picks one. */}
+                          <Box sx={{ mt: 1, maxWidth: 300 }}>
+                            <BatchSelect
+                              medicineId={item.medicineId} quantity={item.quantity} value={item.inventoryId}
+                              onChange={(inventoryId) => setCart((prev) => prev.map((c) => c.medicineId === item.medicineId ? { ...c, inventoryId } : c))}
+                            />
+                          </Box>
                         </TableCell>
                         <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>₹{item.unitPrice.toFixed(2)}</TableCell>
                         <TableCell>

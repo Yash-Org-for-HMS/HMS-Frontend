@@ -12,6 +12,7 @@ import {
 } from "@mui/material";
 import {
   DashboardRounded, MedicationRounded, LocalShippingRounded, InventoryRounded, PointOfSaleRounded, AssessmentRounded, LocalPharmacyRounded, WarehouseRounded, ReceiptLongRounded,
+  PeopleAltRounded,
 } from "@mui/icons-material";
 import { useEnabledModules } from "@/hooks/useEnabledModules";
 import SidebarProductHeader from "@/components/layout/SidebarProductHeader";
@@ -66,6 +67,7 @@ export default function PharmacyLayout() {
     { text: "Dashboard", icon: <DashboardRounded />, path: "/pharmacy/dashboard", section: "Overview" },
     { text: "Dispensary (POS)", icon: <PointOfSaleRounded />, path: "/pharmacy/pos", section: "Dispensary" },
     { text: "IPD Medication Requests", icon: <LocalPharmacyRounded />, path: "/pharmacy/ipd-requests", section: "Dispensary", module: "IPD" },
+    { text: "Patients", icon: <PeopleAltRounded />, path: "/pharmacy/patients", section: "Dispensary" },
     { text: "Medicine Catalog", icon: <MedicationRounded />, path: "/pharmacy/medicines", section: "Inventory" },
     { text: "Suppliers", icon: <LocalShippingRounded />, path: "/pharmacy/suppliers", section: "Inventory" },
     { text: "Inventory & POs", icon: <InventoryRounded />, path: "/pharmacy/inventory", section: "Inventory" },

@@ -9,7 +9,7 @@ import {
 } from "@mui/material";
 import {
   AutorenewRounded, PaymentsRounded, BlockRounded, TrendingUpRounded,
-  AccountBalanceWalletRounded, PendingActionsRounded, WarningAmberRounded, PrintRounded, SettingsRounded,
+  AccountBalanceWalletRounded, PendingActionsRounded, WarningAmberRounded, PrintRounded, SettingsRounded, EventRepeatRounded,
 } from "@mui/icons-material";
 import { axiosInstance } from "@/api/axios";
 import { getApiErrorMessage, apiErrorText } from "@/utils/apiError";
@@ -102,6 +102,18 @@ export default function SubscriptionBilling() {
     onError: (err) => toast.error(getApiErrorMessage(err, "Failed to record payment")),
   });
 
+  // Move an unpaid invoice's due date later (a hospital asked for more time).
+  // Its grace days move with it, so access is cut later too.
+  const [dueTarget, setDueTarget] = useState<SubscriptionInvoiceListRow | null>(null);
+  const [newDue, setNewDue] = useState("");
+  const [dueReason, setDueReason] = useState("");
+  const dueMutation = useMutation({
+    mutationFn: () => axiosInstance.post(`/subscription-billing/invoices/${dueTarget!.subscriptionInvoiceId}/due-date`, { dueDate: newDue, reason: dueReason.trim() }),
+    onSuccess: () => { toast.success("Due date moved - its grace period moves with it"); setDueTarget(null); refreshAll(); },
+    onError: (err) => toast.error(getApiErrorMessage(err, "Couldn't move the due date")),
+  });
+  const dayAfter = (d: string | Date) => { const x = new Date(d); x.setDate(x.getDate() + 1); return new Date(x.getTime() - x.getTimezoneOffset() * 60_000).toISOString().slice(0, 10); };
+
   const voidMutation = useMutation({
     mutationFn: (id: string) => axiosInstance.post(`/subscription-billing/invoices/${id}/void`),
     onSuccess: () => { toast.success("Invoice voided"); refreshAll(); },
@@ -115,12 +127,13 @@ export default function SubscriptionBilling() {
       setSettingsForm({
         companyName: s.companyName || "", addressLine1: s.addressLine1 || "", addressLine2: s.addressLine2 || "",
         postalCode: s.postalCode || "", email: s.email || "", phone: s.phone || "", gstNumber: s.gstNumber || "",
+        subscriptionDueDays: String(s.subscriptionDueDays ?? 7), subscriptionGraceDays: String(s.subscriptionGraceDays ?? 7),
       });
     } catch { /* dialog still opens with blanks */ }
   };
   const settingsMutation = useMutation({
     mutationFn: () => axiosInstance.put("/subscription-billing/settings", settingsForm),
-    onSuccess: () => { toast.success("Billing identity saved"); setSettingsOpen(false); },
+    onSuccess: () => { toast.success("Billing settings saved"); setSettingsOpen(false); },
     onError: (err) => toast.error(getApiErrorMessage(err, "Failed to save settings")),
   });
 
@@ -245,6 +258,9 @@ export default function SubscriptionBilling() {
                             <Button size="small" variant="contained" startIcon={<PaymentsRounded />} onClick={() => { setPayTarget(inv); setPayMethod("Cash"); setPayReference(""); }} sx={{ bgcolor: SEMANTIC.success, "&:hover": { bgcolor: SEMANTIC.successDark } }}>
                               Pay
                             </Button>
+                            <Tooltip title="Move due date (more time to pay)">
+                              <IconButton size="small" onClick={() => { setDueTarget(inv); setNewDue(dayAfter(inv.dueDate)); setDueReason(""); }}><EventRepeatRounded fontSize="small" /></IconButton>
+                            </Tooltip>
                             <Tooltip title="Void">
                               <IconButton size="small" color="error" onClick={() => handleVoid(inv)}><BlockRounded fontSize="small" /></IconButton>
                             </Tooltip>
@@ -304,9 +320,29 @@ export default function SubscriptionBilling() {
         </DialogActions>
       </Dialog>
 
+      {/* Move an unpaid invoice's due date */}
+      <Dialog open={!!dueTarget} onClose={() => setDueTarget(null)} maxWidth="xs" fullWidth>
+        <DialogTitle>Move due date - {dueTarget?.invoiceNumber}</DialogTitle>
+        <DialogContent dividers>
+          <Box sx={{ color: "text.secondary", fontSize: "0.875rem", mb: 2 }}>
+            Due now {dueTarget ? formatDate(dueTarget.dueDate) : ""}. The grace days move with it, so access stops later too - from the hospital's next sign-in.
+          </Box>
+          <TextField fullWidth size="small" type="date" label="New due date" value={newDue} onChange={(e) => setNewDue(e.target.value)}
+            InputLabelProps={{ shrink: true }} inputProps={{ min: dueTarget ? dayAfter(dueTarget.dueDate) : undefined }} sx={{ mb: 2 }} />
+          <TextField fullWidth size="small" label="Reason" value={dueReason} onChange={(e) => setDueReason(e.target.value)}
+            placeholder="e.g. Cheque on its way" helperText="Kept in the audit log" />
+        </DialogContent>
+        <DialogActions sx={{ p: 2 }}>
+          <Button onClick={() => setDueTarget(null)} color="inherit">Cancel</Button>
+          <Button variant="contained" disabled={dueMutation.isPending || !newDue || dueReason.trim().length < 3} onClick={() => dueMutation.mutate()}>
+            {dueMutation.isPending ? "Saving..." : "Move due date"}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
       {/* Billing identity (seller info on invoices) */}
       <Dialog open={settingsOpen} onClose={() => setSettingsOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>Billing identity</DialogTitle>
+        <DialogTitle>Billing identity and payment terms</DialogTitle>
         <DialogContent dividers>
           <Box sx={{ color: "text.secondary", fontSize: "0.875rem", mb: 2 }}>
             Your company's details - printed as the seller at the top of every subscription invoice.
@@ -330,6 +366,17 @@ export default function SubscriptionBilling() {
                 onChange={(e) => setSettingsForm((f) => ({ ...f, [key]: e.target.value }))}
               />
             ))}
+          </Box>
+          <Box sx={{ color: "text.secondary", fontSize: "0.875rem", mt: 3, mb: 2 }}>
+            Payment terms for invoices issued from now on (a hospital can have its own, on its overview). Invoices already issued keep theirs.
+          </Box>
+          <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2 }}>
+            <TextField size="small" type="number" label="Days to pay" value={settingsForm.subscriptionDueDays ?? ""}
+              onChange={(e) => setSettingsForm((f) => ({ ...f, subscriptionDueDays: e.target.value }))}
+              inputProps={{ min: 0, max: 90 }} helperText="Due this many days after the period starts" />
+            <TextField size="small" type="number" label="Grace days" value={settingsForm.subscriptionGraceDays ?? ""}
+              onChange={(e) => setSettingsForm((f) => ({ ...f, subscriptionGraceDays: e.target.value }))}
+              inputProps={{ min: 0, max: 90 }} helperText="After the due date, before access stops" />
           </Box>
         </DialogContent>
         <DialogActions sx={{ p: 2 }}>

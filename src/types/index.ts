@@ -413,6 +413,8 @@ export interface MedicineInventoryRow {
 export interface CartLine extends DispensableMedicine {
   quantity: number;
   unitPrice: number;
+  /** The batch chosen to give it from; none = earliest expiry first. */
+  inventoryId?: string | null;
 }
 
 /** A prescribed item, as written by a doctor and read by the pharmacy. */
