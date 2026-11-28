@@ -18,6 +18,7 @@ import {
   useOutstandingMedicines, declarationReady, declarationPayload, writesOff, type MedicineChoices,
 } from "@/components/billing/voidMedicines";
 import ChangePriceDialog, { type PriceChange } from "@/components/billing/ChangePriceDialog";
+import SocChargePicker, { type PickedCharge } from "@/components/billing/SocChargePicker";
 import { priceableLines, medicineMrp, shownUnitPrice, discountNote } from "@/components/billing/priceableLines";
 import HeartbeatLoader from "../HeartbeatLoader";
 import { ListSkeleton } from "../TableRowsSkeleton";
@@ -117,6 +118,45 @@ export default function InvoiceViewDialog({ open, invoiceId, onClose, onChanged,
       onChanged?.();
     } catch (e) {
       toast.error(getApiErrorMessage(e, "Couldn't change the price"));
+    }
+  };
+
+  // Add a charge that was missed: a rate-card pick (the server prices it) or a
+  // typed line. Only on an OPD bill that is not settled, refunded or cancelled,
+  // and only through reception's mount (the one that takes new lines). A
+  // discharge bill gets its extra charges on the discharge bill.
+  const canAddLines = !readOnly && basePath === "/reception/billing" && !!invoice && !invoice.admissionId
+    && invoice.invoiceStatus !== "CANCELLED" && !fullyPaid && totalRefunded <= 0;
+  const [socOpen, setSocOpen] = useState(false);
+  const [lineDesc, setLineDesc] = useState("");
+  const [lineQty, setLineQty] = useState("1");
+  const [linePrice, setLinePrice] = useState("");
+  const [addingLine, setAddingLine] = useState(false);
+  const lineQtyOk = Number.isInteger(Number(lineQty)) && Number(lineQty) >= 1 && Number(lineQty) <= 999;
+  const linePriceOk = linePrice !== "" && Number(linePrice) > 0 && Number(linePrice) <= 10_000_000;
+  const addLine = async (body: Record<string, unknown>, done: string) => {
+    setAddingLine(true);
+    try {
+      await axiosInstance.post(`${basePath}/invoices/${invoiceId}/items`, body);
+      toast.success(done);
+      await refetch();
+      onChanged?.();
+      return true;
+    } catch (e) {
+      toast.error(getApiErrorMessage(e, "Couldn't add the charge"));
+      return false;
+    } finally {
+      setAddingLine(false);
+    }
+  };
+  const addSocCharge = (c: PickedCharge) => {
+    setSocOpen(false);
+    void addLine(c.priceAtBilling ? { chargeItemId: c.chargeItemId, unitPrice: c.price } : { chargeItemId: c.chargeItemId }, "Charge added");
+  };
+  const addTypedLine = async () => {
+    if (!lineDesc.trim() || !lineQtyOk || !linePriceOk) return;
+    if (await addLine({ description: lineDesc.trim(), quantity: Number(lineQty), unitPrice: Number(linePrice) }, "Item added")) {
+      setLineDesc(""); setLineQty("1"); setLinePrice("");
     }
   };
 
@@ -354,6 +394,27 @@ export default function InvoiceViewDialog({ open, invoiceId, onClose, onChanged,
                 <ChangePriceDialog itemName={priceLine.description ?? "Charge"} ratePrice={medicineMrp(priceLine) ?? Number(priceLine.originalUnitPrice ?? priceLine.unitPrice)} maxPrice={medicineMrp(priceLine)}
                   current={priceLine.originalUnitPrice != null ? { price: shownUnitPrice(priceLine), reason: priceLine.priceChangeReason ?? "" } : null}
                   onClose={() => setPriceLine(null)} onSave={(c) => changeLinePrice(priceLine, c)} />
+              )}
+
+              {canAddLines && (
+                <Box sx={{ mt: 3, p: 2, borderRadius: 2, border: "1px dashed", borderColor: "divider" }}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>Add a charge</Typography>
+                  <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mb: 1.5 }}>
+                    Something missing from this bill? Pick it from the rate card (priced automatically), or type it in.
+                  </Typography>
+                  <Button size="small" variant="outlined" disabled={addingLine} onClick={() => setSocOpen(true)} sx={{ textTransform: "none", mb: 1.5 }}>
+                    Pick from Schedule of Charges
+                  </Button>
+                  <Box sx={{ display: "flex", gap: 1, alignItems: "flex-start", flexWrap: "wrap" }}>
+                    <TextField size="small" label="Item" placeholder="e.g. Dressing" value={lineDesc} onChange={(e) => setLineDesc(e.target.value)} sx={{ flex: 2, minWidth: 180 }} inputProps={{ maxLength: 200 }} />
+                    <TextField size="small" label="Qty" type="number" value={lineQty} onChange={(e) => setLineQty(e.target.value)} error={lineQty !== "" && !lineQtyOk} inputProps={{ min: 1, max: 999 }} sx={{ width: 80 }} />
+                    <TextField size="small" label="Price (Rs)" type="number" value={linePrice} onChange={(e) => setLinePrice(e.target.value)} error={linePrice !== "" && !linePriceOk} inputProps={{ min: 0.01, step: "0.01" }} sx={{ width: 130 }} />
+                    <Button variant="outlined" disabled={addingLine || !lineDesc.trim() || !lineQtyOk || !linePriceOk} onClick={addTypedLine} sx={{ textTransform: "none" }}>
+                      {addingLine ? "Adding..." : "Add"}
+                    </Button>
+                  </Box>
+                  <SocChargePicker side="OPD" open={socOpen} onClose={() => setSocOpen(false)} onPick={addSocCharge} accent={BRAND.action} />
+                </Box>
               )}
 
               {/* Record payment (only if balance outstanding, and not in read-only oversight mode) */}
