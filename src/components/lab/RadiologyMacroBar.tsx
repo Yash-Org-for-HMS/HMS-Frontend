@@ -5,8 +5,10 @@ import {
   Dialog, DialogTitle, DialogContent, DialogActions, TextField, Box, Typography, Tooltip,
 } from "@mui/material";
 import {
-  AutoAwesomeMotionRounded, AddRounded, DeleteOutlineRounded, KeyboardArrowDownRounded,
+  AutoAwesomeMotionRounded, AddRounded, DeleteOutlineRounded, KeyboardArrowDownRounded, EditRounded, TuneRounded,
 } from "@mui/icons-material";
+import RichTextEditor from "@/components/RichTextEditor";
+import { textOf, toEditorHtml, editorValue } from "@/utils/reportHtml";
 import { axiosInstance } from "@/api/axios";
 import { getApiErrorMessage } from "@/utils/apiError";
 import { useToast } from "@/providers/ToastContext";
@@ -47,6 +49,9 @@ export default function RadiologyMacroBar({
   const [saveOpen, setSaveOpen] = useState(false);
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
+  // Manage templates: a list to edit / delete, and a form for a new or edited one.
+  const [manageOpen, setManageOpen] = useState(false);
+  const [editing, setEditing] = useState<{ macroId: string | null; title: string; content: string } | null>(null);
 
   const { data: macros = [], isLoading } = useQuery<RadiologyMacro[]>({
     queryKey: ["radiology-macros"],
@@ -79,13 +84,30 @@ export default function RadiologyMacroBar({
   };
 
   const save = async () => {
-    if (!name.trim() || !content.trim()) return;
+    if (!name.trim() || !textOf(content)) return;
     setSaving(true);
     try {
-      await axiosInstance.post("/lab/radiology-macros", { title: name.trim(), content });
+      await axiosInstance.post("/lab/radiology-macros", { title: name.trim(), content: editorValue(content) });
       toast.success("Template saved");
       setSaveOpen(false);
       setName("");
+      await qc.invalidateQueries({ queryKey: ["radiology-macros"] });
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, "Could not save the template"));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const saveEditing = async () => {
+    if (!editing || !editing.title.trim() || !textOf(editing.content)) return;
+    setSaving(true);
+    try {
+      const body = { title: editing.title.trim(), content: editorValue(editing.content) };
+      if (editing.macroId) await axiosInstance.put(`/lab/radiology-macros/${editing.macroId}`, body);
+      else await axiosInstance.post("/lab/radiology-macros", body);
+      toast.success("Template saved");
+      setEditing(null);
       await qc.invalidateQueries({ queryKey: ["radiology-macros"] });
     } catch (err) {
       toast.error(getApiErrorMessage(err, "Could not save the template"));
@@ -121,7 +143,7 @@ export default function RadiologyMacroBar({
             <MenuItem key={m.macroId} onClick={() => apply(m)} sx={{ pr: 1 }}>
               <ListItemText
                 primary={m.title}
-                secondary={m.content}
+                secondary={textOf(m.content)}
                 primaryTypographyProps={{ fontWeight: 600 }}
                 secondaryTypographyProps={{ noWrap: true, fontSize: "0.75rem" }}
               />
@@ -137,17 +159,74 @@ export default function RadiologyMacroBar({
         <Divider />
         <MenuItem
           onClick={() => { setAnchorEl(null); setSaveOpen(true); }}
-          disabled={!content.trim()}
+          disabled={!textOf(content)}
         >
           <AddRounded fontSize="small" style={{ marginRight: 8 }} />
           <ListItemText
             primary="Save current report as template"
-            secondary={content.trim() ? undefined : "Write the report first"}
+            secondary={textOf(content) ? undefined : "Write the report first"}
             primaryTypographyProps={{ fontWeight: 600 }}
             secondaryTypographyProps={{ fontSize: "0.75rem" }}
           />
         </MenuItem>
+        <MenuItem onClick={() => { setAnchorEl(null); setManageOpen(true); }}>
+          <TuneRounded fontSize="small" style={{ marginRight: 8 }} />
+          <ListItemText primary="Manage templates" secondary="Write new ones, edit or delete" primaryTypographyProps={{ fontWeight: 600 }} secondaryTypographyProps={{ fontSize: "0.75rem" }} />
+        </MenuItem>
       </Menu>
+
+      {/* Manage templates: the list, and the form for a new or edited one. */}
+      <Dialog open={manageOpen && !editing} onClose={() => setManageOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle sx={{ fontWeight: 800 }}>Report templates</DialogTitle>
+        <DialogContent dividers>
+          <Typography variant="body2" sx={{ color: "text.secondary", mb: 2 }}>
+            Shared by everyone reporting in this hospital. Write them like a Word document - or paste one from Word - and pick them while reporting.
+          </Typography>
+          {macros.length === 0 && <Typography variant="body2" sx={{ color: "text.secondary" }}>No templates yet.</Typography>}
+          {macros.map((m) => (
+            <Box key={m.macroId} sx={{ display: "flex", alignItems: "center", gap: 1, py: 1, borderBottom: "1px solid", borderColor: "divider" }}>
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                <Typography variant="body2" sx={{ fontWeight: 600 }}>{m.title}</Typography>
+                <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }} noWrap>{textOf(m.content)}</Typography>
+              </Box>
+              <Tooltip title="Edit">
+                <IconButton size="small" onClick={() => setEditing({ macroId: m.macroId, title: m.title, content: toEditorHtml(m.content) })}><EditRounded fontSize="small" /></IconButton>
+              </Tooltip>
+              <Tooltip title="Delete">
+                <IconButton size="small" onClick={(e) => remove(e, m)}><DeleteOutlineRounded fontSize="small" /></IconButton>
+              </Tooltip>
+            </Box>
+          ))}
+        </DialogContent>
+        <DialogActions sx={{ p: 2 }}>
+          <Button startIcon={<AddRounded />} onClick={() => setEditing({ macroId: null, title: "", content: "" })} sx={{ mr: "auto", textTransform: "none", fontWeight: 700 }}>New template</Button>
+          <Button onClick={() => setManageOpen(false)} color="inherit">Close</Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={!!editing} onClose={() => setEditing(null)} maxWidth="md" fullWidth>
+        <DialogTitle sx={{ fontWeight: 800 }}>{editing?.macroId ? "Edit template" : "New template"}</DialogTitle>
+        <DialogContent dividers>
+          <TextField
+            autoFocus fullWidth size="small" label="Template name" sx={{ mb: 2 }}
+            placeholder="e.g. USG Abdomen - normal study"
+            value={editing?.title ?? ""} onChange={(e) => setEditing((x) => (x ? { ...x, title: e.target.value } : x))}
+          />
+          <RichTextEditor
+            value={editing?.content ?? ""} onChange={(v) => setEditing((x) => (x ? { ...x, content: v } : x))}
+            placeholder="Write the template, or paste it from Word" minHeight={260}
+          />
+        </DialogContent>
+        <DialogActions sx={{ p: 2 }}>
+          <Button onClick={() => setEditing(null)} color="inherit">Cancel</Button>
+          <Button
+            variant="contained" disabled={saving || !editing?.title.trim() || !textOf(editing?.content)}
+            onClick={saveEditing} sx={{ textTransform: "none", fontWeight: 700 }}
+          >
+            {saving ? "Saving..." : "Save template"}
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       <Dialog open={saveOpen} onClose={() => setSaveOpen(false)} maxWidth="xs" fullWidth>
         <DialogTitle sx={{ fontWeight: 800 }}>Save as template</DialogTitle>

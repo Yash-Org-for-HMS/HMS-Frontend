@@ -8,7 +8,11 @@ import { getApiErrorMessage } from "@/utils/apiError";
 import ErrorState from "@/components/ErrorState";
 import { orderStatusColor, orderStatusLabel } from "@/utils/statusColors";
 import { Box, Typography, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Chip, Button, Dialog, DialogTitle, DialogContent, DialogActions, TextField, MenuItem, Link, Alert, Tabs, Tab, Pagination } from "@mui/material";
-import { CheckCircleRounded, EditRounded, CloudUploadRounded, AddRounded, VerifiedRounded } from "@mui/icons-material";
+import { CheckCircleRounded, EditRounded, CloudUploadRounded, AddRounded, VerifiedRounded, PrintRounded } from "@mui/icons-material";
+import RichTextEditor from "@/components/RichTextEditor";
+import ReportText from "@/components/lab/ReportText";
+import { printRadiologyReport } from "@/components/lab/printRadiologyReport";
+import { toEditorHtml, editorValue, textOf } from "@/utils/reportHtml";
 import HeartbeatLoader from "@/components/HeartbeatLoader";
 import { axiosInstance } from "@/api/axios";
 import Mascot from "@/components/Mascot";
@@ -96,13 +100,19 @@ export default function RadiologyOrdersQueue() {
 
 
   const [editOrder, setEditOrder] = useState<RadiologyOrderRow | null>(null);
+  // The report as it opened: unchanged, the saved text goes back as it was (an
+  // old plain-text report is not rewritten - or "amended" - just by being opened).
+  const [notesBaseline, setNotesBaseline] = useState("");
 
   // Everything the dialog needs, set in one place - used both when a row is
   // clicked (the row is already in hand) and when arriving by URL (it is not).
   const applyOrder = (order: RadiologyOrderRow | null) => {
     setEditOrder(order);
     setStatus(order?.status || "PENDING");
-    setNotes(order?.radiologistNotes || "");
+    // The report opens in the formatted editor; an older plain-text report as paragraphs.
+    const html = toEditorHtml(order?.radiologistNotes);
+    setNotes(html);
+    setNotesBaseline(html);
     setReportUrl(order?.reportUrl || "");
     setAmendReason("");
   };
@@ -132,11 +142,13 @@ export default function RadiologyOrdersQueue() {
   }, [routeOrderId, orders]);
   const [status, setStatus] = useState("PENDING");
   const [notes, setNotes] = useState("");
+  const notesChanged = notes !== notesBaseline;
+  const [printing, setPrinting] = useState(false);
   const [reportUrl, setReportUrl] = useState("");
   // A completed report changed (findings or file) is an amendment: needs a reason.
   const [amendReason, setAmendReason] = useState("");
   const wasCompleted = (editOrder?.status || "").toUpperCase() === "COMPLETED";
-  const amending = wasCompleted && (notes !== (editOrder?.radiologistNotes || "") || reportUrl !== (editOrder?.reportUrl || ""));
+  const amending = wasCompleted && (notesChanged || reportUrl !== (editOrder?.reportUrl || ""));
   const [saving, setSaving] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -236,7 +248,7 @@ export default function RadiologyOrdersQueue() {
       setSaving(true);
       await axiosInstance.put(`/lab/radiology-orders/${editOrder.radiologyOrderId}/results`, {
         status,
-        radiologistNotes: notes,
+        radiologistNotes: notesChanged ? editorValue(notes) : (editOrder.radiologistNotes ?? ""),
         reportUrl,
         ...(amending ? { amendmentReason: amendReason.trim() } : {}),
       });
@@ -249,6 +261,20 @@ export default function RadiologyOrdersQueue() {
       setSaving(false);
     }
   };
+
+  // The printed report (hospital heading, patient block, the saved report).
+  const handlePrint = async () => {
+    if (!editOrder) return;
+    try {
+      setPrinting(true);
+      await printRadiologyReport(editOrder.radiologyOrderId);
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, "Could not print the report"));
+    } finally {
+      setPrinting(false);
+    }
+  };
+  const canPrint = !!textOf(editOrder?.radiologistNotes);
 
   // Bucketing (today/past × completion) is done server-side per the active tab;
   // `orders` is already the current page of the selected bucket. The table still
@@ -389,7 +415,7 @@ export default function RadiologyOrdersQueue() {
       )}
 
       {/* Edit Dialog */}
-      <Dialog open={!!editOrder} onClose={handleClose} maxWidth="sm" fullWidth>
+      <Dialog open={!!editOrder} onClose={handleClose} maxWidth="md" fullWidth>
         <DialogTitle>Update Radiology Order</DialogTitle>
         <DialogContent dividers>
           {editOrder?.billingLockActive && (
@@ -488,18 +514,17 @@ export default function RadiologyOrdersQueue() {
               <Box sx={{ display: "flex", justifyContent: "flex-end", mb: 1.5 }}>
                 <RadiologyMacroBar
                   content={notes}
-                  onApply={(m) => setNotes((prev) => (prev ? `${prev}\n\n${m.content}` : m.content))}
+                  onApply={(m) => setNotes((prev) => (editorValue(prev) ? prev + toEditorHtml(m.content) : toEditorHtml(m.content)))}
                 />
               </Box>
-              <TextField
-                label="Report findings"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              fullWidth
-              multiline
-              rows={4}
-              disabled={editOrder?.billingLockActive}
-            />
+              <Typography variant="caption" sx={{ display: "block", color: "text.secondary", mb: 0.5 }}>Report findings - type here or paste from Word</Typography>
+              {editOrder?.billingLockActive ? (
+                <Box sx={{ p: 1.5, border: "1px solid", borderColor: "divider", borderRadius: 2, minHeight: 80, color: "text.secondary" }}>
+                  {textOf(notes) ? <ReportText text={notes} /> : <Typography variant="body2">Collect the payment to write the report.</Typography>}
+                </Box>
+              ) : (
+                <RichTextEditor value={notes} onChange={setNotes} placeholder="Write the findings, or pick a template above" minHeight={220} />
+              )}
             {wasCompleted && (
               <TextField
                 sx={{ mt: 2 }} fullWidth size="small" required={amending}
@@ -525,6 +550,12 @@ export default function RadiologyOrdersQueue() {
           )}
           {editOrder?.billingLockActive && (
             <Button color="success" variant="outlined" onClick={() => setShowPOS(true)}>Collect Payment</Button>
+          )}
+          {canPrint && (
+            <Button startIcon={<PrintRounded />} onClick={handlePrint} disabled={printing || notesChanged}
+              title={notesChanged ? "Save the changes first - the print shows the saved report" : "Print the report"}>
+              {printing ? "Preparing..." : "Print"}
+            </Button>
           )}
           <Button onClick={handleClose} color="inherit">Cancel</Button>
           <Button onClick={handleSave} variant="contained" disabled={saving || editOrder?.billingLockActive || (amending && amendReason.trim().length < 3)}>

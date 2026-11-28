@@ -1,4 +1,5 @@
 import { SEMANTIC, BRAND } from "@/styles/accents";
+import ReportText from "@/components/lab/ReportText";
 import { printHtml } from "@/utils/printHtml";
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -229,7 +230,7 @@ function RadiologyView({ doc }: { doc: any }) {
         {dayjs(doc.orderDate).format("DD MMM YYYY")} • {doc.doctorName || "-"}
       </Typography>
       <Typography variant="subtitle2" sx={{ fontWeight: 800, mb: 1 }}>{doc.scanType} - Radiology Report</Typography>
-      {doc.findings && (<Box sx={{ mb: 1.5 }}><Typography variant="caption" sx={{ fontWeight: 700, color: "#4b5563", display: "block" }}>FINDINGS</Typography><Typography variant="body2" sx={{ color: "#374151", whiteSpace: "pre-wrap" }}>{doc.findings}</Typography></Box>)}
+      {doc.findings && (<Box sx={{ mb: 1.5 }}><Typography variant="caption" sx={{ fontWeight: 700, color: "#4b5563", display: "block" }}>FINDINGS</Typography><ReportText text={doc.findings} sx={{ color: "#374151" }} /></Box>)}
       {doc.impression && (<Box><Typography variant="caption" sx={{ fontWeight: 700, color: "#4b5563", display: "block" }}>IMPRESSION</Typography><Typography variant="body2" sx={{ color: "#374151", whiteSpace: "pre-wrap" }}>{doc.impression}</Typography></Box>)}
       {!doc.findings && !doc.impression && (
         <Typography variant="body2" sx={{ color: "#6b7280", fontStyle: "italic" }}>

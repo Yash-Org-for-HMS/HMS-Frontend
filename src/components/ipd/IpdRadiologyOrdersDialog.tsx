@@ -1,4 +1,5 @@
 import { useState } from "react";
+import ReportText from "@/components/lab/ReportText";
 import { SEMANTIC, BRAND } from "@/styles/accents";
 import { getApiErrorMessage } from "@/utils/apiError";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -202,7 +203,7 @@ export default function IpdRadiologyOrdersDialog({ open, onClose, admission, ord
                           {(report?.findings || o.radiologistNotes) && (
                             <Box>
                               <Typography variant="caption" sx={{ fontWeight: 700, color: "text.secondary", textTransform: "uppercase" }}>Findings</Typography>
-                              <Typography variant="body2">{report?.findings || o.radiologistNotes}</Typography>
+                              <ReportText text={report?.findings || o.radiologistNotes || ""} />
                             </Box>
                           )}
                           {report?.impression && (

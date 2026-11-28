@@ -1,4 +1,5 @@
 import { rangeFlag, isInternalTestCode } from "@/utils/labFlags";
+import ReportText from "@/components/lab/ReportText";
 import { SEMANTIC, BRAND } from "@/styles/accents";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
@@ -417,7 +418,7 @@ function RadiologyDetail({ item }: { item: any }) {
           {item.findings && (
             <Box>
               <Typography variant="caption" sx={{ color: "text.secondary", fontWeight: 700 }}>Findings</Typography>
-              <Typography variant="body2">{item.findings}</Typography>
+              <ReportText text={item.findings} />
             </Box>
           )}
           {item.impression && (

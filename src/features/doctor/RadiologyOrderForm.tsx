@@ -1,4 +1,5 @@
 import { BRAND } from "@/styles/accents";
+import ReportText from "@/components/lab/ReportText";
 import { useAskReason } from "@/providers/ConfirmContext";
 import { withConsultReason, ReasonCancelled } from "./withConsultReason";
 import { getApiErrorMessage } from "@/utils/apiError";
@@ -251,7 +252,7 @@ export default function RadiologyOrderForm({ consultationId, patientId, onRequir
                     {order.reports.map((r: RadiologyReportRow, rIdx: number) => (
                       <Box key={rIdx} sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
                         {r.findings && (
-                          <Typography variant="body2"><strong>Findings:</strong> {r.findings}</Typography>
+                          <Box><Typography variant="body2" component="span"><strong>Findings:</strong></Typography><ReportText text={r.findings} /></Box>
                         )}
                         {r.impression && (
                           <Typography variant="body2" sx={{ color: "text.secondary" }}><strong>Impression:</strong> {r.impression}</Typography>
