@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Backups of .env hold the same secrets - never commit them.
+.env.bak*
