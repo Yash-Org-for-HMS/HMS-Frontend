@@ -506,6 +506,8 @@ function App() {
             <Route path="/doctor/dashboard" element={el(DoctorDashboard)} />
             <Route path="/doctor/ward-round" element={el(WardRound)} />
             <Route path="/doctor/cosign" element={el(CosignPage)} />
+            {/* The MO records OPD vitals from the same queue the nurses use. */}
+            <Route path="/doctor/opd-vitals" element={el(NurseQueue)} />
             <Route path="/doctor/certificates" element={el(CertificatesToSign)} />
             <Route path="/doctor/queue" element={el(DoctorQueue)} />
             <Route path="/doctor/schedule" element={el(DoctorMySchedule)} />

@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { passwordIssue } from "@/utils/validation";
 import { alpha, type Theme } from "@mui/material/styles";
 import CredentialDialog from "@/components/CredentialDialog";
 import { SEMANTIC, BRAND } from "@/styles/accents";
@@ -23,9 +22,7 @@ import {
   DialogContent,
   TextField,
   MenuItem,
-  InputAdornment,
   Avatar,
-  Divider,
 } from "@mui/material";
 import {
   AddRounded,
@@ -33,8 +30,6 @@ import {
   BlockRounded,
   CheckCircleRounded,
   KeyRounded,
-  Visibility,
-  VisibilityOff,
   LockResetRounded,
   InfoOutlined,
 } from "@mui/icons-material";
@@ -80,40 +75,20 @@ interface ResetPasswordDialogProps {
   onSuccess: (newPassword: string) => void;
 }
 
+// A reset always issues a generated temporary password (Dec 1 2026): the admin
+// never chooses a staff member's password; they set their own at next sign-in.
 function ResetPasswordDialog({ open, user, onClose, onSuccess }: ResetPasswordDialogProps) {
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [showNew, setShowNew] = useState(false);
-  const [showConfirm, setShowConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
   const toast = useToast();
-  const [useDefault, setUseDefault] = useState(false);
 
   const handleClose = () => {
-    setNewPassword("");
-    setConfirmPassword("");
-    setUseDefault(false);
     onClose();
   };
 
   const handleReset = async () => {
-    if (!useDefault) {
-      const issue = newPassword ? passwordIssue(newPassword) : "Enter a new password";
-      if (issue) {
-        toast.error(issue);
-        return;
-      }
-      if (newPassword !== confirmPassword) {
-        toast.error("Passwords do not match.");
-        return;
-      }
-    }
-
     setLoading(true);
     try {
-      const res = await axiosInstance.post(`/hospital/users/${user?.userId}/reset-password`, {
-        newPassword: useDefault ? undefined : newPassword,
-      });
+      const res = await axiosInstance.post(`/hospital/users/${user?.userId}/reset-password`, {});
       const finalPassword = res.data.temporaryPassword;
       onSuccess(finalPassword);
       handleClose();
@@ -174,120 +149,15 @@ function ResetPasswordDialog({ open, user, onClose, onSuccess }: ResetPasswordDi
             </Typography>
           </Box>
         </Box>
-{/* Default password option */}
-        <Box
-          onClick={() => setUseDefault(!useDefault)}
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            gap: 1.5,
-            p: 2,
-            mb: 3,
-            borderRadius: 2,
-            bgcolor: useDefault ? "rgba(234,179,8,0.08)" : "rgba(255,255,255,0.02)",
-            border: `1px solid ${useDefault ? "rgba(234,179,8,0.3)" : "rgba(255,255,255,0.08)"}`,
-            cursor: "pointer",
-            transition: "all 0.2s ease",
-            "&:hover": { bgcolor: "rgba(234,179,8,0.05)" },
-          }}
-        >
-          <Box
-            sx={{
-              width: 18,
-              height: 18,
-              borderRadius: "50%",
-              border: `2px solid ${useDefault ? SEMANTIC.warningLight : "#334155"}`,
-              bgcolor: useDefault ? SEMANTIC.warningLight : "transparent",
-              flexShrink: 0,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            {useDefault && <Box sx={{ width: 8, height: 8, borderRadius: "50%", bgcolor: "background.paper" }} />}
-          </Box>
-          <Box>
-            <Typography variant="body2" sx={{ color: "text.primary", fontWeight: 600 }}>
-              Generate a temporary password
-            </Typography>
-            <Typography variant="caption" sx={{ color: "text.secondary" }}>
-              A secure one-time password will be generated and shown to you next.
-            </Typography>
-          </Box>
+{/* The only option: a generated temporary password, shown next. */}
+        <Box sx={{ p: 2, mb: 3, borderRadius: 2, bgcolor: "rgba(234,179,8,0.08)", border: "1px solid rgba(234,179,8,0.3)" }}>
+          <Typography variant="body2" sx={{ color: "text.primary", fontWeight: 600 }}>
+            A temporary password will be generated
+          </Typography>
+          <Typography variant="caption" sx={{ color: "text.secondary" }}>
+            It is shown to you once, next. Give it to the staff member; their current sign-ins end now.
+          </Typography>
         </Box>
-
-        {!useDefault && (
-          <>
-            <Divider sx={{ borderColor: "divider", mb: 3 }}>
-              <Typography variant="caption" sx={{ color: "#334155", px: 1 }}>
-                or set custom password
-              </Typography>
-            </Divider>
-            <Box sx={{ display: "flex", flexDirection: "column", gap: 2, mb: 3 }}>
-              <TextField
-                fullWidth
-                label="New Password"
-                type={showNew ? "text" : "password"}
-                value={newPassword}
-                onChange={(e) => { setNewPassword(e.target.value); toast.error(""); }}
-                placeholder="Min 6 characters"
-                InputLabelProps={{ style: { color: "text.secondary" } }}
-                InputProps={{
-                  endAdornment: (
-                    <InputAdornment position="end">
-                      <IconButton onClick={() => setShowNew(!showNew)} edge="end" sx={{ color: "text.secondary" }}>
-                        {showNew ? <VisibilityOff /> : <Visibility />}
-                      </IconButton>
-                    </InputAdornment>
-                  ),
-                }}
-                sx={{
-                  "& .MuiOutlinedInput-root": {
-                    color: "text.primary",
-                    "& fieldset": { borderColor: "divider" },
-                    "&:hover fieldset": { borderColor: "divider" },
-                    "&.Mui-focused fieldset": { borderColor: SEMANTIC.warningLight },
-                  },
-                }}
-              />
-              <TextField
-                fullWidth
-                label="Confirm New Password"
-                type={showConfirm ? "text" : "password"}
-                value={confirmPassword}
-                onChange={(e) => { setConfirmPassword(e.target.value); toast.error(""); }}
-                InputLabelProps={{ style: { color: "text.secondary" } }}
-                InputProps={{
-                  endAdornment: (
-                    <InputAdornment position="end">
-                      <IconButton onClick={() => setShowConfirm(!showConfirm)} edge="end" sx={{ color: "text.secondary" }}>
-                        {showConfirm ? <VisibilityOff /> : <Visibility />}
-                      </IconButton>
-                    </InputAdornment>
-                  ),
-                }}
-                sx={{
-                  "& .MuiOutlinedInput-root": {
-                    color: "text.primary",
-                    "& fieldset": {
-                      borderColor:
-                        confirmPassword && confirmPassword !== newPassword
-                          ? "rgba(239,68,68,0.5)"
-                          : "rgba(255,255,255,0.1)",
-                    },
-                    "&:hover fieldset": { borderColor: "divider" },
-                    "&.Mui-focused fieldset": { borderColor: SEMANTIC.warningLight },
-                  },
-                }}
-              />
-              {confirmPassword && confirmPassword !== newPassword && (
-                <Typography variant="caption" sx={{ color: SEMANTIC.dangerLight }}>
-                  Passwords do not match
-                </Typography>
-              )}
-            </Box>
-          </>
-        )}
 
         {/* Info banner */}
         <Box

@@ -23,6 +23,8 @@ import InvoiceViewDialog from "@/components/billing/InvoiceViewDialog";
 import PageHeader from "@/components/layout/PageHeader";
 import { useSearchParams } from "react-router-dom";
 import { apiErrorText } from "@/utils/apiError";
+import { useHospitalAuth } from "@/providers/HospitalAuthContext";
+import { isRadiologyOnly } from "@/constants/roles";
 import type { InvoiceListRow } from "@/types";
 
 const ACCENT = BRAND.action;
@@ -144,20 +146,28 @@ function BillsList({ type, readOnly = false, basePath = "/reception/billing", de
   const [to, setTo] = useState("");
   const [page, setPage] = useState(1);
   const [viewId, setViewId] = useState<string | null>(null);
+  // The lab panel's history: lab test bills and scan bills apart. A radiology
+  // login sees scan bills only (the server enforces it), so it gets no choice.
+  const { user } = useHospitalAuth();
+  const radiologyOnly = isRadiologyOnly(user);
+  const canSplit = department === "Lab" && !radiologyOnly;
+  const [dept, setDept] = useState<"" | "LAB" | "RADIOLOGY">("");
+  const shareName = department !== "Lab" ? department
+    : radiologyOnly || dept === "RADIOLOGY" ? "Radiology" : dept === "LAB" ? "Lab" : "Lab & radiology";
 
   // Switching tabs starts each list fresh rather than carrying over filters
   // from the other bill type.
   useEffect(() => { setSearch(""); setDebounced(""); setStatus(""); setFrom(""); setTo(""); setPage(1); }, [type]);
   useEffect(() => { const t = setTimeout(() => { setDebounced(search); setPage(1); }, 400); return () => clearTimeout(t); }, [search]);
-  useEffect(() => { setPage(1); }, [status, from, to]);
+  useEffect(() => { setPage(1); }, [status, from, to, dept]);
 
   const { data, isLoading, isError, error, refetch, isFetching } = useQuery({
     // basePath is part of the key: the same filters against a different mount
     // are a different list, and sharing a cache entry would show one panel
     // another's bills for a moment after navigating.
-    queryKey: ["invoices", basePath, type, debounced, status, from, to, page],
+    queryKey: ["invoices", basePath, type, debounced, status, from, to, page, dept],
     queryFn: async () => (await axiosInstance.get(`${basePath}/invoices`, {
-      params: { type, ...(debounced ? { search: debounced } : {}), ...(status ? { status } : {}), ...(from ? { from } : {}), ...(to ? { to } : {}), page, limit: 20 },
+      params: { type, ...(canSplit && dept ? { dept } : {}), ...(debounced ? { search: debounced } : {}), ...(status ? { status } : {}), ...(from ? { from } : {}), ...(to ? { to } : {}), page, limit: 20 },
     })).data,
     placeholderData: keepPreviousData,
   });
@@ -174,6 +184,14 @@ function BillsList({ type, readOnly = false, basePath = "/reception/billing", de
       <Stack direction="row" spacing={1.5} sx={{ mb: 2, flexWrap: "wrap", gap: 1.5 }}>
         <TextField placeholder={`Search invoice #, patient, UHID…`} value={search} onChange={(e) => setSearch(e.target.value)} size="small"
           InputProps={{ startAdornment: (<InputAdornment position="start"><SearchRounded sx={{ color: "text.secondary", fontSize: 20 }} /></InputAdornment>) }} sx={{ minWidth: 280 }} />
+        {canSplit && (
+          <TextField select size="small" label="Department" value={dept} onChange={(e) => setDept(e.target.value as "" | "LAB" | "RADIOLOGY")} sx={{ minWidth: 170 }}
+            slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}>
+            <MenuItem value="">Lab & radiology</MenuItem>
+            <MenuItem value="LAB">Lab tests</MenuItem>
+            <MenuItem value="RADIOLOGY">Radiology</MenuItem>
+          </TextField>
+        )}
         <TextField select size="small" label="Status" value={status} onChange={(e) => setStatus(e.target.value)} sx={{ minWidth: 160 }}>
           {STATUSES.map((s) => <MenuItem key={s.code} value={s.code}>{s.label}</MenuItem>)}
         </TextField>
@@ -189,7 +207,7 @@ function BillsList({ type, readOnly = false, basePath = "/reception/billing", de
                 {[
                   "Invoice #", "Patient", ...(isIpd ? ["IPD #"] : []), "Date",
                   // Named for the department, so nobody reads it as the bill.
-                  ...(department ? [`${department} share`] : []),
+                  ...(department ? [`${shareName} share`] : []),
                   department ? "Bill total" : "Net", "Paid", "Balance Due", "Status", "",
                 ].map((h, i, arr) => (
                   <TableCell key={h || i} align={["Net", "Bill total", "Paid", "Balance Due"].includes(h) || h.endsWith("share") ? "right" : i === arr.length - 1 ? "right" : "left"}

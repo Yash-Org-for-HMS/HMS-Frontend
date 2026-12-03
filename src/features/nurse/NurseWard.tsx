@@ -12,7 +12,7 @@ import {
   SearchRounded, MedicationRounded, MedicalServicesRounded, DescriptionRounded, VaccinesRounded,
   ScienceRounded, CameraAltRounded,
   MonitorHeartRounded, WaterDropRounded, SwapHorizRounded, AssignmentRounded, Inventory2Rounded,
-  HotelRounded, ViewModuleRounded, ViewListRounded, PrintRounded,
+  HotelRounded, ViewModuleRounded, ViewListRounded, PrintRounded, TransferWithinAStationRounded,
 } from "@mui/icons-material";
 import { axiosInstance } from "@/api/axios";
 import { BRAND, SEMANTIC, NEUTRAL } from "@/styles/accents";
@@ -31,6 +31,9 @@ import { BookCaseDialog } from "@/features/ipd/OtSchedule";
 import IpdMedicinesDialog from "@/components/ipd/IpdMedicinesDialog";
 import IpdRadiologyOrdersDialog from "@/components/ipd/IpdRadiologyOrdersDialog";
 import AdmissionChargesDialog from "@/components/ipd/AdmissionChargesDialog";
+import TransferDialog from "@/components/ipd/TransferDialog";
+import { useHospitalAuth } from "@/providers/HospitalAuthContext";
+import { canWrite } from "@/constants/roles";
 import { apiErrorText } from "@/utils/apiError";
 import { usePrintWindow } from "@/utils/usePrintWindow";
 
@@ -64,6 +67,11 @@ export default function NurseWard() {
   const [surgeryFor, setSurgeryFor] = useState<AdmissionRow | null>(null);
   const [assignMedsFor, setAssignMedsFor] = useState<AdmissionRow | null>(null);
   const [chargesFor, setChargesFor] = useState<AdmissionRow | null>(null);
+  // Moving the patient to another bed, as the admission desk does - the same
+  // dialog and endpoint, offered only where the login's role may transfer.
+  const [transferFor, setTransferFor] = useState<AdmissionRow | null>(null);
+  const { user } = useHospitalAuth();
+  const mayTransfer = canWrite(user, "POST", "/api/ipd/admissions/x/transfer");
   const navigate = useNavigate();
   const openPrint = usePrintWindow();
 
@@ -160,6 +168,7 @@ export default function NurseWard() {
         // priced from the rate card at billing, never typed in on the ward.
         { key: "surgery", label: "Surgery", icon: <MedicalServicesRounded fontSize="small" />, open: setSurgeryFor, tone: NEUTRAL.muted },
         { key: "handover", label: "Handover", icon: <SwapHorizRounded fontSize="small" />, open: setHandoverFor, tone: NEUTRAL.muted },
+        ...(mayTransfer ? [{ key: "transfer", label: "Transfer bed", icon: <TransferWithinAStationRounded fontSize="small" />, open: setTransferFor, tone: NEUTRAL.muted }] : []),
         // The doctor writes and signs it; the ward prints it to hand over at discharge.
         { key: "discharge", label: "Discharge summary", icon: <PrintRounded fontSize="small" />, open: (a) => openPrint(`/nurse/ipd/admissions/${a.admissionId}/discharge-summary/print`), tone: NEUTRAL.muted },
       ],
@@ -391,6 +400,7 @@ export default function NurseWard() {
       )}
       {assignMedsFor && <IpdMedicinesDialog open admission={assignMedsFor} onClose={() => setAssignMedsFor(null)} />}
       {chargesFor && <AdmissionChargesDialog open admission={chargesFor} onClose={() => setChargesFor(null)} />}
+      {transferFor && <TransferDialog open admission={transferFor} onClose={() => setTransferFor(null)} onDone={() => { setTransferFor(null); refetch(); }} />}
     </Box>
   );
 }

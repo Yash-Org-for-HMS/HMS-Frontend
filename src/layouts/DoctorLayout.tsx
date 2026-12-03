@@ -12,7 +12,7 @@ import {
   Box, Drawer, Divider, useTheme, useMediaQuery,
 } from "@mui/material";
 import {
-  DashboardRounded, PeopleAltRounded, GroupsRounded, QueueRounded, EventNoteRounded, EventBusyRounded, ScienceRounded, AssessmentRounded, AirlineSeatFlatRounded, DoneAllRounded, DrawRounded,
+  DashboardRounded, PeopleAltRounded, GroupsRounded, QueueRounded, EventNoteRounded, EventBusyRounded, ScienceRounded, AssessmentRounded, AirlineSeatFlatRounded, DoneAllRounded, DrawRounded, MonitorHeartRounded,
 } from "@mui/icons-material";
 import { holdsHome, isResidentOnly } from "@/constants/roles";
 import { useEnabledModules } from "@/hooks/useEnabledModules";
@@ -96,6 +96,10 @@ export default function DoctorLayout() {
       ? [{ text: "Certificates to sign", icon: <DrawRounded />, path: "/doctor/certificates", badge: badges?.certificatesToSign || 0, section: "Overview" }]
       : []),
     { text: "My Queue", icon: <QueueRounded />, path: "/doctor/queue", badge: badges?.queueWaiting || 0, section: "My Work" },
+    // The MO records OPD vitals for patients waiting to be seen.
+    ...(isResidentOnly(user)
+      ? [{ text: "OPD vitals", icon: <MonitorHeartRounded />, path: "/doctor/opd-vitals", badge: 0, section: "My Work" }]
+      : []),
     { text: "My Patients", icon: <PeopleAltRounded />, path: "/doctor/patients", badge: 0, section: "My Work" },
     // A consultant's in-patients too (a resident has it as their home, above):
     // without it the page was reachable only by typing its address.

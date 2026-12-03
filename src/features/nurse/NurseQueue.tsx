@@ -22,6 +22,8 @@ import StatusChip from "@/components/StatusChip";
 import { TableRowsSkeleton, CardGridSkeleton } from "@/components/TableRowsSkeleton";
 import PageHeader from "@/components/layout/PageHeader";
 import VitalsModal from "../reception/VitalsModal";
+import { useHospitalAuth } from "@/providers/HospitalAuthContext";
+import { isResidentOnly } from "@/constants/roles";
 import { useLiveConnected } from "@/hooks/useSocket";
 import { QUEUE_POLL_MS, QUEUE_LIVE_FALLBACK_MS } from "@/constants/intervals";
 import { QUEUE_STATUS, needsVitals, hasVitals, isWaitingForCare, isInConsultation } from "@/constants/queueStatus";
@@ -38,6 +40,10 @@ export default function NurseQueue() {
   // the patient and the doctor they are queued for, so the order records whose
   // authority it is under rather than only who typed it.
   const [orderFor, setOrderFor] = useState<{ token: any; kind: "lab" | "radiology" } | null>(null);
+  // The MO uses this queue for OPD vitals only (doctor panel): a resident's
+  // orders go through the consultant's co-sign on the ward round, not here.
+  const { user } = useHospitalAuth();
+  const resident = isResidentOnly(user);
 
   // NurseLayout's live connection refreshes this queue on every outpatient
   // change (and skips lab ones); while it is up the poll is a safety net.
@@ -271,7 +277,7 @@ export default function NurseQueue() {
                               {hasVitals ? "Update Vitals" : "Record Vitals"}
                             </Button>
                           )}
-                          {!isCompleted && (
+                          {!isCompleted && !resident && (
                             <>
                               <Tooltip title="Order lab tests">
                                 <IconButton

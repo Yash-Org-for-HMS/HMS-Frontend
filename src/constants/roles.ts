@@ -158,6 +158,11 @@ export function isResidentOnly(user: RoleHolder | null | undefined): boolean {
   return hasRole(user, "DOCTOR_RESIDENT") && !hasRole(user, "DOCTOR") && !isAdminUser(user);
 }
 
+/** Radiology (or its in-charge) without the lab or admin: sees scan bills only (backend billingHistory). */
+export function isRadiologyOnly(user: RoleHolder | null | undefined): boolean {
+  return hasRole(user, "RADIOLOGY", "RADIOLOGY_INCHARGE") && !hasRole(user, "LAB_TECH", "LAB_INCHARGE") && !isAdminUser(user);
+}
+
 /** The panels this login can open, its primary role's first. */
 export function panelsForUser(user: RoleHolder | null | undefined): Panel[] {
   const out: Panel[] = [];

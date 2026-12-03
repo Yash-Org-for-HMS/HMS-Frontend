@@ -167,7 +167,8 @@ export default function AppointmentForm({ isEmbedded = false, prefilledPatientId
       departmentId: appt.departmentId || "",
       doctorId: appt.doctorId || "",
       appointmentDate: dateStr,
-      timeSlot: timeStr,
+      // A token-only booking (no slot) has no time to show.
+      timeSlot: appt.hasTimeSlot === false ? "" : timeStr,
       visitType: parsedType,
       reason: cleanReason,
     });
@@ -254,6 +255,9 @@ export default function AppointmentForm({ isEmbedded = false, prefilledPatientId
     setCheckInImmediately(formData.appointmentDate === todayLocal() && !id);
   }, [formData.appointmentDate, id]);
 
+  // The time slot may be left out only for today (patient at the desk, token only).
+  const slotOptional = formData.appointmentDate === todayLocal();
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setDirty(true);
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -263,14 +267,22 @@ export default function AppointmentForm({ isEmbedded = false, prefilledPatientId
     e.preventDefault();
     setSaving(true);
     try {
-      // Combine date and time
-      const datetime = new Date(`${formData.appointmentDate}T${formData.timeSlot}:00`);
+      // No time slot is allowed only for today: the patient is at the desk and
+      // joins today's queue by token. A later day needs a time.
+      const withoutTimeSlot = !formData.timeSlot;
+      if (withoutTimeSlot && formData.appointmentDate !== todayLocal()) {
+        toast.error("Pick a time slot - only today's booking can go without one.");
+        setSaving(false);
+        return;
+      }
+      // Combine date and time (a token-only booking is recorded now).
+      const datetime = withoutTimeSlot ? new Date() : new Date(`${formData.appointmentDate}T${formData.timeSlot}:00`);
 
       // Block booking a past slot before the round-trip. Uses the same 2-min
       // grace as the backend guard so the client never rejects something the
       // server would accept. Only for new bookings - editing an existing (older)
       // appointment must not be blocked by its own past date.
-      if (!id && datetime.getTime() < Date.now() - 2 * 60 * 1000) {
+      if (!id && !withoutTimeSlot && datetime.getTime() < Date.now() - 2 * 60 * 1000) {
         toast.error("Cannot book an appointment in the past. Please pick a future date and time.");
         setSaving(false);
         return;
@@ -285,6 +297,7 @@ export default function AppointmentForm({ isEmbedded = false, prefilledPatientId
         departmentId: formData.departmentId,
         doctorId: formData.doctorId,
         appointmentDate: datetime.toISOString(),
+        ...(withoutTimeSlot ? { withoutTimeSlot: true } : {}),
         reason: finalReason,
         ...(followUpOf && !id ? { followUpOfAppointmentId: followUpOf } : {}),
       };
@@ -457,11 +470,14 @@ export default function AppointmentForm({ isEmbedded = false, prefilledPatientId
           </Grid>
           <Grid size={{ xs: 12, md: 6 }}>
             <TextField
-              select fullWidth required
+              select fullWidth
+              // Optional for today (token only, the patient is here); a later day needs a time.
+              required={!slotOptional}
               label="Time Slot" name="timeSlot"
               value={formData.timeSlot || ""} onChange={handleChange}
               disabled={!formData.appointmentDate || !formData.doctorId || !!availability?.onLeave}
               error={!!availability?.onLeave}
+              slotProps={{ select: { displayEmpty: slotOptional }, inputLabel: slotOptional ? { shrink: true } : undefined }}
               helperText={
                 availability?.onLeave
                   ? "Doctor is on leave on this date - pick another date or doctor."
@@ -469,13 +485,17 @@ export default function AppointmentForm({ isEmbedded = false, prefilledPatientId
                       ? (elsewhereNote
                           ? `The doctor is not at this branch on this day - they are at ${elsewhereNote}.`
                           : allSlotsPassedToday
-                          ? "Today's remaining slots are all past or booked - pick a later time today or another date."
+                          ? "Today's slots are all past or booked - book with no time slot to add the patient to today's queue."
+                          : slotOptional
+                          ? "No open slots - book with no time slot to add the patient to today's queue."
                           : "No open slots for this doctor on this date.")
-                      : "")
+                      : (slotOptional ? "Optional today - leave as No time slot for a patient who is here now." : ""))
               }
               sx={{ "& .MuiInputBase-root": { color: "text.primary" }, "& .MuiInputLabel-root": { color: "text.secondary" } }}
             >
-              <MenuItem value="" disabled>Select a Time Slot</MenuItem>
+              {slotOptional
+                ? <MenuItem value="">No time slot (today's queue, token only)</MenuItem>
+                : <MenuItem value="" disabled>Select a Time Slot</MenuItem>}
               {/* Keep the currently-selected slot visible even if it's off-grid (e.g. an existing appointment being edited). */}
               {(formData.timeSlot && !availableSlots.includes(formData.timeSlot)
                 ? [formData.timeSlot, ...availableSlots]

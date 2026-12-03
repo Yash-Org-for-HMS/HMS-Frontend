@@ -191,7 +191,6 @@ export default function PatientForm({ isModal = false, onSuccess, onCancel }: Pa
       firstName: [required("First name")],
       dateOfBirth: [required("Date of birth")],
       genderId: [required("Gender")],
-      bloodGroupId: [required("Blood group")],
       phone: [required("Phone number"), isPhone],
       city: [required("City")],
       email: [isEmail],
@@ -337,8 +336,12 @@ export default function PatientForm({ isModal = false, onSuccess, onCancel }: Pa
         <Grid size={{ xs: 12, md: 6 }}>
           <TextField
             select fullWidth label="Blood Group" name="bloodGroupId" value={formData.bloodGroupId}
-            onChange={handleChange} required sx={fieldSx}
+            onChange={handleChange} sx={fieldSx}
+            helperText="Leave as Not known if the patient does not know it"
+            slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
           >
+            {/* Optional: many patients do not know their blood group. */}
+            <MenuItem value="">Not known</MenuItem>
             {bloodGroups.map((b) => (
               <MenuItem key={b.bloodGroupId} value={String(b.bloodGroupId)}>
                 {b.groupLabel} ({b.groupCode})

@@ -3,9 +3,10 @@ import { screen, waitFor, fireEvent } from "@testing-library/react";
 import { renderWithProviders } from "@/test/renderWithProviders";
 
 /**
- * The duty roster: a planner puts a nurse on a shift with one click; a shift
- * the nurse works on another ward cannot be taken; someone only looking sees
- * the roster with nothing to press.
+ * The duty roster, paper-chart style (Dec 1 2026): one box per nurse per day.
+ * A planner taps the box and picks the shift in words; a shift the nurse works
+ * on another ward cannot be picked; someone only looking sees the chart with
+ * nothing to press.
  */
 
 const auth = vi.hoisted(() => ({ user: null as unknown }));
@@ -48,23 +49,38 @@ beforeEach(() => {
 });
 
 describe("Duty roster", () => {
-  it("a planner puts a nurse on a shift with one click; a shift on another ward cannot be taken", async () => {
+  it("a planner taps a day and picks the shift in words; a shift on another ward cannot be picked", async () => {
     auth.user = plannerRole("NURSE_INCHARGE", ["nurse.roster"]);
     serve(true);
     renderWithProviders(<DutyRoster />);
-    const night = await screen.findByRole("button", { name: "Asha K, Mon 4 Mar, Night: off" });
-    expect(screen.getByRole("button", { name: "Asha K, Mon 4 Mar, Morning: on duty" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: "Asha K, Mon 4 Mar, Evening: on ICU" })).toBeDisabled();
-    expect(screen.getByText(/planning ratio 1:2 → 2 nurses a shift/)).toBeInTheDocument();
-    fireEvent.click(night);
-    await waitFor(() => expect(api.put).toHaveBeenCalledWith("/roster/duty", { wardId: "w1", staffId: "n1", dutyDate: "2030-03-04", shiftName: "Night", on: true }));
+    const monday = await screen.findByRole("button", { name: "Asha K, Mon 4 Mar: Morning" });
+    expect(screen.getByRole("button", { name: "Asha K, Tue 5 Mar: Off" })).toBeInTheDocument();
+    expect(screen.getByText(/4 patients now, so 2 nurses needed on each shift/)).toBeInTheDocument();
+    expect(screen.getByText(/Not enough nurses/)).toBeInTheDocument();
+
+    fireEvent.click(monday);
+    expect(await screen.findByRole("menuitem", { name: /^Evening/ })).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(screen.getByRole("menuitem", { name: /^Night/ }));
+    // The new shift goes on first, then the old one comes off - one shift for the day.
+    await waitFor(() => expect(api.put).toHaveBeenNthCalledWith(1, "/roster/duty", { wardId: "w1", staffId: "n1", dutyDate: "2030-03-04", shiftName: "Night", on: true }));
+    await waitFor(() => expect(api.put).toHaveBeenNthCalledWith(2, "/roster/duty", { wardId: "w1", staffId: "n1", dutyDate: "2030-03-04", shiftName: "Morning", on: false }));
   });
 
-  it("someone only looking sees the roster with nothing to press", async () => {
+  it("Off takes the nurse off that day", async () => {
+    auth.user = plannerRole("NURSE_INCHARGE", ["nurse.roster"]);
+    serve(true);
+    renderWithProviders(<DutyRoster />);
+    fireEvent.click(await screen.findByRole("button", { name: "Asha K, Mon 4 Mar: Morning" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /^Off/ }));
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith("/roster/duty", { wardId: "w1", staffId: "n1", dutyDate: "2030-03-04", shiftName: "Morning", on: false }));
+    expect(api.put).toHaveBeenCalledTimes(1);
+  });
+
+  it("someone only looking sees the chart with nothing to press", async () => {
     auth.user = plannerRole("NURSE", []);
     serve(false);
     renderWithProviders(<DutyRoster />);
-    expect(await screen.findByLabelText("Asha K, Mon 4 Mar, Morning: on duty")).toBeInTheDocument();
+    expect(await screen.findByLabelText("Asha K, Mon 4 Mar: Morning")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Asha K/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Copy last week/ })).not.toBeInTheDocument();
   });

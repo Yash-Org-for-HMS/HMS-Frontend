@@ -5,7 +5,8 @@ import { useNavigate } from "react-router-dom";
 import {
   Box, Paper, Typography, Table, TableHead, TableBody, TableRow, TableCell, TableContainer, Chip, Button, Menu, MenuItem,
 } from "@mui/material";
-import { EditNoteRounded, AddRounded } from "@mui/icons-material";
+import { EditNoteRounded, AddRounded, MonitorHeartRounded } from "@mui/icons-material";
+import ObservationChartDialog from "@/components/ipd/ObservationChartDialog";
 import PageHeader from "@/components/layout/PageHeader";
 import ErrorState from "@/components/ErrorState";
 import Mascot from "@/components/Mascot";
@@ -45,7 +46,7 @@ interface RoundPatient {
   awaitingCosign: number;
 }
 
-type Open = { kind: "note" | "medicine" | "lab" | "scan" | "discharge"; patient: RoundPatient } | null;
+type Open = { kind: "note" | "medicine" | "lab" | "scan" | "discharge" | "vitals"; patient: RoundPatient } | null;
 
 export default function WardRound() {
   const navigate = useNavigate();
@@ -108,6 +109,10 @@ export default function WardRound() {
                     {resident && (
                       <Button size="small" startIcon={<AddRounded />} onClick={(e) => setMenu({ anchor: e.currentTarget, patient: p })}>Order</Button>
                     )}
+                    {/* The MO records ward vitals (the nurses' chart); a consultant only reads them. */}
+                    {resident && (
+                      <Button size="small" startIcon={<MonitorHeartRounded />} onClick={() => setOpen({ kind: "vitals", patient: p })}>Vitals</Button>
+                    )}
                     {/* The consultant's document; a resident's writes go through co-sign. */}
                     {!resident && (
                       <Button size="small" startIcon={<DescriptionRounded />} onClick={() => setOpen({ kind: "discharge", patient: p })}>Discharge summary</Button>
@@ -128,6 +133,7 @@ export default function WardRound() {
       {open?.kind === "medicine" && dialogAdmission && <IpdMedicinesDialog open onClose={close} admission={dialogAdmission} orderOnly />}
       {open?.kind === "lab" && dialogAdmission && <IpdLabOrdersDialog open onClose={close} admission={dialogAdmission} orderOnly />}
       {open?.kind === "scan" && dialogAdmission && <IpdRadiologyOrdersDialog open onClose={close} admission={dialogAdmission} orderOnly />}
+      {open?.kind === "vitals" && <ObservationChartDialog open admission={open.patient} onClose={close} />}
       {open?.kind === "discharge" && <DischargeSummaryDialog admissionId={open.patient.admissionId} patientName={open.patient.patientName} onClose={close} />}
     </Box>
   );

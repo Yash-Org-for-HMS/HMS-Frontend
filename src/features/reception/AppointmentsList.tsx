@@ -367,7 +367,9 @@ export default function AppointmentsList({ readOnly = false }: { readOnly?: bool
                     <TableRow key={appt.appointmentId} sx={{ "&:hover": { bgcolor: "background.default" }, transition: "background 0.15s ease" }}>
                       <TableCell sx={{ borderBottom: "1px solid", borderColor: "divider", py: 1.5 }}>
                         <Typography variant="body2" sx={{ color: "text.primary", fontWeight: 600 }}>
-                          {new Date(appt.appointmentDate).toLocaleTimeString("en-IN", { hour: '2-digit', minute: '2-digit' })}
+                          {appt.hasTimeSlot === false
+                            ? "No slot"
+                            : new Date(appt.appointmentDate).toLocaleTimeString("en-IN", { hour: '2-digit', minute: '2-digit' })}
                         </Typography>
                         <Typography variant="caption" sx={{ color: "text.secondary", display: 'block', mb: 0.5 }}>
                           {formatDate(appt.appointmentDate)}
@@ -415,10 +417,13 @@ export default function AppointmentsList({ readOnly = false }: { readOnly?: bool
                                 <CancelRounded fontSize="small" />
                               </IconButton>
                             </Tooltip>
-                            <SmsButton
-                              patientId={appt.patientId} lastSent={lastSent}
-                              options={[{ kind: "APPOINTMENT_REMINDER", label: "Appointment reminder", path: `/reception/notifications/appointments/${appt.appointmentId}/reminder` }]}
-                            />
+                            {/* No slot = the patient is already in today's queue: nothing to remind. */}
+                            {appt.hasTimeSlot !== false && (
+                              <SmsButton
+                                patientId={appt.patientId} lastSent={lastSent}
+                                options={[{ kind: "APPOINTMENT_REMINDER", label: "Appointment reminder", path: `/reception/notifications/appointments/${appt.appointmentId}/reminder` }]}
+                              />
+                            )}
                           </>
                         )}
                         {/* A checked-in patient who leaves before being seen, or a
