@@ -63,6 +63,7 @@ import ErrorState from "@/components/ErrorState";
 import DetailSkeleton from "@/components/skeletons/DetailSkeleton";
 import StatCard from "@/components/StatCard";
 import UserLimitDialog from "./UserLimitDialog";
+import HostingCard from "./HostingCard";
 import { assetUrl } from "@/utils/assetUrl";
 import { formatINR, formatDate } from "@/utils/format";
 import { graceText, graceShort } from "@/features/subscriptionBilling/grace";
@@ -236,6 +237,8 @@ export default function HospitalOverview() {
           <UserLimitDialog hospitalId={id!} hospitalName={data.hospitalName ?? "this hospital"} capacity={quotas.users} onClose={() => setUserLimitOpen(false)} />
         )}
       </Paper>
+
+      <HostingCard hospitalId={id!} hospitalName={data.hospitalName ?? "this hospital"} />
 
       {/* ── Tabs ── */}
       <Box sx={{ borderBottom: 1, borderColor: "divider", mb: 1 }}>

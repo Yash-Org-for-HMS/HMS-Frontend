@@ -29,6 +29,7 @@ import {
   CategoryRounded,
   ReceiptLongRounded,
   CreditCardRounded,
+  SystemUpdateAltRounded,
   AdminPanelSettingsRounded,
   SecurityRounded,
   HistoryRounded,
@@ -106,6 +107,7 @@ export default function AdminLayout() {
         { text: t("nav.plans"), icon: <CardMembershipRounded />, path: "/plans" },
         { text: t("nav.subscriptionBilling", "Billing"), icon: <ReceiptLongRounded />, path: "/subscription-billing" },
         { text: "Payment Gateway", icon: <CreditCardRounded />, path: "/payment-gateway" },
+        { text: "Hospital servers", icon: <SystemUpdateAltRounded />, path: "/hospital-servers" },
         // Feature Flags page hidden: its only functional keys (MODULE_*) are managed
         // better by the per-hospital Module Access screen (immediate, cache-aware),
         // and its Global scope / arbitrary keys are not consumed by any code. The

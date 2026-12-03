@@ -32,6 +32,7 @@ import HospitalLogin from "@/features/hospitalAuth/HospitalLogin";
 // Super Admin
 const Dashboard = lazy(() => import("@/features/Dashboard"));
 const PlansList = lazy(() => import("@/features/plans/PlansList"));
+const HospitalServersPage = lazy(() => import("@/features/superAdmins/hospitalServers/HospitalServersPage"));
 const PlanForm = lazy(() => import("@/features/plans/PlanForm"));
 const SubscriptionBilling = lazy(() => import("@/features/subscriptionBilling/SubscriptionBilling"));
 const SubscriptionInvoicePrint = lazy(() => import("@/features/subscriptionBilling/SubscriptionInvoicePrint"));
@@ -239,7 +240,7 @@ const elGated = (C: ComponentType<any>, module: string, feature?: string, props:
 const ADMIN_SEGMENTS = new Set([
   "login", "plans", "subscription-billing", "leads", "trials", "hospitals",
   "onboarding", "super-admins", "rbac", "reports", "audit-logs", "announcements",
-  "platform-messaging", "payment-gateway", "master-data",
+  "platform-messaging", "payment-gateway", "master-data", "server-releases", "hospital-servers",
 ]);
 
 function AdminOwnedFallback() {
@@ -265,6 +266,9 @@ function App() {
             <Route path="/" element={el(Dashboard)} />
             <Route path="/master-data" element={el(PlatformMasters)} />
             <Route path="/plans" element={el(PlansList)} />
+            <Route path="/hospital-servers" element={el(HospitalServersPage)} />
+            {/* The page was called Server releases at first; old links land on its Releases tab. */}
+            <Route path="/server-releases" element={<Navigate to="/hospital-servers?tab=releases" replace />} />
             <Route path="/plans/new" element={el(PlanForm)} />
             <Route path="/plans/:id/edit" element={el(PlanForm)} />
             <Route path="/subscription-billing" element={el(SubscriptionBilling)} />

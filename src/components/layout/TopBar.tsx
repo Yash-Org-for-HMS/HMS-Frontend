@@ -16,6 +16,7 @@ import { PANEL_LABEL, panelHomeForUser, panelsForUser, hasRole, type Panel } fro
 import { SEMANTIC } from "@/styles/accents";
 import { TOP_BAR_HEIGHT, FLOAT_GAP, CARD_RADIUS, CARD_SHADOW } from "./floatingShell";
 import OfflineStatus, { OfflineBanner, OFFLINE_BANNER_HEIGHT } from "./OfflineStatus";
+import SiteChip from "./SiteChip";
 import { useOfflineState } from "@/offline/offlineState";
 
 /** Room under the fixed bar, at the top of a panel's content (and its offline banner, while shown). */
@@ -111,6 +112,7 @@ export default function TopBar({ drawerWidth, onMenu, announcements }: TopBarPro
 
         <Box sx={{ flex: 1 }} />
 
+        <SiteChip />
         <OfflineStatus />
 
         <Tooltip title={announcements.count ? `${announcements.count} unread announcement${announcements.count === 1 ? "" : "s"}` : "Announcements"}>

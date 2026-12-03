@@ -1,5 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { getApiErrorMessage } from "@/utils/apiError";
+import { getSiteMode } from "@/api/siteMode";
 import {
   TextField, InputAdornment, IconButton,
 } from "@mui/material";
@@ -14,6 +16,21 @@ import { LoginShell, LoginSubmitButton } from "@/features/auth/LoginShell";
 import { loginFieldSx, isValidEmail } from "@/features/auth/loginDesign";
 
 export default function Login() {
+  const navigate = useNavigate();
+  // On a hospital's own server there is no super admin (it lives in the
+  // cloud): an old bookmark or habit landing here goes to the staff login.
+  const [checkingSite, setCheckingSite] = useState(true);
+  useEffect(() => {
+    let alive = true;
+    void getSiteMode().then((mode) => {
+      if (!alive) return;
+      if (mode === "server") navigate("/", { replace: true });
+      else setCheckingSite(false);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [navigate]);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -49,6 +66,9 @@ export default function Login() {
       setIsLoading(false);
     }
   };
+
+  // A moment while we ask; never flash the admin form on a hospital server.
+  if (checkingSite) return null;
 
   return (
     <LoginShell title="Platform Admin">

@@ -36,6 +36,7 @@ import { axiosInstance } from "@/api/axios";
 import { useAuth } from "@/providers/AuthContext";
 import ErrorState from "@/components/ErrorState";
 import DashboardSkeleton from "@/components/skeletons/DashboardSkeleton";
+import ServerAlertsCard from "@/features/superAdmins/ServerAlertsCard";
 
 interface DashboardStats {
   totalHospitals: number;
@@ -270,6 +271,9 @@ export default function Dashboard() {
           </Typography>
         </Box>
       </Box>
+
+      {/* Hospitals on their own server: anything that needs a person. */}
+      <ServerAlertsCard compact />
 
       {/* Grouped KPIs - related metrics live together */}
       <Grid container spacing={3} sx={{ mb: 5 }}>
