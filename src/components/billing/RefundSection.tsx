@@ -130,6 +130,8 @@ export default function RefundSection({
   const returned = refundedTotal(invoice);
   const awaiting = pendingRefundTotal(invoice);
   const remaining = totalRefundable(invoice);
+  // The part of that which is the IPD advance applied to the bill (not cash taken at the desk).
+  const advanceRefundable = refundable.filter((p) => p.gatewayProvider === "DEPOSIT").reduce((s, p) => s + p.refundable, 0);
   // A part-paid bill still has a balance after the refund comes off it.
   const stillDue = invoice?.netAmount != null && balanceOf({ ...invoice, netAmount: invoice.netAmount }) > 0.005;
 
@@ -221,16 +223,10 @@ export default function RefundSection({
           green on nothing-left. */}
       <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 2, py: 1.5 }}>
         <Typography variant="subtitle2" sx={{ fontWeight: 700, flex: 1 }}>Refunds</Typography>
-        {collected > 0 && (
-          <Chip
-            size="small"
-            label={remaining > 0.005 ? `${formatINR(remaining)} refundable` : "Nothing left"}
-            sx={{
-              fontWeight: 700,
-              bgcolor: alpha(remaining > 0.005 ? SEMANTIC.danger : SEMANTIC.success, 0.12),
-              color: remaining > 0.005 ? SEMANTIC.danger : SEMANTIC.success,
-            }}
-          />
+        {/* The most that COULD be handed back - not money owed to the patient. A
+            red "₹17,398 refundable" on a fully paid bill read as a debt to them. */}
+        {collected > 0 && remaining <= 0.005 && (
+          <Chip size="small" label="Nothing left to refund" sx={{ fontWeight: 700, bgcolor: alpha(SEMANTIC.success, 0.12), color: SEMANTIC.success }} />
         )}
       </Box>
       <Divider />
@@ -244,12 +240,17 @@ export default function RefundSection({
               <Figure label="Awaiting approval" value={formatINR(awaiting)} tone={SEMANTIC.warning} />
             )}
             <Figure
-              label="Still refundable"
+              label="Can be refunded (up to)"
               value={remaining > 0.005 ? formatINR(remaining) : "-"}
-              tone={remaining > 0.005 ? SEMANTIC.danger : "text.disabled"}
+              tone={remaining > 0.005 ? "text.primary" : "text.disabled"}
               strong
             />
           </Grid>
+          {advanceRefundable > 0.005 && (
+            <Typography variant="caption" sx={{ display: "block", px: 2, pb: 1.25, mt: -0.75, color: "text.secondary" }}>
+              {formatINR(advanceRefundable)} of it is the advance used on this bill - refunding that always needs an administrator's approval.
+            </Typography>
+          )}
           <Divider />
         </>
       )}

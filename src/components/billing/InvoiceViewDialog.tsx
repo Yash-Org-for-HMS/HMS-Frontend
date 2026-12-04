@@ -3,15 +3,15 @@ import { usePrintWindow } from "@/utils/usePrintWindow";
 import { printHtml } from "@/utils/printHtml";
 import { paidTotal, refundedTotal, balanceOf, isSettled, balanceFromRefunds } from "@/utils/invoiceMoney";
 import { getApiErrorMessage, apiErrorText } from "@/utils/apiError";
-import { formatINR, formatDate } from "@/utils/format";
+import { formatINR } from "@/utils/format";
 import { useQuery } from "@tanstack/react-query";
 import {
   Dialog, DialogTitle, DialogContent, DialogActions, Button, Box, Typography, TextField, MenuItem, Grid,
 } from "@mui/material";
 import { CloseRounded, PrintRounded, PaymentRounded, CheckCircleRounded, BlockRounded } from "@mui/icons-material";
 import { axiosInstance } from "@/api/axios";
-import type { InvoiceDetail, BillingLookups, InvoiceItem, Payment } from "@/types";
-import BillDocument from "@/components/billing/BillDocument";
+import type { InvoiceDetail, BillingLookups, InvoiceItem } from "@/types";
+import StandardInvoiceBill, { type DispensedMedicine } from "@/components/billing/StandardInvoiceBill";
 import RefundSection from "@/components/billing/RefundSection";
 import VoidMedicinesDeclaration from "@/components/billing/VoidMedicinesDeclaration";
 import {
@@ -19,7 +19,7 @@ import {
 } from "@/components/billing/voidMedicines";
 import ChangePriceDialog, { type PriceChange } from "@/components/billing/ChangePriceDialog";
 import SocChargePicker, { type PickedCharge } from "@/components/billing/SocChargePicker";
-import { priceableLines, medicineMrp, shownUnitPrice, discountNote } from "@/components/billing/priceableLines";
+import { priceableLines, medicineMrp, shownUnitPrice } from "@/components/billing/priceableLines";
 import HeartbeatLoader from "../HeartbeatLoader";
 import { ListSkeleton } from "../TableRowsSkeleton";
 import ErrorState from "../ErrorState";
@@ -46,11 +46,6 @@ interface Props {
 }
 
 /** Batch and expiry per medicine on a bill, derived from the stock ledger. */
-interface DispensedMedicine {
-  medicineId: string;
-  medicineName: string;
-  batches: { batchNumber: string; expiryDate: string; quantity: number }[];
-}
 
 export default function InvoiceViewDialog({ open, invoiceId, onClose, onChanged, readOnly = false, basePath = "/reception/billing" }: Props) {
   const openPrint = usePrintWindow();
@@ -207,173 +202,121 @@ export default function InvoiceViewDialog({ open, invoiceId, onClose, onChanged,
 
   const print = () => {
     if (!receiptRef.current) return;
-    printHtml(receiptRef.current.innerHTML, {
-      title: invoice?.invoiceNumber || "Receipt",
-      extraCss: "@media print{@page{margin:1cm}body{font-family:Inter,Arial,sans-serif;color:#1f2937}}",
-    });
+    // Page size, margins and the per-page footer travel inside the document (BillPageCss).
+    printHtml(receiptRef.current.innerHTML, { title: invoice?.invoiceNumber || "Bill" });
   };
-
-  const cell: React.CSSProperties = { padding: "6px 8px", borderBottom: "1px solid #eee", fontSize: 13 };
 
   return (
     <>
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
+    {/* Two sides: the bill as printed on the left, and everything the desk
+        does with it (payment, refund, add a charge, change a price) on the
+        right, always in view. They sat under the whole bill before, so the
+        desk scrolled past every line to find them. */}
+    <Dialog open={open} onClose={onClose} maxWidth="lg" fullWidth PaperProps={{ sx: { height: { md: "90vh" } } }}>
       <DialogTitle sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         Invoice {invoice?.invoiceNumber || ""}
         <Button onClick={onClose} sx={{ minWidth: 0, p: 1, color: "text.secondary" }}><CloseRounded /></Button>
       </DialogTitle>
-      <DialogContent dividers>
-        {isLoading ? <ListSkeleton />
-          : isError ? <ErrorState message={apiErrorText(error)} onRetry={() => refetch()} />
+      <DialogContent dividers sx={{ p: 0, display: "flex", overflow: { xs: "auto", md: "hidden" } }}>
+        {isLoading ? <Box sx={{ p: 3, flex: 1 }}><ListSkeleton /></Box>
+          : isError ? <Box sx={{ p: 3, flex: 1 }}><ErrorState message={apiErrorText(error)} onRetry={() => refetch()} /></Box>
           : invoice ? (
-            <>
+            <Box sx={{ flex: 1, minWidth: 0, display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 1fr) 400px" } }}>
+              <Box sx={{ order: { xs: 2, md: 1 }, minWidth: 0, overflowY: { md: "auto" }, p: 3 }}>
               <Box ref={receiptRef}>
-                <BillDocument
-                  hospital={hp}
-                  title="Payment Receipt"
-                  metaLeft={[
-                    { label: "Receipt", value: invoice.invoiceNumber },
-                    { label: "Date", value: formatDate(invoice.invoiceDate) },
-                  ]}
-                  metaRight={[
-                    { label: "Patient", value: invoice.patient ? `${invoice.patient.firstName} ${invoice.patient.lastName}` : "-" },
-                    { label: "UHID", value: invoice.patient?.uhidNumber || "-" },
-                  ]}
-                  totals={{
-                    subtotal: Number(invoice.grossAmount || 0),
-                    discount: Number(invoice.discountAmount || 0),
-                    discountNote: discountNote(invoice),
-                    tax: Number(invoice.taxAmount || 0), taxLabel: "Tax (CGST+SGST)",
-                    cgst: Number(invoice.cgstAmount || 0), sgst: Number(invoice.sgstAmount || 0),
-                    roundOff: Number(invoice.roundOff || 0),
-                    total: Number(invoice.netAmount || 0), paid: totalPaid, refunded: totalRefunded, balance,
-                    balanceNote: reopenedByRefund > 0.005
-                      ? (wholeBalanceIsRefund
-                          ? "This bill was paid and then refunded - the balance is the refund, not an unpaid amount."
-                          : `Includes ${formatINR(reopenedByRefund)} returned by refund.`)
-                      : undefined,
-                  }}
-                  afterTotals={(invoice.Payment?.length > 0 || dispensedBatches.length > 0) ? (
-                    <>
-                      {/* The dispensing record. A counter bill printed the
-                          medicine and the price but never which batch left the
-                          shelf, so the copy the patient keeps could not be
-                          matched against a recall. Absent on a bill dispensed
-                          before the ledger recorded a batch - printing nothing
-                          is better than printing a guess. */}
-                      {dispensedBatches.length > 0 && (
-                        <div style={{ marginTop: 16 }}>
-                          <div style={{ fontSize: 11, fontWeight: 700, color: "#6b7280", letterSpacing: 1, marginBottom: 6 }}>
-                            MEDICINES DISPENSED - BATCH &amp; EXPIRY
-                          </div>
-                          {dispensedBatches.map((m) => (
-                            <div key={m.medicineId} style={{ fontSize: 12, color: "#4b5563", marginTop: 4 }}>
-                              <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
-                                <span style={{ fontWeight: 600 }}>{m.medicineName}</span>
-                                <span style={{ textAlign: "right" }}>
-                                  {m.batches.map((b) => `${b.batchNumber} · exp ${formatDate(b.expiryDate)}${m.batches.length > 1 ? ` (${b.quantity})` : ""}`).join("; ")}
-                                </span>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                      {invoice.Payment?.length > 0 && (
-                        <div style={{ marginTop: 16 }}>
-                          <div style={{ fontSize: 11, fontWeight: 700, color: "#6b7280", letterSpacing: 1, marginBottom: 6 }}>PAYMENTS</div>
-                          {invoice.Payment.map((p: Payment, i: number) => (
-                            <div key={i} style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#4b5563", marginTop: 4 }}>
-                              <span>{formatDate(p.createdAt)} · {p.paymentMethod?.methodName || "-"}</span>
-                              <span>{formatINR(p.paidAmount)}</span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </>
-                  ) : undefined}
-                >
-                  {(() => {
-                    const showHsn = invoice.InvoiceItem?.some((it: InvoiceItem) => it.hsnCode);
-                    /**
-                     * Does any line actually carry GST?
-                     *
-                     * The HSN column was added here without the tax columns that
-                     * give it meaning, so a taxed invoice printed a code and no
-                     * rate, no taxable value and no CGST/SGST - which is not a
-                     * tax invoice, and is exactly what Rule 46 requires. The IPD
-                     * bill has had these columns all along; this one had not.
-                     *
-                     * Only shown when something IS taxed: a hospital's ordinary
-                     * invoice is entirely exempt healthcare, and four empty
-                     * columns of zeroes on every consultation bill would be
-                     * worse than the omission.
-                     */
-                    const showTax = invoice.InvoiceItem?.some((it: InvoiceItem) => Number(it.taxPercent ?? 0) > 0);
-                    // Halved the same way the server does: CGST rounded, SGST
-                    // the remainder, so the two always re-add to the tax.
-                    // In whole paise: 2.03 / 2 is 1.015, which floating point rounded
-                    // DOWN to 1.01 while the server (decimal, half up) made it 1.02 -
-                    // the line and the totals then showed CGST and SGST swapped.
-                    const halves = (tax: number) => {
-                      const paise = Math.round(tax * 100);
-                      const c = Math.round(paise / 2);
-                      return { cgst: c / 100, sgst: (paise - c) / 100 };
-                    };
-                    return (
-                  <>
-                  <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: 12 }}>
-                    <thead><tr>
-                      <th style={{ ...cell, textAlign: "left", fontWeight: 700 }}>Description</th>
-                      {showHsn && <th style={{ ...cell, textAlign: "left", fontWeight: 700 }}>HSN/SAC</th>}
-                      <th style={{ ...cell, textAlign: "center", fontWeight: 700 }}>Qty</th>
-                      <th style={{ ...cell, textAlign: "right", fontWeight: 700 }}>Rate</th>
-                      {showTax && <th style={{ ...cell, textAlign: "right", fontWeight: 700 }}>GST</th>}
-                      {showTax && <th style={{ ...cell, textAlign: "right", fontWeight: 700 }}>Taxable</th>}
-                      {showTax && <th style={{ ...cell, textAlign: "right", fontWeight: 700 }}>CGST</th>}
-                      {showTax && <th style={{ ...cell, textAlign: "right", fontWeight: 700 }}>SGST</th>}
-                      <th style={{ ...cell, textAlign: "right", fontWeight: 700 }}>Amount</th>
-                    </tr></thead>
-                    <tbody>
-                      {invoice.InvoiceItem?.map((it: InvoiceItem, i: number) => {
-                        const rate = Number(it.taxPercent ?? 0);
-                        const tax = Number(it.taxAmount ?? 0);
-                        // Net of any discount apportioned to the line - the same
-                        // basis the GST report files on, so the bill and the
-                        // return cannot disagree.
-                        const taxable = Number(it.totalPrice ?? 0) - Number(it.discountAmount ?? 0);
-                        const { cgst, sgst } = halves(tax);
-                        // A medicine at its MRP (GST inside) before the discount, as it is sold.
-                        const amount = it.mrpAmount != null ? Number(it.mrpAmount) : Number(it.totalPrice ?? 0) + tax;
-                        const qty = Number(it.quantity) || 1;
-                        return (
-                        <tr key={i}>
-                          <td style={cell}>{it.description}</td>
-                          {showHsn && <td style={cell}>{it.hsnCode || "-"}</td>}
-                          <td style={{ ...cell, textAlign: "center" }}>{it.quantity}</td>
-                          <td style={{ ...cell, textAlign: "right" }}>{formatINR(amount / qty)}</td>
-                          {showTax && <td style={{ ...cell, textAlign: "right" }}>{rate > 0 ? `${rate}%` : "Exempt"}</td>}
-                          {showTax && <td style={{ ...cell, textAlign: "right" }}>{formatINR(taxable)}</td>}
-                          {showTax && <td style={{ ...cell, textAlign: "right" }}>{rate > 0 ? formatINR(cgst) : "-"}</td>}
-                          {showTax && <td style={{ ...cell, textAlign: "right" }}>{rate > 0 ? formatINR(sgst) : "-"}</td>}
-                          <td style={{ ...cell, textAlign: "right" }}>{formatINR(amount)}</td>
-                        </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                  {showTax && Number(invoice.discountAmount ?? 0) > 0 && (
-                    <div style={{ fontSize: 10, color: "#6b7280", marginTop: -8, marginBottom: 12 }}>
-                      Rate and Amount are before the discount; Taxable and GST are after it, as GST is charged.
-                    </div>
-                  )}
-                  </>
-                    );
-                  })()}
-                </BillDocument>
+                <StandardInvoiceBill invoice={invoice} hospital={hp} dispensedBatches={dispensedBatches} />
+              </Box>
               </Box>
 
+              <Box sx={{
+                order: { xs: 1, md: 2 }, minWidth: 0, overflowY: { md: "auto" }, p: 2.5,
+                bgcolor: "background.default", borderLeft: { md: "1px solid" }, borderBottom: { xs: "1px solid", md: "none" }, borderColor: "divider",
+                display: "flex", flexDirection: "column", gap: 2,
+              }}>
+              {/* Where the bill stands, at a glance. */}
+              <Box sx={{ p: 2, borderRadius: 2, bgcolor: "background.paper", border: "1px solid", borderColor: "divider" }}>
+                {([
+                  ["Bill total", Number(invoice.netAmount || 0)],
+                  ["Paid", totalPaid],
+                  ...(totalRefunded > 0.005 ? [["Refunded", totalRefunded] as [string, number]] : []),
+                ] as [string, number][]).map(([label, v]) => (
+                  <Box key={label} sx={{ display: "flex", justifyContent: "space-between", py: 0.25 }}>
+                    <Typography variant="body2" sx={{ color: "text.secondary" }}>{label}</Typography>
+                    <Typography variant="body2" sx={{ fontWeight: 600 }}>{formatINR(v)}</Typography>
+                  </Box>
+                ))}
+                <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mt: 1, pt: 1, borderTop: "1px solid", borderColor: "divider" }}>
+                  {isCancelled ? (
+                    <Typography sx={{ fontWeight: 700, color: "text.secondary" }}>Cancelled bill</Typography>
+                  ) : fullyPaid ? (
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, color: SEMANTIC.success }}>
+                      <CheckCircleRounded fontSize="small" /> <Typography sx={{ fontWeight: 700 }}>Fully paid</Typography>
+                    </Box>
+                  ) : (
+                    <>
+                      <Typography sx={{ fontWeight: 700 }}>Balance due</Typography>
+                      <Typography sx={{ fontWeight: 800, fontSize: 20, color: SEMANTIC.danger }}>{formatINR(balance)}</Typography>
+                    </>
+                  )}
+                </Box>
+                {!fullyPaid && !isCancelled && readOnly && (
+                  <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mt: 0.5 }}>Collect payment from the Billing panel</Typography>
+                )}
+              </Box>
+
+              {/* Record payment (only if balance outstanding, and not in read-only oversight mode) */}
+              {!fullyPaid && !readOnly && (
+                <Box sx={{ p: 2, borderRadius: 2, bgcolor: "rgba(16,185,129,0.06)", border: "1px dashed rgba(16,185,129,0.3)" }}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700, color: SEMANTIC.success, mb: wholeBalanceIsRefund ? 1 : 1.5 }}>
+                    {wholeBalanceIsRefund ? "Collect Payment again" : "Collect Payment"}
+                  </Typography>
+                  {/* Without this the box is identical to a never-paid bill, so
+                      collect → refund → collect → refund runs indefinitely with
+                      nothing on screen saying a round trip already happened. */}
+                  {wholeBalanceIsRefund && (
+                    <Typography variant="caption" sx={{ display: "block", mb: 1.5, color: SEMANTIC.warning, fontWeight: 600 }}>
+                      {formatINR(totalRefunded)} was already refunded on this bill. Taking payment again starts a new
+                      payment, which can then be refunded again - only do this if the patient is genuinely paying once more.
+                    </Typography>
+                  )}
+                  <Grid container spacing={1.5}>
+                    <Grid size={{ xs: 6 }}>
+                      <TextField fullWidth size="small" type="number" label="Amount (₹)" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={String(balance.toFixed(2))}
+                        inputProps={{ min: 0, max: balance, step: "0.01" }}
+                        error={Number(amount) > balance + 0.005}
+                        helperText={Number(amount) > balance + 0.005 ? `Max ₹${balance.toFixed(2)}` : " "} />
+                    </Grid>
+                    <Grid size={{ xs: 6 }}>
+                      <TextField select fullWidth size="small" label="Method" value={methodId} onChange={(e) => setMethodId(e.target.value)}>
+                        {counterMethods.map((m) => <MenuItem key={m.paymentMethodId} value={m.paymentMethodId}>{m.methodName}</MenuItem>)}
+                      </TextField>
+                    </Grid>
+                    <Grid size={{ xs: 12 }} sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                      <Button size="small" onClick={() => setAmount(balance.toFixed(2))} sx={{ textTransform: "none", color: wholeBalanceIsRefund ? "text.secondary" : SEMANTIC.success, p: 0, minWidth: 0, mr: "auto" }}>
+                        {wholeBalanceIsRefund ? "Charge again" : "Pay full balance"} ({formatINR(balance)})
+                      </Button>
+                      <Button variant="contained" disabled={paying || !amount || Number(amount) <= 0 || Number(amount) > balance + 0.005 || !methodId} onClick={pay}
+                        startIcon={paying ? <HeartbeatLoader size={22} /> : <PaymentRounded />}
+                        sx={{ height: 40, px: 3, bgcolor: SEMANTIC.success, "&:hover": { bgcolor: SEMANTIC.successDark } }}>Pay</Button>
+                    </Grid>
+                  </Grid>
+                </Box>
+              )}
+
+              {/* Refunding belongs to the INVOICE, not to the appointment that
+                  created it - this dialog is the only way most invoices are ever
+                  opened (IPD bills and hand-generated OPD invoices have no
+                  appointment at all). The column's gap spaces it: RefundSection
+                  has no margin of its own (its other mount is a flex column too). */}
+              <RefundSection
+                invoice={invoice}
+                readOnly={readOnly}
+                paymentMethods={counterMethods}
+                onChanged={async () => { await refetch(); onChanged?.(); }}
+              />
+
               {priceLines.length > 0 && (
-                <Box sx={{ mt: 3, p: 2, borderRadius: 2, border: "1px dashed", borderColor: "divider" }}>
+                <Box sx={{ p: 2, borderRadius: 2, border: "1px dashed", borderColor: "divider", bgcolor: "background.paper" }}>
                   <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>Change a price</Typography>
                   <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mb: 1 }}>For this bill only - the rate card stays as it is. A reason is required.</Typography>
                   {priceLines.map((l) => (
@@ -397,7 +340,7 @@ export default function InvoiceViewDialog({ open, invoiceId, onClose, onChanged,
               )}
 
               {canAddLines && (
-                <Box sx={{ mt: 3, p: 2, borderRadius: 2, border: "1px dashed", borderColor: "divider" }}>
+                <Box sx={{ p: 2, borderRadius: 2, border: "1px dashed", borderColor: "divider", bgcolor: "background.paper" }}>
                   <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>Add a charge</Typography>
                   <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mb: 1.5 }}>
                     Something missing from this bill? Pick it from the rate card (priced automatically), or type it in.
@@ -416,73 +359,8 @@ export default function InvoiceViewDialog({ open, invoiceId, onClose, onChanged,
                   <SocChargePicker side="OPD" open={socOpen} onClose={() => setSocOpen(false)} onPick={addSocCharge} accent={BRAND.action} />
                 </Box>
               )}
-
-              {/* Record payment (only if balance outstanding, and not in read-only oversight mode) */}
-              {fullyPaid ? (
-                <Box sx={{ mt: 3, display: "flex", alignItems: "center", justifyContent: "center", gap: 1, color: SEMANTIC.success }}>
-                  <CheckCircleRounded /> <Typography sx={{ fontWeight: 700 }}>Fully paid</Typography>
-                </Box>
-              ) : readOnly ? (
-                <Box sx={{ mt: 3, p: 2, borderRadius: 2, bgcolor: "rgba(239,68,68,0.06)", border: "1px dashed rgba(239,68,68,0.3)", textAlign: "center" }}>
-                  <Typography variant="body2" sx={{ color: SEMANTIC.danger, fontWeight: 700 }}>Balance due: {formatINR(balance)}</Typography>
-                  <Typography variant="caption" sx={{ color: "text.secondary" }}>Collect payment from the Billing panel</Typography>
-                </Box>
-              ) : (
-                <Box sx={{ mt: 3, p: 2, borderRadius: 2, bgcolor: "rgba(16,185,129,0.06)", border: "1px dashed rgba(16,185,129,0.3)" }}>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700, color: SEMANTIC.success, mb: wholeBalanceIsRefund ? 1 : 1.5 }}>
-                    {wholeBalanceIsRefund ? "Collect Payment again" : "Collect Payment"}
-                  </Typography>
-                  {/* Without this the box is identical to a never-paid bill, so
-                      collect → refund → collect → refund runs indefinitely with
-                      nothing on screen saying a round trip already happened. */}
-                  {wholeBalanceIsRefund && (
-                    <Typography variant="caption" sx={{ display: "block", mb: 1.5, color: SEMANTIC.warning, fontWeight: 600 }}>
-                      {formatINR(totalRefunded)} was already refunded on this bill. Taking payment again starts a new
-                      payment, which can then be refunded again - only do this if the patient is genuinely paying once more.
-                    </Typography>
-                  )}
-                  <Grid container spacing={1.5}>
-                    <Grid size={{ xs: 5 }}>
-                      <TextField fullWidth size="small" type="number" label="Amount (₹)" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={String(balance.toFixed(2))}
-                        inputProps={{ min: 0, max: balance, step: "0.01" }}
-                        error={Number(amount) > balance + 0.005}
-                        helperText={Number(amount) > balance + 0.005 ? `Max ₹${balance.toFixed(2)}` : " "} />
-                    </Grid>
-                    <Grid size={{ xs: 4 }}>
-                      <TextField select fullWidth size="small" label="Method" value={methodId} onChange={(e) => setMethodId(e.target.value)}>
-                        {counterMethods.map((m) => <MenuItem key={m.paymentMethodId} value={m.paymentMethodId}>{m.methodName}</MenuItem>)}
-                      </TextField>
-                    </Grid>
-                    <Grid size={{ xs: 3 }}>
-                      <Button fullWidth variant="contained" disabled={paying || !amount || Number(amount) <= 0 || Number(amount) > balance + 0.005 || !methodId} onClick={pay}
-                        startIcon={paying ? <HeartbeatLoader size={22} /> : <PaymentRounded />}
-                        sx={{ height: 40, bgcolor: SEMANTIC.success, "&:hover": { bgcolor: SEMANTIC.successDark } }}>Pay</Button>
-                    </Grid>
-                    <Grid size={{ xs: 12 }}>
-                      <Button size="small" onClick={() => setAmount(balance.toFixed(2))} sx={{ textTransform: "none", color: wholeBalanceIsRefund ? "text.secondary" : SEMANTIC.success, p: 0, minWidth: 0 }}>
-                        {wholeBalanceIsRefund ? "Charge again" : "Pay full balance"} ({formatINR(balance)})
-                      </Button>
-                    </Grid>
-                  </Grid>
-                </Box>
-              )}
-
-              {/* Refunding belongs to the INVOICE, not to the appointment that
-                  created it - this dialog is the only way most invoices are ever
-                  opened (IPD bills and hand-generated OPD invoices have no
-                  appointment at all). */}
-              {/* The gap lives here, not inside RefundSection. Its other mount
-                  point is a flex column that supplies its own gap, so a margin
-                  baked into the shared component doubled up there. */}
-              <Box sx={{ mt: 3 }}>
-                <RefundSection
-                  invoice={invoice}
-                  readOnly={readOnly}
-                  paymentMethods={counterMethods}
-                  onChanged={async () => { await refetch(); onChanged?.(); }}
-                />
               </Box>
-            </>
+            </Box>
           ) : null}
       </DialogContent>
       <DialogActions sx={{ p: 2 }}>

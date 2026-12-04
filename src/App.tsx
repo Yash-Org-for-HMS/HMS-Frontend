@@ -81,6 +81,7 @@ const TreatmentChart = lazy(() => import("@/features/ipd/TreatmentChart"));
 const VaccineCatalog = lazy(() => import("@/features/hospitalAuth/settings/VaccineCatalog"));
 const StoreRoomPage = lazy(() => import("@/features/storeRoom/StoreRoomPage"));
 const ScheduleOfCharges = lazy(() => import("@/features/hospitalAuth/settings/ScheduleOfCharges"));
+const PriceBook = lazy(() => import("@/features/hospitalAuth/settings/PriceBook"));
 const FormTemplatesList = lazy(() => import("@/features/hospitalAuth/formBuilder/FormTemplatesList"));
 const RefundApprovals = lazy(() => import("@/features/billing/RefundApprovals"));
 const FormBuilder = lazy(() => import("@/features/hospitalAuth/formBuilder/FormBuilder"));
@@ -389,6 +390,7 @@ function App() {
             <Route path="/hospital/insurance" element={el(InsurancePayersPage)} />
             <Route path="/hospital/store-room" element={el(StoreRoomPage)} />
             <Route path="/hospital/soc" element={el(ScheduleOfCharges)} />
+            <Route path="/hospital/price-book" element={el(PriceBook)} />
             <Route path="/hospital/medicines" element={elGated(MedicineCatalog, "Pharmacy", "Medicine Catalog")} />
             <Route path="/hospital/form-builder" element={el(FormTemplatesList)} />
             <Route path="/hospital/form-builder/new" element={el(FormBuilder)} />

@@ -21,6 +21,8 @@ import PageHeader from "@/components/layout/PageHeader";
 import { useHospitalAuth } from "@/providers/HospitalAuthContext";
 import { hasRole } from "@/constants/roles";
 import { formatINRAuto } from "@/utils/format";
+import EditInPriceBook from "./priceBook/EditInPriceBook";
+import { PRICE_BOOK_VIEW } from "./priceBook/types";
 
 const ACCENT = BRAND.action;
 
@@ -223,7 +225,6 @@ function EditVaccineDialog({ vaccine, onClose, onDone }: { vaccine: Vaccine; onC
   const toast = useToast();
   const [vaccineName, setVaccineName] = useState(vaccine.vaccineName);
   const [description, setDescription] = useState(vaccine.description || "");
-  const [price, setPrice] = useState(vaccine.price != null ? String(vaccine.price) : "");
   const [isActive, setIsActive] = useState(vaccine.isActive);
   const [autoSchedule, setAutoSchedule] = useState(vaccine.autoSchedule);
   const [saving, setSaving] = useState(false);
@@ -231,7 +232,7 @@ function EditVaccineDialog({ vaccine, onClose, onDone }: { vaccine: Vaccine; onC
   const submit = async () => {
     setSaving(true);
     try {
-      await axiosInstance.put(`/vaccination/admin/vaccines/${vaccine.vaccineId}`, { vaccineName, description, isActive, autoSchedule, price: price === "" ? null : Number(price) });
+      await axiosInstance.put(`/vaccination/admin/vaccines/${vaccine.vaccineId}`, { vaccineName, description, isActive, autoSchedule });
       toast.success("Vaccine updated");
       onDone();
     } catch (err: unknown) {
@@ -247,9 +248,8 @@ function EditVaccineDialog({ vaccine, onClose, onDone }: { vaccine: Vaccine; onC
       <DialogContent dividers>
         <Stack spacing={2.5} sx={{ pt: 0.5 }}>
           <TextField fullWidth required label="Vaccine name" value={vaccineName} onChange={(e) => setVaccineName(e.target.value)} />
-          <TextField fullWidth type="number" label="Price (₹, optional)" placeholder="Leave blank if free" helperText="Administering this vaccine will raise a charge for this amount" value={price} onChange={(e) => setPrice(e.target.value)}
-                inputProps={{ min: 0, max: 10000000 }}
-              />
+          {/* The price of an existing vaccine is changed in the Price Book (the save above leaves it as it is). */}
+          <EditInPriceBook view={PRICE_BOOK_VIEW.vaccines} text={`Price: ${Number(vaccine.price ?? 0) > 0 ? `₹${Number(vaccine.price)}` : "free"}. Changed in the Price Book.`} />
           <TextField fullWidth multiline minRows={2} label="Description" value={description} onChange={(e) => setDescription(e.target.value)} />
           <FormControlLabel control={<Switch checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />}
             label={isActive ? "Active - assignable to patients" : "Inactive - hidden from the assign picker"} />

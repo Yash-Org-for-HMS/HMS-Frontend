@@ -11,7 +11,7 @@ import {
 import {
   AddRounded, EditRounded, DeleteRounded, SearchRounded, ReceiptLongRounded,
   ExpandMoreRounded, ChevronRightRounded, MeetingRoomRounded, TuneRounded,
-  UnfoldMoreRounded, UnfoldLessRounded, HistoryRounded, ScienceRounded, ApartmentRounded,
+  UnfoldMoreRounded, UnfoldLessRounded, HistoryRounded, ScienceRounded, PriceChangeRounded,
   ArrowUpwardRounded, ArrowDownwardRounded, CloseRounded, LibraryAddRounded, Inventory2Rounded,
 } from "@mui/icons-material";
 import type { CatalogEntry } from "./socCatalog";
@@ -28,7 +28,8 @@ import { MenuItem, Menu, Alert } from "@mui/material";
 import { axiosInstance } from "@/api/axios";
 import { useHospitalAuth } from "@/providers/HospitalAuthContext";
 import { hasRole } from "@/constants/roles";
-import BranchPricesDialog from "./BranchPricesDialog";
+import { Link as RouterLink } from "react-router-dom";
+import EditInPriceBook from "./priceBook/EditInPriceBook";
 import ErrorState from "@/components/ErrorState";
 import Mascot from "@/components/Mascot";
 import DetailSkeleton from "@/components/skeletons/DetailSkeleton";
@@ -44,7 +45,7 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 const ACCENT = BRAND.action;
 const inr = formatINRAuto;
 
-type Category = { chargeCategoryId: string; categoryName: string; categoryCode: string; parentId: string | null; description: string | null; iconName: string | null; sortOrder: number; isActive: boolean; _count?: { items: number } };
+type Category = { chargeCategoryId: string; categoryName: string; categoryCode: string; parentId: string | null; defaultTaxPercent?: string | number | null; description: string | null; iconName: string | null; sortOrder: number; isActive: boolean; _count?: { items: number } };
 type RoomPrice = { roomClassId: string; price: number | string };
 /** The theatre rates the theatre bill finds by code (backend OT_RATE_CODES). */
 const THEATRE_CODES = ["OT-SURGEON", "OT-ASSISTANT", "OT-ANAESTHETIST", "OT-THEATRE-HOUR", "OT-ANAESTHESIA", "OT-RECOVERY"];
@@ -86,7 +87,6 @@ export default function ScheduleOfCharges() {
   // Branch exceptions: anyone working at several branches, and a branch admin
   // (who sets their own branch's, though they work at only that one).
   const showBranchPrices = multiBranch || hasRole(user, "B_ADMIN");
-  const [branchPriceItem, setBranchPriceItem] = useState<Item | null>(null);
   const [structureItem, setStructureItem] = useState<Item | null>(null);
   const [packageItem, setPackageItem] = useState<Item | null>(null);
   const [catalogOpen, setCatalogOpen] = useState(false);
@@ -96,7 +96,6 @@ export default function ScheduleOfCharges() {
   // The price list on show: "" = Standard, else a payer rate list (an insurer's /
   // TPA's card). ?list= opens one (the Insurance & TPA page links here).
   const [priceList, setPriceList] = useState<string>(() => new URLSearchParams(window.location.search).get("list") ?? "");
-  const [listPriceItem, setListPriceItem] = useState<Item | null>(null);
   const { data: rateLists = [] } = useQuery<{ rateListId: string; name: string }[]>({
     queryKey: ["claim-rate-lists"],
     queryFn: async () => (await axiosInstance.get("/claims/rate-lists")).data.data,
@@ -262,10 +261,15 @@ export default function ScheduleOfCharges() {
           </>
         }
       />
+      {(canEdit || showBranchPrices) && (
+        <Box sx={{ mb: 2 }}>
+          <EditInPriceBook view={activeCategoryId ?? undefined} text="Prices are changed in the Price Book. Here you add charges and keep their names, codes and types." />
+        </Box>
+      )}
       {onList && (
         <Alert severity="info" sx={{ mb: 2 }}>
           Showing <strong>{listName}</strong>: what an insured patient whose payer is on this list is billed. Grey prices are Standard - the list
-          does not change them. Use the pencil to set this list's price; room rent is set in Ward &amp; Bed Setup, under Bed tariffs.
+          does not change them. This list's prices, room rent included, are changed in the Price Book.
         </Alert>
       )}
 
@@ -472,9 +476,8 @@ export default function ScheduleOfCharges() {
                             {it.itemType === "LAB" && <Tooltip title="Lab structure (single / profile parameters)"><IconButton size="small" onClick={() => setStructureItem(it)}><ScienceRounded fontSize="small" sx={{ color: "success.main" }} /></IconButton></Tooltip>}
                             <Tooltip title="Price history"><IconButton size="small" onClick={() => setHistoryItem(it)}><HistoryRounded fontSize="small" /></IconButton></Tooltip>
                             {canEdit && !onList && it.itemType !== "BED" && <Tooltip title={it.packageContents ? "What the package includes" : "Make it a package - what it includes"}><IconButton size="small" onClick={() => setPackageItem(it)}><Inventory2Rounded fontSize="small" sx={{ color: it.packageContents ? "#7C3AED" : undefined }} /></IconButton></Tooltip>}
-                            {showBranchPrices && it.itemType !== "BED" && !it.priceAtBilling && <Tooltip title="Branch exceptions - a different price at one branch"><IconButton size="small" onClick={() => setBranchPriceItem(it)}><ApartmentRounded fontSize="small" /></IconButton></Tooltip>}
-                            {canEdit && onList && it.itemType !== "BED" && !it.priceAtBilling && <Tooltip title={`${listName} prices`}><IconButton size="small" onClick={() => setListPriceItem(it)}><EditRounded fontSize="small" sx={{ color: ACCENT }} /></IconButton></Tooltip>}
-                            {canEdit && !onList && <Tooltip title={multiBranch ? "Edit prices (all branches)" : "Edit"}><IconButton size="small" onClick={() => setItemDialog({ mode: "edit", item: it })}><EditRounded fontSize="small" /></IconButton></Tooltip>}
+                            {(canEdit || showBranchPrices) && it.itemType !== "BED" && <Tooltip title="Change prices in the Price Book"><IconButton size="small" component={RouterLink} to={`/hospital/price-book?view=${it.chargeCategoryId}`}><PriceChangeRounded fontSize="small" sx={{ color: ACCENT }} /></IconButton></Tooltip>}
+                            {canEdit && !onList && <Tooltip title="Edit name, code and type"><IconButton size="small" onClick={() => setItemDialog({ mode: "edit", item: it })}><EditRounded fontSize="small" /></IconButton></Tooltip>}
                             {canEdit && !onList && <Tooltip title="Delete"><IconButton size="small" onClick={() => deleteItem(it)}><DeleteRounded fontSize="small" sx={{ color: "error.main" }} /></IconButton></Tooltip>}
                           </TableCell>
                         </TableRow>
@@ -507,6 +510,7 @@ export default function ScheduleOfCharges() {
       {itemDialog && selected && (
         <ItemDialog
           mode={itemDialog.mode} item={itemDialog.item} categoryId={selected.chargeCategoryId} categoryCode={selected.categoryCode} categoryName={selected.categoryName}
+          defaultTax={selected.defaultTaxPercent != null ? Number(selected.defaultTaxPercent) : null}
           roomClasses={activeRoomClasses}
           onClose={() => setItemDialog(null)}
           onDone={() => { setItemDialog(null); refetchItems(); refetch(); }}
@@ -517,14 +521,6 @@ export default function ScheduleOfCharges() {
       )}
       {historyItem && (
         <PriceHistoryDialog item={historyItem} onClose={() => setHistoryItem(null)} />
-      )}
-      {branchPriceItem && (
-        <BranchPricesDialog chargeItemId={branchPriceItem.chargeItemId} itemName={branchPriceItem.itemName}
-          onClose={() => setBranchPriceItem(null)} onSaved={() => { setBranchPriceItem(null); refetchItems(); }} />
-      )}
-      {listPriceItem && listName && (
-        <ListPricesDialog item={listPriceItem} rateListId={priceList} listName={listName} roomClasses={activeRoomClasses}
-          onClose={() => setListPriceItem(null)} onSaved={() => { setListPriceItem(null); refetchItems(); }} />
       )}
       {packageItem && (
         <PackageContentsDialog chargeItemId={packageItem.chargeItemId} canEdit={canEdit}
@@ -867,7 +863,7 @@ function CatalogDialog({ categoryId, categoryCode, categoryName, existing, onClo
   );
 }
 
-function ItemDialog({ mode, item, categoryId, categoryCode, categoryName, roomClasses, onClose, onDone }: { mode: "add" | "edit"; item?: Item; categoryId: string; categoryCode: string; categoryName: string; roomClasses: RoomClass[]; onClose: () => void; onDone: () => void }) {
+function ItemDialog({ mode, item, categoryId, categoryCode, categoryName, defaultTax = null, roomClasses, onClose, onDone }: { mode: "add" | "edit"; item?: Item; categoryId: string; categoryCode: string; categoryName: string; defaultTax?: number | null; roomClasses: RoomClass[]; onClose: () => void; onDone: () => void }) {
   const multiBranch = useHospitalAuth().availableBranches.length > 1;
   const toast = useToast();
   const [name, setName] = useState(item?.itemName ?? "");
@@ -876,7 +872,8 @@ function ItemDialog({ mode, item, categoryId, categoryCode, categoryName, roomCl
   useEffect(() => { let alive = true; loadSocCatalog().then((c) => { if (alive) setCatalog(c[categoryCode] || []); }); return () => { alive = false; }; }, [categoryCode]);
   const [code, setCode] = useState(item?.itemCode ?? "");
   const [price, setPrice] = useState(item ? String(item.price) : "");
-  const [tax, setTax] = useState(item && Number(item.taxPercent) > 0 ? String(item.taxPercent) : "");
+  // A new charge starts at the list's GST rate (set in the Price Book), if it has one.
+  const [tax, setTax] = useState(item ? (Number(item.taxPercent) > 0 ? String(item.taxPercent) : "") : defaultTax ? String(defaultTax) : "");
   const [hsn, setHsn] = useState(item?.hsnCode ?? "");
   const [unit, setUnit] = useState(item?.unit ?? "");
   const [isActive, setIsActive] = useState(item?.isActive ?? true);
@@ -900,9 +897,25 @@ function ItemDialog({ mode, item, categoryId, categoryCode, categoryName, roomCl
     return m;
   });
   const [saving, setSaving] = useState(false);
+  // Prices of an existing charge are changed in the Price Book; a new charge still gets its first price here.
+  const priceLocked = mode === "edit";
 
   const save = async () => {
     if (!name.trim()) { toast.error("Charge name is required"); return; }
+    if (priceLocked) {
+      setSaving(true);
+      try {
+        await axiosInstance.put(`/hospital/soc/items/${item!.chargeItemId}`, {
+          itemName: name.trim(), itemCode: code.trim() || undefined, hsnCode: hsn.trim() || undefined, unit: unit.trim() || undefined,
+          ...(roomRent ? {} : { isActive, itemType }),
+        });
+        toast.success("Charge updated");
+        onDone();
+      } catch (err: unknown) {
+        toast.error(getApiErrorMessage(err, "Failed to save charge"));
+      } finally { setSaving(false); }
+      return;
+    }
     if (!typedAtBilling && (price === "" || Number(price) < 0 || !Number.isFinite(Number(price)))) { toast.error("Enter a valid base price"); return; }
     if (!typedAtBilling && item?.priceAtBilling && !(Number(price) > 0)) { toast.error("Give the charge a price to stop pricing it at billing"); return; }
     if (!roomRent && ipdMode === "FIXED" && !(Number(ipdPrice) > 0)) { toast.error("Enter the IPD price, or choose Same as OPD"); return; }
@@ -958,7 +971,6 @@ function ItemDialog({ mode, item, categoryId, categoryCode, categoryName, roomCl
             }}
             renderInput={(params) => <TextField {...params} label="Charge / procedure name" placeholder={catalog.length ? "Type or pick a predefined name…" : ""} autoFocus />}
           />
-          {roomRent && <Alert severity="info">The room rent's prices are set in <strong>Ward &amp; bed setup → Bed tariffs</strong>, which is what bills use. Only the name and code are edited here.</Alert>}
           <TextField select label="Type" value={itemType} onChange={(e) => setItemType(e.target.value)} fullWidth disabled={roomRent}
             helperText={itemType === "RADIOLOGY" ? "Appears in the radiology order pickers; radiology orders price from this charge."
               : itemType === "LAB" ? "Appears in the lab order pickers; lab orders price from this charge."
@@ -979,7 +991,21 @@ function ItemDialog({ mode, item, categoryId, categoryCode, categoryName, roomCl
               helperText={isTheatreCode(item?.itemCode) ? "A theatre rate - the theatre bill finds it by this code" : undefined} />
             <TextField label="Unit (optional)" placeholder="e.g. per day" value={unit} onChange={(e) => setUnit(e.target.value)} fullWidth />
           </Stack>
-          {canAtBilling && !roomRent && (
+          {priceLocked && (
+            <>
+              <TextField label="HSN/SAC (optional)" value={hsn} onChange={(e) => setHsn(e.target.value)} fullWidth inputProps={{ maxLength: 10 }} />
+              {!roomRent && (
+                <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                  {item?.priceAtBilling ? "OPD: typed at billing" : `OPD ₹${Number(item?.price ?? 0)}`}
+                  {" · "}{item?.ipdPriceAtBilling ? "IPD: typed at billing" : item?.ipdPrice != null ? `IPD ₹${Number(item.ipdPrice)}` : "IPD: same as OPD"}
+                  {" · "}GST {Number(item?.taxPercent ?? 0)}%
+                  {item?.roomPrices?.length ? ` · ${item.roomPrices.length} room-class price${item.roomPrices.length === 1 ? "" : "s"}` : ""}
+                </Typography>
+              )}
+              <EditInPriceBook view={roomRent ? "__ROOM_RENT__" : categoryId} text={roomRent ? "Room rent is changed in the Price Book, under Room rent & nursing." : "This charge's prices are changed in the Price Book."} />
+            </>
+          )}
+          {!priceLocked && canAtBilling && !roomRent && (
             <Box>
               <FormControlLabel control={<Switch checked={atBilling} onChange={(e) => { setAtBilling(e.target.checked); if (!e.target.checked && item?.priceAtBilling) setPrice(""); }} />} label="Price at billing" />
               <Typography variant="caption" sx={{ display: "block", color: "text.secondary", mt: -0.5 }}>
@@ -989,17 +1015,17 @@ function ItemDialog({ mode, item, categoryId, categoryCode, categoryName, roomCl
               </Typography>
             </Box>
           )}
-          <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+          {!priceLocked && <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
             {!typedAtBilling && <TextField label="OPD price (₹)" type="number" value={price} onChange={(e) => setPrice(e.target.value)} fullWidth disabled={roomRent}
               helperText={ipdMode === "SAME" ? "Outpatient rate · also the IPD rate" : "Outpatient rate"}
               InputProps={{ startAdornment: <InputAdornment position="start">₹</InputAdornment> }} />}
             <TextField label="Tax % (optional)" type="number" value={tax} onChange={(e) => setTax(e.target.value)} fullWidth disabled={roomRent}
               inputProps={{ min: 0, max: 100 }}
-              helperText="0 / blank = GST-exempt" />
+              helperText={defaultTax != null && !item ? `This list's rate is ${defaultTax}%` : "0 / blank = GST-exempt"} />
             <TextField label="HSN/SAC (optional)" value={hsn} onChange={(e) => setHsn(e.target.value)} fullWidth
               inputProps={{ maxLength: 10 }} />
-          </Stack>
-          {!roomRent && (
+          </Stack>}
+          {!priceLocked && !roomRent && (
             <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
               <TextField select label="IPD price" value={ipdMode} onChange={(e) => setIpdMode(e.target.value as typeof ipdMode)} fullWidth
                 helperText={ipdMode === "SAME" ? (typedAtBilling ? "In-patients: typed at billing, as for OPD" : "In-patients pay the OPD price")
@@ -1017,7 +1043,7 @@ function ItemDialog({ mode, item, categoryId, categoryCode, categoryName, roomCl
             </Stack>
           )}
 
-          {roomClasses.length > 0 && !typedAtBilling && !ipdTyped && (
+          {!priceLocked && roomClasses.length > 0 && !typedAtBilling && !ipdTyped && (
             <Box>
               <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>IPD pricing - by room class (optional)</Typography>
               <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mb: 1.5 }}>
@@ -1106,64 +1132,6 @@ function RoomClassesDialog({ roomClasses, onClose, onChanged }: { roomClasses: R
       </DialogContent>
       <DialogActions sx={{ p: 2 }}>
         <Button variant="contained" onClick={onClose}>Done</Button>
-      </DialogActions>
-    </Dialog>
-  );
-}
-
-/**
- * One charge's prices on a payer rate list. A box left empty is not on the list:
- * a room class falls back to the list's all-rooms price, then to Standard.
- */
-function ListPricesDialog({ item, rateListId, listName, roomClasses, onClose, onSaved }: {
-  item: Item; rateListId: string; listName: string; roomClasses: RoomClass[]; onClose: () => void; onSaved: () => void;
-}) {
-  const toast = useToast();
-  const own = new Map((item.listPrices ?? []).filter((p) => p.rateListId === rateListId).map((p) => [p.roomClassId, String(Number(p.price))]));
-  const keys = ["", ...roomClasses.map((r) => r.roomClassId)];
-  const [cells, setCells] = useState<Record<string, string>>(() => Object.fromEntries(keys.map((k) => [k, own.get(k) ?? ""])));
-  const [saving, setSaving] = useState(false);
-  const standard = new Map((item.roomPrices ?? []).map((p) => [p.roomClassId, Number(p.price)]));
-  const bad = keys.some((k) => cells[k].trim() !== "" && !(Number(cells[k]) >= 0));
-  const save = async () => {
-    setSaving(true);
-    try {
-      await axiosInstance.put(`/hospital/soc/items/${item.chargeItemId}/list-prices`, {
-        rateListId,
-        prices: keys.map((roomClassId) => ({ roomClassId, price: cells[roomClassId].trim() === "" ? null : Number(cells[roomClassId]) })),
-      });
-      toast.success("List prices saved");
-      onSaved();
-    } catch (e) {
-      toast.error(getApiErrorMessage(e, "Couldn't save the list prices"));
-    } finally {
-      setSaving(false);
-    }
-  };
-  const field = (k: string, label: string, placeholder: string) => (
-    <TextField key={k} size="small" type="number" label={label} value={cells[k]} placeholder={placeholder}
-      onChange={(e) => setCells((c) => ({ ...c, [k]: e.target.value }))} InputLabelProps={{ shrink: true }}
-      inputProps={{ min: 0, step: "0.01" }} sx={{ width: 180 }} />
-  );
-  return (
-    <Dialog open onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>{item.itemName} - {listName}</DialogTitle>
-      <DialogContent>
-        <Typography variant="body2" sx={{ color: "text.secondary", mb: 2 }}>
-          What an insured patient whose payer is on {listName} is billed. Leave a box empty to bill the Standard price shown in it.
-        </Typography>
-        <Stack spacing={2}>
-          {field("", "All rooms", `Standard ${inr(Number(item.price))}`)}
-          {roomClasses.length > 0 && (
-            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 2 }}>
-              {roomClasses.map((r) => field(r.roomClassId, r.name, cells[""].trim() !== "" ? `All rooms ${inr(Number(cells[""]))}` : `Standard ${inr(standard.get(r.roomClassId) ?? Number(item.price))}`))}
-            </Box>
-          )}
-        </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose} sx={{ textTransform: "none" }}>Cancel</Button>
-        <Button variant="contained" onClick={save} disabled={saving || bad} sx={{ textTransform: "none" }}>{saving ? "Saving..." : "Save"}</Button>
       </DialogActions>
     </Dialog>
   );

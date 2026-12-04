@@ -28,6 +28,8 @@ import PageHeader from "@/components/layout/PageHeader";
 import FormSkeleton from "@/components/skeletons/FormSkeleton";
 import CredentialDialog from "@/components/CredentialDialog";
 import { validate, hasErrors, required, isEmail, isPhone, isNonNegativeNumber, isPositiveNumber, type Errors } from "@/utils/validation";
+import EditInPriceBook from "@/features/hospitalAuth/settings/priceBook/EditInPriceBook";
+import { PRICE_BOOK_VIEW } from "@/features/hospitalAuth/settings/priceBook/types";
 
 export default function DoctorForm() {
   const navigate = useNavigate();
@@ -52,6 +54,9 @@ export default function DoctorForm() {
   const [branchIds, setBranchIds] = useState<string[]>([]);
   // The doctor's fee at a branch, where it differs from their own. "" = their own.
   const [branchFees, setBranchFees] = useState<Record<string, { consultationFee: string; ipdVisitCharge: string }>>({});
+  // Branches the doctor already works at: their fees there change in the Price Book.
+  // A branch added in this edit still gets its first fee here.
+  const [savedBranches, setSavedBranches] = useState<Set<string>>(new Set());
   // Other departments the doctor works in - what "specialization" used to say,
   // kept on the doctor's staff record. They can be booked under these too.
   const [additionalDepartmentIds, setAdditionalDepartmentIds] = useState<string[]>([]);
@@ -118,6 +123,7 @@ export default function DoctorForm() {
       experienceYears: d.experienceYears || "",
     });
     setBranchIds(Array.isArray(d.branchIds) ? d.branchIds : []);
+    setSavedBranches(new Set(Array.isArray(d.branchIds) ? d.branchIds : []));
     setVisitLine(d.visitChargeItem ?? null);
     const fees: Record<string, { consultationFee: string; ipdVisitCharge: string }> = {};
     for (const [b, f] of Object.entries((d.branchFees ?? {}) as Record<string, { consultationFee: number | null; ipdVisitCharge: number | null }>)) {
@@ -162,8 +168,11 @@ export default function DoctorForm() {
       email: [required("Email"), isEmail],
       phone: [isPhone],
       licenseNumber: [required("License number")],
-      consultationFee: [required("Consultation fee"), isPositiveNumber],
-      ipdVisitCharge: [required("IPD ward-visit charge"), isPositiveNumber],
+      // A new doctor's first fees are set here; after that they change in the Price Book.
+      ...(isEditing ? {} : {
+        consultationFee: [required("Consultation fee"), isPositiveNumber],
+        ipdVisitCharge: [required("IPD ward-visit charge"), isPositiveNumber],
+      }),
       experienceYears: [isNonNegativeNumber],
       // A doctor MUST belong to a department - booking filters the doctor list by
       // department, so a departmentless doctor is invisible there (the empty-
@@ -398,10 +407,11 @@ export default function DoctorForm() {
                   type="number"
                   value={formData.consultationFee}
                   onChange={handleChange}
-                  required
+                  required={!isEditing}
+                  disabled={isEditing}
                   inputProps={{ min: 1 }}
                   error={!!errors.consultationFee}
-                  helperText={errors.consultationFee || "Charged per OPD consultation. Must be above 0."}
+                  helperText={errors.consultationFee || (isEditing ? "Changed in the Price Book" : "Charged per OPD consultation. Must be above 0.")}
                   {...textFieldProps}
                 />
               </Grid>
@@ -412,13 +422,19 @@ export default function DoctorForm() {
                   type="number"
                   value={formData.ipdVisitCharge}
                   onChange={handleChange}
-                  required
+                  required={!isEditing}
+                  disabled={isEditing}
                   inputProps={{ min: 1 }}
                   error={!!errors.ipdVisitCharge}
-                  helperText={errors.ipdVisitCharge || "Billed per logged ward visit during an admission. Must be above 0."}
+                  helperText={errors.ipdVisitCharge || (isEditing ? "Changed in the Price Book" : "Billed per logged ward visit during an admission. Must be above 0.")}
                   {...textFieldProps}
                 />
               </Grid>
+              {isEditing && (
+                <Grid size={{ xs: 12 }}>
+                  <EditInPriceBook view={PRICE_BOOK_VIEW.doctors} text="This doctor's fees, and their fees at each branch, are changed in the Price Book." />
+                </Grid>
+              )}
               {isEditing && (
                 <Grid size={{ xs: 12, md: 6 }}>
                   <Autocomplete
@@ -499,7 +515,7 @@ export default function DoctorForm() {
                 <Grid size={{ xs: 12 }}>
                   <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>Fees at each branch</Typography>
                   <Typography variant="body2" sx={{ color: "text.secondary", mb: 1.5 }}>
-                    Leave empty to charge the doctor's own fee (₹{formData.consultationFee || 0} consultation, ₹{formData.ipdVisitCharge || 0} ward visit).
+                    Leave empty to charge the doctor's own fee (₹{formData.consultationFee || 0} consultation, ₹{formData.ipdVisitCharge || 0} ward visit).{isEditing && savedBranches.size > 0 && " Fees at branches the doctor already works at are changed in the Price Book."}
                   </Typography>
                   <Stack spacing={1.5}>
                     {branchIds.map((b) => {
@@ -512,8 +528,8 @@ export default function DoctorForm() {
                           <Typography sx={{ width: 180, fontWeight: 600 }} noWrap>{name}</Typography>
                           <TextField id={`fee-consult-${b}`} size="small" label="Consultation ₹" value={f.consultationFee}
                             placeholder={String(formData.consultationFee || "")} InputLabelProps={{ shrink: true }}
-                            onChange={(e) => set("consultationFee", e.target.value)} sx={{ width: 170 }} />
-                          <TextField id={`fee-visit-${b}`} size="small" label="Ward visit ₹" value={f.ipdVisitCharge}
+                            onChange={(e) => set("consultationFee", e.target.value)} sx={{ width: 170 }} disabled={savedBranches.has(b)} />
+                          <TextField id={`fee-visit-${b}`} size="small" label="Ward visit ₹" value={f.ipdVisitCharge} disabled={savedBranches.has(b)}
                             placeholder={String(formData.ipdVisitCharge || "")} InputLabelProps={{ shrink: true }}
                             onChange={(e) => set("ipdVisitCharge", e.target.value)} sx={{ width: 170 }} />
                         </Box>

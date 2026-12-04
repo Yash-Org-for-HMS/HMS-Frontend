@@ -27,6 +27,9 @@ import { validate, hasErrors, required, isNonNegativeNumber, min, max, type Rule
 const GST_RATES = [0, 0.25, 3, 5, 12, 18, 28, 40];
 const isGstRate: Rule = (v) => (v === "" || v == null || GST_RATES.includes(Number(v)) ? "" : `Use one of ${GST_RATES.join(", ")}`);
 import { useHospitalAuth } from "@/providers/HospitalAuthContext";
+import { useLocation } from "react-router-dom";
+import EditInPriceBook from "@/features/hospitalAuth/settings/priceBook/EditInPriceBook";
+import { PRICE_BOOK_VIEW } from "@/features/hospitalAuth/settings/priceBook/types";
 import BranchLevelsDialog from "@/components/pharmacy/transfers/BranchLevelsDialog";
 
 // Match the existing plain (non-uppercase) table-head look, overriding
@@ -81,6 +84,10 @@ export default function MedicineCatalog() {
     staleTime: 5 * 60 * 1000,
   });
   const canPrice = !!priceRights?.canChangePrices;
+  // In the hospital admin's panel an existing medicine's price is changed in the Price Book;
+  // the Pharmacy In-charge keeps changing it here, in the pharmacy panel.
+  const inAdminPanel = useLocation().pathname.startsWith("/hospital/");
+  const canEditPrice = canPrice && !inAdminPanel;
   const [reason, setReason] = useState("");
   const [historyFor, setHistoryFor] = useState<{ medicineId: string; medicineName?: string | null; genericName?: string | null } | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string | undefined>>({});
@@ -457,14 +464,14 @@ export default function MedicineCatalog() {
               <TextField
                 label="Selling Price (₹)"
                 type="number"
-                disabled={!!editMed && !canPrice}
+                disabled={!!editMed && !canEditPrice}
                 value={sellingPrice}
                 onChange={(e) => { setSellingPrice(e.target.value); setFieldErrors((p) => ({ ...p, sellingPrice: undefined })); }}
                 fullWidth
                 variant="outlined"
                 required
                 error={!!fieldErrors.sellingPrice}
-                helperText={fieldErrors.sellingPrice || (editMed && !canPrice ? "Changed by the Pharmacy In-charge or the hospital admin" : undefined)}
+                helperText={fieldErrors.sellingPrice || (editMed && inAdminPanel ? "Changed in the Price Book" : editMed && !canPrice ? "Changed by the Pharmacy In-charge or the hospital admin" : undefined)}
                 inputProps={{ min: 0, max: 10000000 }}
               />
             </Box>
@@ -507,7 +514,7 @@ export default function MedicineCatalog() {
                 label="GST % (optional)"
                 type="number"
                 value={gstPercent}
-                disabled={!!editMed && !canPrice}
+                disabled={!!editMed && !canEditPrice}
                 onChange={(e) => setGstPercent(e.target.value)}
                 fullWidth
                 variant="outlined"
@@ -582,6 +589,7 @@ export default function MedicineCatalog() {
               </Box>
             )}
           </Box>
+          {editMed && inAdminPanel && <EditInPriceBook view={PRICE_BOOK_VIEW.medicines} text="This medicine's price and GST are changed in the Price Book." />}
           {priceChanged && (
             <TextField
               label="Reason for the price / GST change" value={reason} onChange={(e) => setReason(e.target.value)}

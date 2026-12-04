@@ -12,7 +12,7 @@ import {
   Box, Drawer, Divider, useTheme, useMediaQuery,
 } from "@mui/material";
 import {
-  DashboardRounded, LocalHospitalRounded, PeopleRounded, CalendarTodayRounded, ApartmentRounded, DomainRounded, BadgeRounded, CardMembershipRounded, AccountTreeRounded, SchemaRounded, MedicalServicesRounded, DatasetRounded, EventNoteRounded, DynamicFormRounded, SecurityRounded, AccountBalanceRounded, AssessmentRounded, HotelRounded, MonitorHeartRounded, VaccinesRounded, MedicationRounded, LocalHotelRounded, ReceiptLongRounded, FormatListNumberedRounded, UploadFileRounded, HealthAndSafetyRounded,
+  DashboardRounded, LocalHospitalRounded, PeopleRounded, CalendarTodayRounded, ApartmentRounded, DomainRounded, BadgeRounded, CardMembershipRounded, AccountTreeRounded, SchemaRounded, MedicalServicesRounded, DatasetRounded, EventNoteRounded, DynamicFormRounded, SecurityRounded, AccountBalanceRounded, AssessmentRounded, HotelRounded, MonitorHeartRounded, VaccinesRounded, MedicationRounded, LocalHotelRounded, ReceiptLongRounded, PriceChangeRounded, FormatListNumberedRounded, UploadFileRounded, HealthAndSafetyRounded,
   Inventory2Rounded,
 } from "@mui/icons-material";
 import { useHospitalAuth } from "@/providers/HospitalAuthContext";
@@ -43,10 +43,12 @@ export default function HospitalLayout() {
   useSocket({ ANNOUNCEMENT_PUBLISHED: onAnnouncement, connect: () => { onConnect(); catchUpEventOnlyScreens(queryClient); } });
   // In the order a hospital is set up - each step needs the ones above it:
   // profile, settings and modules first; departments before the wards, doctors
-  // and staff that belong to them; charges before beds (a bed's room class
-  // picks up its rent from the Schedule of Charges); wards and beds before
-  // theatres; doctors and staff once there are departments and wards to put
-  // them in (postings, reporting lines); logins last. Then the catalogs a
+  // and staff that belong to them; wards, room classes and beds, then theatres;
+  // the charges list after them (a charge can be priced by room class); doctors
+  // once there are departments; then the Price Book,
+  // which prices all of those (charges, room rent, doctor fees) but adds none of
+  // them; staff once there are departments and wards to put them in (postings,
+  // reporting lines); logins last. Then the catalogs a
   // hospital fills as it goes, the day-to-day windows, and the reports.
   // Items keep their own adminOnly / module gates.
   const menuItems = [
@@ -57,13 +59,16 @@ export default function HospitalLayout() {
     { text: "Hospital", icon: <LocalHospitalRounded />, path: "/hospital/profile", alsoActiveFor: ["/hospital/settings", "/hospital/branches", "/hospital/module-access"], adminOnly: true, needs: ["H_ADMIN"], section: "Set up - in this order" },
     { text: "Branch settings", icon: <ApartmentRounded />, path: "/hospital/branch-settings", adminOnly: true, needs: ["B_ADMIN"], section: "Set up - in this order" },
     { text: "Departments", icon: <DomainRounded />, path: "/hospital/departments", adminOnly: true, section: "Set up - in this order" },
-    { text: "Schedule of Charges", icon: <ReceiptLongRounded />, path: "/hospital/soc", adminOnly: true, section: "Set up - in this order" },
     // Backend restricts these strictly to H_ADMIN/B_ADMIN (requireRole, no
     // permission-code bypass) - adminOnly here matches that exactly so a
     // custom role never sees a link that would just 403.
     { text: "Ward & Bed Setup", icon: <HotelRounded />, path: "/hospital/facility-setup", adminOnly: true, module: "IPD", section: "Set up - in this order" },
     { text: "Operating Theatres", icon: <MedicalServicesRounded />, path: "/hospital/theatres", adminOnly: true, module: "IPD", section: "Set up - in this order" },
+    // After the wards: a charge can be priced by room class, and room classes are set up with the wards.
+    { text: "Schedule of Charges", icon: <ReceiptLongRounded />, path: "/hospital/soc", adminOnly: true, section: "Set up - in this order" },
     { text: "Doctors", icon: <MedicalServicesRounded />, path: "/hospital/doctors", adminOnly: true, section: "Set up - in this order" },
+    // Prices of everything above: it prices what exists, it does not add it.
+    { text: "Price Book", icon: <PriceChangeRounded />, path: "/hospital/price-book", adminOnly: true, section: "Set up - in this order" },
     // People (with or without a login) and who they report to - the one place a
     // person is added. Logins & roles below manages the logins themselves.
     { text: "Staff Directory", icon: <AccountTreeRounded />, path: "/hospital/staff", adminOnly: true, needs: ["H_ADMIN", "HR_ADMIN"], section: "Set up - in this order" },

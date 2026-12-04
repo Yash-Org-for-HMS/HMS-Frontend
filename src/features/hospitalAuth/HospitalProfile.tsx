@@ -119,6 +119,11 @@ export default function HospitalProfile({ embedded = false }: { embedded?: boole
     gstNumber: "",
     licenseExpiryDate: "",
     accreditationType: "",
+    panNumber: "",
+    cinNumber: "",
+    drugLicenceNumber: "",
+    pharmacistName: "",
+    pharmacistRegNo: "",
   });
 
   const { data: profileData, isLoading: loading, isError, error, refetch } = useQuery({
@@ -148,6 +153,11 @@ export default function HospitalProfile({ embedded = false }: { embedded?: boole
       gstNumber: data.gstNumber || "",
       licenseExpiryDate: data.licenseExpiryDate ? new Date(data.licenseExpiryDate).toISOString().split('T')[0] : "",
       accreditationType: data.accreditationType || "",
+      panNumber: data.panNumber || "",
+      cinNumber: data.cinNumber || "",
+      drugLicenceNumber: data.drugLicenceNumber || "",
+      pharmacistName: data.pharmacistName || "",
+      pharmacistRegNo: data.pharmacistRegNo || "",
     });
   }, [profileData]);
 
@@ -582,6 +592,43 @@ export default function HospitalProfile({ embedded = false }: { embedded?: boole
                   value={formData.gstNumber}
                   onChange={handleChange}
                   disabled={!canEdit}
+                />
+              </Grid>
+              {/* Printed in the header of every bill (standard bill format). */}
+              <Grid size={{ xs: 12, md: 6 }}>
+                <TextField
+                  fullWidth label="PAN" name="panNumber" value={formData.panNumber}
+                  onChange={handleChange} disabled={!canEdit}
+                  inputProps={{ maxLength: 10, style: { textTransform: "uppercase" } }}
+                  helperText="Printed on bills, e.g. ABCDE1234F"
+                />
+              </Grid>
+              <Grid size={{ xs: 12, md: 6 }}>
+                <TextField
+                  fullWidth label="CIN (company identification number)" name="cinNumber" value={formData.cinNumber}
+                  onChange={handleChange} disabled={!canEdit}
+                  inputProps={{ maxLength: 21, style: { textTransform: "uppercase" } }}
+                  helperText="Printed on bills - companies only"
+                />
+              </Grid>
+              <Grid size={{ xs: 12, md: 6 }}>
+                <TextField
+                  fullWidth label="Drug licence number(s)" name="drugLicenceNumber" value={formData.drugLicenceNumber}
+                  onChange={handleChange} disabled={!canEdit}
+                  helperText="Printed on bills with medicines (Form 20/21 numbers)"
+                />
+              </Grid>
+              <Grid size={{ xs: 12, md: 3 }}>
+                <TextField
+                  fullWidth label="Registered pharmacist" name="pharmacistName" value={formData.pharmacistName}
+                  onChange={handleChange} disabled={!canEdit}
+                  helperText="On the pharmacy part of bills"
+                />
+              </Grid>
+              <Grid size={{ xs: 12, md: 3 }}>
+                <TextField
+                  fullWidth label="Pharmacist reg. no." name="pharmacistRegNo" value={formData.pharmacistRegNo}
+                  onChange={handleChange} disabled={!canEdit}
                 />
               </Grid>
               <Grid size={{ xs: 12, md: 6 }}>

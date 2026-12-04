@@ -1,13 +1,15 @@
 import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Box, Button, Typography } from "@mui/material";
+import { Box, Button } from "@mui/material";
 import { PrintRounded } from "@mui/icons-material";
 import { axiosInstance } from "@/api/axios";
 import { formatDateTime } from "@/utils/format";
 import { apiErrorText } from "@/utils/apiError";
 import ErrorState from "@/components/ErrorState";
 import DetailSkeleton from "@/components/skeletons/DetailSkeleton";
-import { BillLetterhead, BillTitleBar, BillFooter, type BillHospital } from "@/components/billing/BillDocument";
+import { BillLetterhead, BillTitleBar, BillFooter, BillInfo, TaxBreakup, type BillHospital } from "@/components/billing/BillDocument";
+import { billAmount, billTable, billTh, billTd, billNum, billSubTd, INK } from "@/components/billing/billStyle";
+import { amountInWords } from "@/utils/amountInWords";
 
 /**
  * The OT bill: one theatre case's charges on one page, for the patient, the
@@ -18,9 +20,7 @@ import { BillLetterhead, BillTitleBar, BillFooter, type BillHospital } from "@/c
  * nobody pays it twice.
  */
 
-const INK = "#111827", SUB = "#6b7280", LINE = "#e5e7eb", HEAD = "#f1f5f9", ACCENT = "#0e7490";
 const n = (v: unknown) => Number(v ?? 0) || 0;
-const inr = (v: unknown) => `₹${n(v).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 type Charge = { surgeryChargeId: string; description: string; label: string; quantity: number; unitPrice: string; taxPercent: string; taxAmount: string; totalPrice: string };
 type CaseInfo = {
@@ -31,15 +31,6 @@ type PrintInfo = {
   hospital?: BillHospital | null; surgeonName?: string | null; theatreName?: string | null; surgeryType?: string | null;
   anaesthesiaType?: string | null; operatedAt?: string | null; wheeledOutAt?: string | null; patientPhone?: string | null;
 };
-
-function MetaRow({ k, v }: { k: string; v: React.ReactNode }) {
-  return (
-    <div style={{ display: "flex", gap: 8, fontSize: 11.5, padding: "1.5px 0" }}>
-      <span style={{ color: SUB, minWidth: 92 }}>{k}</span>
-      <span style={{ color: INK }}>{v || "-"}</span>
-    </div>
-  );
-}
 
 export default function OtBillPrint() {
   const { id = "" } = useParams();
@@ -63,10 +54,6 @@ export default function OtBillPrint() {
       ? `To be charged on the discharge bill${c.admissionNumber ? ` for IP No ${c.admissionNumber}` : ""}. This statement is not a separate bill.`
       : "To be charged on the patient's invoice when the case is finished. This statement is not a separate bill.";
 
-  const th: React.CSSProperties = { padding: "6px 7px", fontSize: 10.5, fontWeight: 700, background: HEAD, color: "#334155", textTransform: "uppercase", letterSpacing: 0.3, borderBottom: "1.5px solid #cbd5e1" };
-  const td: React.CSSProperties = { padding: "5px 7px", fontSize: 11, borderBottom: `1px solid ${LINE}`, verticalAlign: "top" };
-  const num = { textAlign: "right" as const };
-
   return (
     <Box sx={{ bgcolor: "#eef2f5", minHeight: "100vh", py: { xs: 0, sm: 3 }, "@media print": { bgcolor: "white", py: 0 } }}>
       <Box className="no-print" sx={{ maxWidth: "210mm", mx: "auto", mb: 1.5, px: 2, display: "flex", justifyContent: "flex-end", "@media print": { display: "none" } }}>
@@ -75,79 +62,74 @@ export default function OtBillPrint() {
 
       <Box sx={{
         width: "210mm", minHeight: "297mm", mx: "auto", bgcolor: "white", color: INK, px: "16mm", py: "12mm",
-        boxSizing: "border-box", fontFamily: "'Inter', Arial, sans-serif",
+        boxSizing: "border-box", fontFamily: "Arial, Helvetica, sans-serif",
         "@media screen": { boxShadow: "0 4px 16px rgba(0,0,0,0.12)" },
         "@media print": { boxShadow: "none", width: "100%", px: "12mm", py: "8mm" },
       }}>
         <BillLetterhead hospital={p.hospital} />
-        <BillTitleBar
-          title="OT Bill - Theatre Charges"
-          right={<><b style={{ color: INK }}>{c.procedureName}</b>{p.operatedAt ? ` · ${formatDateTime(p.operatedAt)}` : ""}</>}
+        <BillTitleBar title="OT Bill - Theatre Charges" />
+        <BillInfo
+          left={[
+            { label: "Patient Name", value: c.patientName || "-" },
+            { label: "UHID", value: c.uhid || "-" },
+            { label: "Phone", value: p.patientPhone || "-" },
+            { label: "IP No.", value: c.admissionNumber ?? "Day case" },
+            { label: "Surgeon", value: p.surgeonName || "-" },
+          ]}
+          right={[
+            { label: "Procedure", value: c.procedureName || "-" },
+            { label: "Theatre", value: p.theatreName || "-" },
+            { label: "Type", value: [p.surgeryType && p.surgeryType.charAt(0) + p.surgeryType.slice(1).toLowerCase(), p.anaesthesiaType && `${p.anaesthesiaType.toLowerCase()} anaesthesia`].filter(Boolean).join(", ") || "-" },
+            { label: "In / Out", value: p.operatedAt ? `${formatDateTime(p.operatedAt)}${p.wheeledOutAt ? ` - ${formatDateTime(p.wheeledOutAt)}` : ""}` : "-" },
+          ]}
         />
 
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20, marginBottom: 14 }}>
-          <div style={{ border: `1px solid ${LINE}`, borderRadius: 5, padding: "9px 11px" }}>
-            <div style={{ fontSize: 10, fontWeight: 700, color: ACCENT, letterSpacing: 0.6, marginBottom: 5 }}>PATIENT</div>
-            <MetaRow k="Name" v={<b>{c.patientName}</b>} />
-            <MetaRow k="UHID / MRN" v={c.uhid} />
-            <MetaRow k="Phone" v={p.patientPhone} />
-            <MetaRow k="IP No" v={c.admissionNumber ?? "Day case"} />
-          </div>
-          <div style={{ border: `1px solid ${LINE}`, borderRadius: 5, padding: "9px 11px" }}>
-            <div style={{ fontSize: 10, fontWeight: 700, color: ACCENT, letterSpacing: 0.6, marginBottom: 5 }}>OPERATION</div>
-            <MetaRow k="Procedure" v={<b>{c.procedureName}</b>} />
-            <MetaRow k="Surgeon" v={p.surgeonName} />
-            <MetaRow k="Theatre" v={p.theatreName} />
-            <MetaRow k="Type" v={[p.surgeryType && p.surgeryType.charAt(0) + p.surgeryType.slice(1).toLowerCase(), p.anaesthesiaType && `${p.anaesthesiaType.toLowerCase()} anaesthesia`].filter(Boolean).join(" · ")} />
-            <MetaRow k="In / out" v={p.operatedAt ? `${formatDateTime(p.operatedAt)}${p.wheeledOutAt ? ` - ${formatDateTime(p.wheeledOutAt)}` : ""}` : null} />
-          </div>
-        </div>
-
-        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+        <table style={billTable}>
           <thead>
             <tr>
-              <th style={{ ...th, textAlign: "left", width: 28 }}>#</th>
-              <th style={{ ...th, textAlign: "left" }}>Charge</th>
-              <th style={{ ...th, ...num }}>Qty</th>
-              <th style={{ ...th, ...num }}>Rate</th>
-              <th style={{ ...th, ...num }}>GST</th>
-              <th style={{ ...th, ...num }}>Amount</th>
+              <th style={{ ...billTh, width: 24 }}>SI</th>
+              <th style={billTh}>Description</th>
+              <th style={{ ...billTh, ...billNum }}>Qty</th>
+              <th style={{ ...billTh, ...billNum }}>Rate</th>
+              <th style={{ ...billTh, ...billNum }}>GST Amt/Rate</th>
+              <th style={{ ...billTh, ...billNum }}>Payable Amt</th>
             </tr>
           </thead>
           <tbody>
             {charges.map((ch, i) => (
               <tr key={ch.surgeryChargeId}>
-                <td style={{ ...td, color: SUB }}>{i + 1}</td>
-                <td style={td}>
-                  <div style={{ fontWeight: 600 }}>{ch.description}</div>
-                  <div style={{ fontSize: 10, color: SUB }}>{ch.label}</div>
+                <td style={billTd}>{i + 1}</td>
+                <td style={billTd}>
+                  {ch.description}
+                  <div style={{ fontSize: 9.5 }}>{ch.label}</div>
                 </td>
-                <td style={{ ...td, ...num }}>{ch.quantity}</td>
-                <td style={{ ...td, ...num }}>{inr(ch.unitPrice)}</td>
-                <td style={{ ...td, ...num, color: SUB }}>{n(ch.taxPercent) > 0 ? `${n(ch.taxPercent)}% · ${inr(ch.taxAmount)}` : "-"}</td>
-                <td style={{ ...td, ...num, fontWeight: 700 }}>{inr(ch.totalPrice)}</td>
+                <td style={{ ...billTd, ...billNum }}>{ch.quantity}</td>
+                <td style={{ ...billTd, ...billNum }}>{billAmount(n(ch.unitPrice))}</td>
+                <td style={{ ...billTd, ...billNum }}>{n(ch.taxPercent) > 0 ? <>{billAmount(n(ch.taxAmount))}<br />@{n(ch.taxPercent).toFixed(2)}%</> : "-"}</td>
+                <td style={{ ...billTd, ...billNum }}>{billAmount(n(ch.totalPrice))}</td>
               </tr>
             ))}
             {charges.length === 0 && (
-              <tr><td colSpan={6} style={{ ...td, textAlign: "center", color: "#9ca3af" }}>No theatre charges have been added to this case</td></tr>
+              <tr><td colSpan={6} style={{ ...billTd, textAlign: "center" }}>No theatre charges have been added to this case</td></tr>
             )}
           </tbody>
         </table>
 
-        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 10 }}>
-          <div style={{ minWidth: 260 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, padding: "3px 0" }}><span style={{ color: SUB }}>Charges</span><span>{inr(gross)}</span></div>
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, padding: "3px 0" }}><span style={{ color: SUB }}>CGST</span><span>{inr(tax / 2)}</span></div>
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, padding: "3px 0" }}><span style={{ color: SUB }}>SGST</span><span>{inr(tax / 2)}</span></div>
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14, fontWeight: 800, padding: "6px 0", borderTop: `1.5px solid ${INK}`, marginTop: 4 }}><span>Total</span><span>{inr(total)}</span></div>
-          </div>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16, marginTop: 10 }}>
+          <div>{tax > 0 && <TaxBreakup cgst={tax / 2} sgst={tax / 2} />}</div>
+          <table style={{ ...billTable, width: 280 }}>
+            <tbody>
+              <tr><td style={billTd}>Amount Before Tax :</td><td style={{ ...billTd, ...billNum }}>{billAmount(gross)}</td></tr>
+              <tr><td style={billTd}>Total Tax Amount :</td><td style={{ ...billTd, ...billNum }}>{billAmount(tax)}</td></tr>
+              <tr><td style={billSubTd}>Grand Total :</td><td style={{ ...billSubTd, ...billNum }}>{billAmount(total)}</td></tr>
+            </tbody>
+          </table>
         </div>
+        {total > 0 && <div style={{ marginTop: 8, fontSize: 10.5 }}><b>Amount in words :</b> {amountInWords(total)}</div>}
 
-        <Typography component="div" sx={{ mt: 2, p: 1.25, border: `1px solid ${LINE}`, borderRadius: 1, fontSize: 11.5, color: INK, bgcolor: HEAD }}>
-          {where}
-        </Typography>
+        <div style={{ marginTop: 10, padding: "6px 8px", border: "1px solid #000", fontSize: 10.5 }}>{where}</div>
 
-        <BillFooter />
+        <BillFooter>This is a computer generated statement and hence no signature required.</BillFooter>
       </Box>
     </Box>
   );

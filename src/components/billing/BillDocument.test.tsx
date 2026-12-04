@@ -28,7 +28,16 @@ const HOSPITAL: BillHospital = {
   officialPhone: "022-4455 6677",
   officialEmail: "billing@citycare.in",
   gstNumber: "27AABCC1234M1Z5",
+  panNumber: "AABCC1234M",
+  cinNumber: "U85110MH2003PTC033055",
+  drugLicenceNumber: "MH-MZ1-20B/21B-1234",
   logoUrl: "/uploads/logo.png",
+};
+
+/** A legal number printed as "Label :" in one cell and the number in the next. */
+const idRow = (label: string, value: string) => {
+  const cell = screen.getByText(value);
+  expect(cell.previousElementSibling?.textContent).toBe(`${label} :`);
 };
 
 const renderDoc = (hospital: BillHospital | null, variant?: "receipt" | "letterhead") =>
@@ -42,11 +51,15 @@ describe("BillDocument letterhead", () => {
   it("prints every part of the hospital's identity", () => {
     const { container } = renderDoc(HOSPITAL);
 
-    expect(screen.getByText("City Care Hospital")).toBeInTheDocument();
+    // The standard bill prints the name in capitals, as the reference does.
+    expect(screen.getByText("CITY CARE HOSPITAL")).toBeInTheDocument();
     expect(screen.getByText("City Care Healthcare Pvt Ltd")).toBeInTheDocument();
-    expect(screen.getByText(/GSTIN: 27AABCC1234M1Z5/)).toBeInTheDocument();
-    expect(screen.getByText(/Reg: MH\/2019\/442/)).toBeInTheDocument();
-    expect(screen.getByText(/Ph: 022-4455 6677/)).toBeInTheDocument();
+    idRow("GSTIN No.", "27AABCC1234M1Z5");
+    idRow("PAN No.", "AABCC1234M");
+    idRow("CIN", "U85110MH2003PTC033055");
+    idRow("Reg No.", "MH/2019/442");
+    idRow("Drug Lic. No.", "MH-MZ1-20B/21B-1234");
+    expect(screen.getByText(/Tel : 022-4455 6677/)).toBeInTheDocument();
     expect(screen.getByText(/billing@citycare.in/)).toBeInTheDocument();
 
     // The address must name the town, not just the street and the PIN.
@@ -91,15 +104,24 @@ describe("BillDocument letterhead", () => {
     renderDoc(HOSPITAL, "letterhead");
     // The paper already carries the name and address - printing them again
     // would overlap. The GSTIN is repeated because the paper rarely has it.
-    expect(screen.queryByText("City Care Hospital")).not.toBeInTheDocument();
-    expect(screen.getByText(/GSTIN: 27AABCC1234M1Z5/)).toBeInTheDocument();
+    expect(screen.queryByText("CITY CARE HOSPITAL")).not.toBeInTheDocument();
+    idRow("GSTIN No.", "27AABCC1234M1Z5");
   });
 
   it("renders without a hospital rather than throwing", () => {
     // Some print paths resolve the hospital asynchronously; a half-loaded
     // document must still be a document.
     renderDoc(null);
-    expect(screen.getByText("Hospital")).toBeInTheDocument();
+    expect(screen.getByText("HOSPITAL")).toBeInTheDocument();
     expect(screen.getByText("TAX INVOICE")).toBeInTheDocument();
+  });
+
+  it("writes the total in words, prints no legal number that is not set, and uses no colour", () => {
+    const { container } = renderDoc({ hospitalName: "X", gstNumber: "27AABCC1234M1Z5" });
+    expect(screen.getByText(/Rupees One Thousand Two Hundred Only/)).toBeInTheDocument();
+    expect(screen.queryByText("PAN No. :")).not.toBeInTheDocument();
+    // Black and white only: every inline text colour is black.
+    const colours = [...container.querySelectorAll<HTMLElement>("[style]")].map((el) => el.style.color).filter(Boolean);
+    expect(colours.every((c) => c === "rgb(0, 0, 0)")).toBe(true);
   });
 });

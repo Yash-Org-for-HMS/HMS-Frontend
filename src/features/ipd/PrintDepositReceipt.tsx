@@ -3,12 +3,13 @@ import { useQuery } from "@tanstack/react-query";
 import { Box, Button } from "@mui/material";
 import { PrintRounded } from "@mui/icons-material";
 import { axiosInstance } from "@/api/axios";
-import { formatDate, formatDateTime, formatINR } from "@/utils/format";
+import { formatDate, formatDateTime } from "@/utils/format";
 import { amountInWords } from "@/utils/amountInWords";
 import { getApiErrorMessage } from "@/utils/apiError";
 import ErrorState from "@/components/ErrorState";
 import DetailSkeleton from "@/components/skeletons/DetailSkeleton";
-import { BillLetterhead, BillTitleBar, BillFooter } from "@/components/billing/BillDocument";
+import { BillLetterhead, BillTitleBar, BillFooter, BillInfo } from "@/components/billing/BillDocument";
+import { billAmount, billTable, billTh, billTd, billNum, billSubTd, INK } from "@/components/billing/billStyle";
 import { useLetterhead } from "@/hooks/useLetterhead";
 
 /**
@@ -30,17 +31,6 @@ interface DepositReceipt {
   patient: { name: string; uhid: string | null; phone: string | null } | null;
 }
 
-const INK = "#111827", SUB = "#6b7280", LINE = "#e5e7eb", ACCENT = "#0e7490";
-
-function Row({ k, v }: { k: string; v: React.ReactNode }) {
-  return (
-    <div style={{ display: "flex", gap: 10, fontSize: 12.5, marginBottom: 3 }}>
-      <span style={{ color: SUB, minWidth: 104 }}>{k}</span>
-      <span style={{ color: INK }}>{v ?? "-"}</span>
-    </div>
-  );
-}
-
 export default function PrintDepositReceipt() {
   const { entryId } = useParams();
   const hospital = useLetterhead();
@@ -60,52 +50,59 @@ export default function PrintDepositReceipt() {
 
       <Box sx={{
         width: "210mm", mx: "auto", bgcolor: "white", color: INK, px: "16mm", py: "12mm",
-        boxSizing: "border-box", fontFamily: "'Inter', Arial, sans-serif",
+        boxSizing: "border-box", fontFamily: "Arial, Helvetica, sans-serif",
         "@media screen": { boxShadow: "0 4px 16px rgba(0,0,0,0.12)" },
         "@media print": { boxShadow: "none", width: "100%", px: "12mm", py: "8mm" },
       }}>
         <BillLetterhead hospital={hospital} />
-        <BillTitleBar title="Advance Receipt" right={<>No. <b style={{ color: INK }}>{r.receiptNumber}</b></>} />
+        <BillTitleBar title="Advance Receipt" />
+        <BillInfo
+          left={[
+            { label: "Patient Name", value: r.patient?.name || "-" },
+            { label: "UHID", value: r.patient?.uhid || "-" },
+            { label: "Phone", value: r.patient?.phone || "-" },
+            { label: "IP No.", value: r.admission.admissionNumber },
+            { label: "Ward/Room/Bed", value: r.admission.bed || "-" },
+          ]}
+          right={[
+            { label: "Receipt No.", value: r.receiptNumber },
+            { label: "Receipt Date/Time", value: formatDateTime(r.paidAt) },
+            { label: "Cashier Name", value: r.receivedBy || "-" },
+            { label: "Admit Date", value: formatDate(r.admission.admissionDate) },
+            { label: "Payment Mode", value: r.method ?? "Not recorded" },
+          ]}
+        />
 
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20, marginBottom: 14 }}>
-          <div style={{ border: `1px solid ${LINE}`, borderRadius: 5, padding: "9px 11px" }}>
-            <div style={{ fontSize: 10, fontWeight: 700, color: ACCENT, letterSpacing: 0.6, marginBottom: 5 }}>RECEIVED FROM</div>
-            <Row k="Patient" v={<b>{r.patient?.name}</b>} />
-            <Row k="UHID / MRN" v={r.patient?.uhid} />
-            <Row k="Phone" v={r.patient?.phone} />
-          </div>
-          <div style={{ border: `1px solid ${LINE}`, borderRadius: 5, padding: "9px 11px" }}>
-            <div style={{ fontSize: 10, fontWeight: 700, color: ACCENT, letterSpacing: 0.6, marginBottom: 5 }}>IN-PATIENT STAY</div>
-            <Row k="IP No" v={r.admission.admissionNumber} />
-            <Row k="Admitted" v={formatDate(r.admission.admissionDate)} />
-            <Row k="Ward / Bed" v={r.admission.bed} />
-          </div>
-        </div>
-
-        <div style={{ border: `1.5px solid ${INK}`, borderRadius: 6, padding: "12px 14px", marginBottom: 12 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 16 }}>
-            <div style={{ fontSize: 13 }}>
-              Received as advance{r.advanceNumber > 1 ? ` (payment ${r.advanceNumber} for this stay)` : ""}
-            </div>
-            <div style={{ fontSize: 22, fontWeight: 800 }}>{formatINR(r.amount)}</div>
-          </div>
-          <div style={{ fontSize: 12.5, marginTop: 4, fontStyle: "italic" }}>{amountInWords(r.amount)}</div>
-        </div>
-
-        <Row k="Date & time" v={formatDateTime(r.paidAt)} />
-        <Row k="Paid by" v={r.method ?? "Not recorded"} />
-        {r.note && <Row k="Note" v={r.note} />}
-        {r.advanceNumber > 1 && <Row k="Advance so far" v={<b>{formatINR(r.advancesToDate)}</b>} />}
-
-        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 36 }}>
-          <div style={{ textAlign: "center", minWidth: 200 }}>
-            <div style={{ borderTop: "1px solid #94a3b8", paddingTop: 5, fontSize: 12.5, fontWeight: 700 }}>{r.receivedBy || "Cashier"}</div>
-            <div style={{ fontSize: 11, color: SUB }}>Received by</div>
-          </div>
-        </div>
+        <table style={billTable}>
+          <thead><tr>
+            <th style={{ ...billTh, width: 24 }}>SI</th>
+            <th style={billTh}>Description</th>
+            <th style={{ ...billTh, ...billNum }}>Amount</th>
+          </tr></thead>
+          <tbody>
+            <tr>
+              <td style={billTd}>1</td>
+              <td style={billTd}>
+                Advance received against in-patient stay{r.advanceNumber > 1 ? ` (payment ${r.advanceNumber} for this stay)` : ""}
+                {r.note && <div style={{ fontSize: 9.5 }}>{r.note}</div>}
+              </td>
+              <td style={{ ...billTd, ...billNum }}>{billAmount(r.amount)}</td>
+            </tr>
+            <tr>
+              <td style={billSubTd} />
+              <td style={{ ...billSubTd, textAlign: "right" }}>Total Received :</td>
+              <td style={{ ...billSubTd, ...billNum }}>{billAmount(r.amount)}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div style={{ marginTop: 8, fontSize: 10.5 }}><b>Amount in words :</b> {amountInWords(r.amount)}</div>
+        {r.advanceNumber > 1 && (
+          <div style={{ marginTop: 4, fontSize: 10.5 }}><b>Total advance for this stay :</b> {billAmount(r.advancesToDate)}</div>
+        )}
 
         <BillFooter>
-          This is an advance, not a bill. It is set against the final bill at discharge; any balance is refunded as per hospital policy. Please keep this receipt.
+          This is an advance, not a bill. It is set against the final bill at discharge; any balance is refunded as per hospital policy.
+          This is a computer generated receipt and hence no signature required.
         </BillFooter>
       </Box>
     </Box>

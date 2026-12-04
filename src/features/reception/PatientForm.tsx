@@ -40,6 +40,7 @@ import { useToast } from "@/providers/ToastContext";
 import PageHeader from "@/components/layout/PageHeader";
 import { validate, hasErrors, required, isEmail, isPhone, type Errors } from "@/utils/validation";
 import { SEMANTIC } from "@/styles/accents";
+import PossibleMatches from "./PossibleMatches";
 
 interface Gender {
   genderId: number;
@@ -328,6 +329,20 @@ export default function PatientForm({ isModal = false, onSuccess, onCancel }: Pa
             FormHelperTextProps={{ style: { color: "text.secondary" } }}
           />
         </Grid>
+        {!isEditing && (
+          <Grid size={{ xs: 12 }}>
+            <PossibleMatches
+              phone={formData.phone} firstName={formData.firstName} dateOfBirth={formData.dateOfBirth}
+              actionLabel={isModal && onSuccess ? "Use this patient" : "Open patient"}
+              onPick={(m) => {
+                // Nothing typed here is kept: the existing record is the patient.
+                setDirty(false);
+                if (isModal && onSuccess) setTimeout(() => onSuccess(m.patientId, m.uhidNumber), 0);
+                else setTimeout(() => navigate(`/reception/patients/${m.patientId}`), 0);
+              }}
+            />
+          </Grid>
+        )}
       </Grid>
     ),
 

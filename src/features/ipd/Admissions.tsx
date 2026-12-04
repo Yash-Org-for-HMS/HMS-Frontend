@@ -12,7 +12,7 @@ import {
 } from "@mui/material";
 import {
   LocalHotelRounded, SearchRounded, SwapHorizRounded, LogoutRounded, MoreVertRounded,
-  CancelRounded, SavingsRounded, UndoRounded, ReceiptLongRounded, Inventory2Rounded, PrintRounded,
+  CancelRounded, SavingsRounded, UndoRounded, ReceiptLongRounded, Inventory2Rounded, PrintRounded, LoginRounded,
 } from "@mui/icons-material";
 import { axiosInstance } from "@/api/axios";
 import ErrorState from "@/components/ErrorState";
@@ -31,7 +31,7 @@ import PageHeader from "@/components/layout/PageHeader";
 import PatientHistoryButton from "@/components/clinical/PatientHistoryButton";
 import { usePanelBase } from "@/features/ipd/panelBase";
 import { useHospitalAuth } from "@/providers/HospitalAuthContext";
-import { canWrite, pageOpenFor } from "@/constants/roles";
+import { canWrite, pageOpenFor, isAdminUser } from "@/constants/roles";
 
 // Desks whose role covers the money or the papers of a stay, not moving the
 // patient (backend lib/roleCatalog fences): the server refuses them these.
@@ -208,6 +208,28 @@ export default function Admissions({ readOnly = false }: { readOnly?: boolean } 
       refetch();
     } catch (err: unknown) {
       toast.error(getApiErrorMessage(err, "Failed to cancel"));
+    }
+  };
+
+  // Admin only (the server's rule too): undo a completed discharge for a patient
+  // discharged by mistake who is still in the ward.
+  const reopen = async (row: AdmissionRow) => {
+    const reason = await askReason({
+      title: `Reopen stay - ${row.patientName}`,
+      message: "Only for a patient discharged by mistake who is still in the ward. They go back to their bed as admitted, the discharge bill is cancelled (kept on record with your reason) and the advance it used goes back to the stay. The bill is made again at the next discharge, so enter any extra charges, price changes or discounts again then. Not possible if money was collected on the bill, it is with an insurer, the patient was admitted again, or the bed now has another patient.",
+      label: "Why is the discharge being reopened?",
+      confirmText: "Reopen stay",
+    });
+    if (!reason) return;
+    // Say something at once: the prompt closes and the reopen takes a moment.
+    toast.info(`Reopening the stay of ${row.patientName}...`);
+    try {
+      const r = (await axiosInstance.post(`/ipd/admissions/${row.admissionId}/reopen`, { reason })).data.data;
+      const back = Number(r.advanceReturned || 0);
+      toast.success(`Stay reopened${r.cancelledInvoiceNumber ? ` - bill ${r.cancelledInvoiceNumber} cancelled` : ""}${back > 0 ? `, ${inr(back)} advance back on the stay` : ""}`);
+      refetch();
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Couldn't reopen the stay"));
     }
   };
 
@@ -389,6 +411,12 @@ export default function Admissions({ readOnly = false }: { readOnly?: boolean } 
                           {may("POST", "transfer") && <Tooltip title="Transfer bed"><IconButton size="small" onClick={() => setTransferFor(a)} sx={{ color: "text.secondary", "&:hover": { color: BRAND.action } }}><SwapHorizRounded fontSize="small" /></IconButton></Tooltip>}
                           {may("POST", "discharge") && <Tooltip title="Discharge"><IconButton size="small" onClick={() => setDischargeFor(a)} sx={{ color: "text.secondary", "&:hover": { color: SEMANTIC.danger } }}><LogoutRounded fontSize="small" /></IconButton></Tooltip>}
                         </>
+                      )}
+                      {/* An admin's action, so also on the admin's read-only oversight list. */}
+                      {a.status === "DISCHARGED" && isAdminUser(user) && (
+                        <Tooltip title="Reopen stay - discharged by mistake, still in the ward">
+                          <IconButton size="small" onClick={() => reopen(a)} sx={{ color: "text.secondary", "&:hover": { color: SEMANTIC.warning } }}><LoginRounded fontSize="small" /></IconButton>
+                        </Tooltip>
                       )}
                       {/* An advance kept aside at discharge (an insured stay's, until the payer
                           settles): put it toward what the bill still owes. The server caps it at

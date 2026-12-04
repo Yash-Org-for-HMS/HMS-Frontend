@@ -275,3 +275,9 @@ export function useHospitalAuth() {
   }
   return context;
 }
+
+/** The hospital login, or undefined outside the hospital panels (the super
+ *  admin's pages) - for shared pieces such as a bill's "Printed By" line. */
+export function useOptionalHospitalAuth() {
+  return useContext(HospitalAuthContext);
+}

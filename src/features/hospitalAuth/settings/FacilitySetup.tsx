@@ -566,7 +566,7 @@ function SetupDialog({ kind, edit, wards, roomClasses, options, onClose, onDone,
               helperText={f.bedCode ? "Must be unique in this branch." : `Leave blank for ${previewBedCode(ward?.wardCode, room?.roomNumber, f.bedNumber)}`}
               slotProps={{ htmlInput: { maxLength: 50 } }} />
             <TextField select fullWidth label="Room class (pricing)" value={f.roomClassId || ""} onChange={(e) => pickClass(e.target.value)}
-              helperText="Sets the price tier for this bed's charges - and fills the rent from the Schedule of Charges. Pick a class priced in this ward's unit (e.g. Recovery for hourly beds, Daycare for sessions).">
+              helperText="Sets the price tier for this bed's charges - and fills the rent from the room rent in the Price Book. Pick a class priced in this ward's unit (e.g. Recovery for hourly beds, Daycare for sessions).">
               <MenuItem value=""><em>None (base price)</em></MenuItem>
               {/* Active classes, plus the bed's current class even if later deactivated. */}
               {roomClasses.filter((rc) => rc.isActive || rc.roomClassId === f.roomClassId).map((rc) => <MenuItem key={rc.roomClassId} value={rc.roomClassId}>{rc.name}{rc.isActive ? "" : " (inactive)"}</MenuItem>)}
@@ -576,8 +576,9 @@ function SetupDialog({ kind, edit, wards, roomClasses, options, onClose, onDone,
                 // The ward type decides the unit: the same figure is charged per day, hour, session or visit.
                 ward?.billingMode && ward.billingMode !== "PER_DAY" ? `${ward.wardName ?? "This ward"} is billed ${billingModeText(ward.billingMode)}.` : null,
                 rentInfo?.configured
-                  ? (rentFor(f.roomClassId) != null ? `Auto-filled from Schedule of Charges (₹${rentFor(f.roomClassId)}) - editable` : "Editable")
-                  : "Tip: add a 'Room rent' charge (type Bed) in the Schedule of Charges to auto-fill this.",
+                  ? (rentFor(f.roomClassId) != null ? `Auto-filled from the room rent in the Price Book (₹${rentFor(f.roomClassId)}) - editable` : "Editable")
+                  // Saving room rent in the Price Book also updates the rent of beds already made.
+                  : "Tip: set the room rent of each room class in the Price Book (Room rent & nursing) to fill this - beds already made are updated too.",
               ].filter(Boolean).join(" ")}
               InputProps={rentInfo?.configured && rentFor(f.roomClassId) != null ? {
                 endAdornment: (

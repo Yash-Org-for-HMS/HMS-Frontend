@@ -194,7 +194,7 @@ function PayerDialog({ payer, rateLists, onClose, onDone }: { payer: Payer | nul
           <TextField label="Portal (optional)" value={f.portalName} onChange={set("portalName")} inputProps={{ maxLength: 80 }} placeholder="e.g. IHX, Medi Assist portal" />
           <TextField label="Contact (optional)" value={f.contactInfo} onChange={set("contactInfo")} inputProps={{ maxLength: 200 }} placeholder="Desk phone, email or the person to call" />
           <TextField select label="Rate list" value={f.rateListId} onChange={set("rateListId")}
-            helperText={rateLists.length ? "The room rents this payer's insured patients are billed." : "No rate lists yet - add them in Ward & Bed Setup, under Bed tariffs."}>
+            helperText={rateLists.length ? "The room rents this payer's insured patients are billed." : "No rate lists yet - add them on this page, with Change lists and payers."}>
             <MenuItem value="">General Insurance rates</MenuItem>
             {rateLists.map((l) => <MenuItem key={l.rateListId} value={l.rateListId}>{l.name}</MenuItem>)}
           </TextField>
@@ -228,12 +228,12 @@ function RateListsTab({ payers, onChanged }: { payers: Payer[]; onChanged: () =>
     <Box>
       <Stack direction={{ xs: "column", md: "row" }} spacing={1} sx={{ mb: 2, alignItems: { md: "center" } }}>
         <Typography variant="body2" sx={{ color: "text.secondary", flex: 1 }}>
-          A rate list is what an insurer or TPA agreed with the hospital: room rents (below) and service prices (in the Schedule of Charges, with the list picked). What a list does not price bills the usual rate.
+          A rate list is what an insurer or TPA agreed with the hospital: room rents (below) and service prices - both changed in the Price Book. What a list does not price bills the usual rate.
         </Typography>
         <Button variant="outlined" startIcon={<ListAltRounded />} onClick={() => setEditing((v) => !v)} sx={{ textTransform: "none" }}>
           {editing ? "Close" : "Change lists and payers"}
         </Button>
-        <Button variant="outlined" startIcon={<PaymentsRounded />} onClick={() => navigate("/hospital/facility-setup?tariffs=1")} sx={{ textTransform: "none" }}>Change rents</Button>
+        <Button variant="outlined" startIcon={<PaymentsRounded />} onClick={() => navigate("/hospital/price-book?view=__ROOM_RENT__")} sx={{ textTransform: "none" }}>Change rents</Button>
       </Stack>
       {editing && (
         <Box sx={{ mb: 2 }}>

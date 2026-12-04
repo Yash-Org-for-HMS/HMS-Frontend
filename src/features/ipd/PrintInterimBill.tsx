@@ -8,7 +8,8 @@ import { formatDate, formatDateTime } from "@/utils/format";
 import { getApiErrorMessage } from "@/utils/apiError";
 import ErrorState from "@/components/ErrorState";
 import DetailSkeleton from "@/components/skeletons/DetailSkeleton";
-import { BillLetterhead, BillTitleBar, BillFooter } from "@/components/billing/BillDocument";
+import { BillLetterhead, BillTitleBar, BillFooter, BillInfo } from "@/components/billing/BillDocument";
+import { billAmount, billTable, billTh, billTd, billNum, billSubTd, INK } from "@/components/billing/billStyle";
 import { useLetterhead } from "@/hooks/useLetterhead";
 import type { AdmissionDetail } from "./ipd.types";
 
@@ -28,27 +29,10 @@ const CATEGORY_LABEL: Record<string, string> = {
 };
 const PAYER_LABEL: Record<string, string> = { CASH: "Cash", INSURANCE: "Insurance", CORPORATE: "Corporate", GOVT_SCHEME: "Govt scheme" };
 
-const INK = "#111827", SUB = "#6b7280", LINE = "#e5e7eb", HEAD = "#f1f5f9", ACCENT = "#0e7490";
 const n = (v: unknown) => Number(v || 0);
-const inr = (v: unknown) => {
-  const x = n(v);
-  const s = Math.abs(x).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  return x < 0 ? `(₹${s})` : `₹${s}`;
-};
 
 type Line = { description: string; category: string; date?: string | null; qty: string; rate: number | null; taxable: number; tax: number; note?: string };
 
-const MetaRow = ({ k, v }: { k: string; v: React.ReactNode }) => (
-  <div style={{ display: "flex", gap: 6, marginBottom: 3, fontSize: 11.5 }}>
-    <span style={{ color: SUB, minWidth: 96, fontWeight: 600 }}>{k}</span>
-    <span style={{ color: INK, fontWeight: 500 }}>{v ?? "-"}</span>
-  </div>
-);
-const TotalRow = ({ k, v, bold, color, big }: { k: string; v: string; bold?: boolean; color?: string; big?: boolean }) => (
-  <div style={{ display: "flex", justifyContent: "space-between", padding: "3px 0", fontSize: big ? 14 : 12, fontWeight: bold ? 800 : 500, color: color || INK }}>
-    <span>{k}</span><span style={{ fontVariantNumeric: "tabular-nums" }}>{v}</span>
-  </div>
-);
 
 export default function PrintInterimBill() {
   const { admissionId } = useParams();
@@ -103,9 +87,6 @@ export default function PrintInterimBill() {
   const bed = a.bed;
   const bedLabel = bed ? (bed.label || [bed.wardName, bed.roomNumber ? `Room ${bed.roomNumber}` : null, bed.bedNumber ? `Bed ${bed.bedNumber}` : null].filter(Boolean).join(" · ")) : "-";
 
-  const th: React.CSSProperties = { padding: "6px 7px", fontSize: 10.5, fontWeight: 700, background: HEAD, color: "#334155", textTransform: "uppercase", letterSpacing: 0.3, borderBottom: "1.5px solid #cbd5e1" };
-  const td: React.CSSProperties = { padding: "5px 7px", fontSize: 11, borderBottom: `1px solid ${LINE}`, verticalAlign: "top" };
-  const num = { textAlign: "right" as const };
 
   return (
     <Box sx={{ bgcolor: "#eef2f5", minHeight: "100vh", py: { xs: 0, sm: 3 }, "@media print": { bgcolor: "white", py: 0 } }}>
@@ -115,86 +96,84 @@ export default function PrintInterimBill() {
 
       <Box sx={{
         width: "210mm", minHeight: "297mm", mx: "auto", bgcolor: "white", color: INK, px: "16mm", py: "12mm",
-        boxSizing: "border-box", fontFamily: "'Inter', Arial, sans-serif",
+        boxSizing: "border-box", fontFamily: "Arial, Helvetica, sans-serif",
         "@media screen": { boxShadow: "0 4px 16px rgba(0,0,0,0.12)" },
         "@media print": { boxShadow: "none", width: "100%", px: "12mm", py: "8mm" },
       }}>
         <BillLetterhead hospital={hospital} />
-        <BillTitleBar title="Interim Bill - Not a Tax Invoice" right={<>Charges up to <b style={{ color: INK }}>{formatDateTime(asOf)}</b></>} />
+        <BillTitleBar title="Interim Bill - Not a Tax Invoice" right={<>Charges up to <b>{formatDateTime(asOf)}</b></>} />
 
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20, marginBottom: 14 }}>
-          <div style={{ border: `1px solid ${LINE}`, borderRadius: 5, padding: "9px 11px" }}>
-            <div style={{ fontSize: 10, fontWeight: 700, color: ACCENT, letterSpacing: 0.6, marginBottom: 5 }}>PATIENT</div>
-            <MetaRow k="Name" v={<b>{a.patientName}</b>} />
-            <MetaRow k="UHID / MRN" v={a.uhid} />
-            <MetaRow k="Consultant" v={a.doctorName} />
-            <MetaRow k="Payer" v={a.claim?.payerName || a.claim?.tpaName || (PAYER_LABEL[a.payerType ?? "CASH"] ?? a.payerType)} />
-            {a.claim?.policyOrCardNumber && <MetaRow k="Policy / card no" v={a.claim.policyOrCardNumber} />}
-            {a.claim?.claimNumber && <MetaRow k="Claim no" v={a.claim.claimNumber} />}
-          </div>
-          <div style={{ border: `1px solid ${LINE}`, borderRadius: 5, padding: "9px 11px" }}>
-            <div style={{ fontSize: 10, fontWeight: 700, color: ACCENT, letterSpacing: 0.6, marginBottom: 5 }}>ADMISSION</div>
-            <MetaRow k="IP No" v={a.admissionNumber} />
-            <MetaRow k="Admitted" v={formatDateTime(a.admissionDate)} />
-            <MetaRow k="Days so far" v={a.days ?? "-"} />
-            <MetaRow k="Ward/Bed" v={bedLabel} />
-          </div>
-        </div>
+        <BillInfo
+          left={[
+            { label: "Payor Name", value: a.claim?.payerName || a.claim?.tpaName || a.patientName || "-" },
+            ...(a.claim?.policyOrCardNumber ? [{ label: "Policy / Card No.", value: a.claim.policyOrCardNumber }] : []),
+            ...(a.claim?.claimNumber ? [{ label: "Claim No.", value: a.claim.claimNumber }] : []),
+            { label: "Patient Name", value: a.patientName || "-" },
+            { label: "UHID / MRN", value: a.uhid || "-" },
+            { label: "Admitting / Primary Doctor", value: a.doctorName || "-" },
+          ]}
+          right={[
+            { label: "Statement Date/Time", value: formatDateTime(asOf) },
+            { label: "IP No.", value: a.admissionNumber || "-" },
+            { label: "Admit Date/Time", value: formatDateTime(a.admissionDate) },
+            { label: "Days So Far", value: a.days ?? "-" },
+            { label: "Ward/Room/Bed", value: bedLabel },
+            { label: "Payer Type", value: PAYER_LABEL[a.payerType ?? "CASH"] ?? a.payerType ?? "-" },
+          ]}
+        />
 
         {groups.map((g) => (
-          <div key={g.cat} style={{ marginBottom: 12, breakInside: "avoid" }}>
-            <div style={{ background: ACCENT, color: "white", fontSize: 11, fontWeight: 700, letterSpacing: 0.4, padding: "4px 8px", borderRadius: "4px 4px 0 0" }}>{CATEGORY_LABEL[g.cat]}</div>
-            <table style={{ width: "100%", borderCollapse: "collapse" }}>
-              <thead>
-                <tr>
-                  <th style={{ ...th, textAlign: "left", width: "4%" }}>#</th>
-                  <th style={{ ...th, textAlign: "left", width: "12%" }}>Date</th>
-                  <th style={{ ...th, textAlign: "left" }}>Description</th>
-                  <th style={{ ...th, ...num, width: "10%" }}>Qty</th>
-                  <th style={{ ...th, ...num, width: "12%" }}>Rate</th>
-                  <th style={{ ...th, ...num, width: "11%" }}>GST</th>
-                  <th style={{ ...th, ...num, width: "14%" }}>Amount</th>
+          <table key={g.cat} style={{ ...billTable, marginBottom: 6 }}>
+            <thead>
+              <tr>
+                <th style={{ ...billTh, width: 22 }}>SI</th>
+                <th style={{ ...billTh, width: 80 }}>Date</th>
+                <th style={billTh}>Description</th>
+                <th style={{ ...billTh, ...billNum }}>Qty</th>
+                <th style={{ ...billTh, ...billNum }}>Rate</th>
+                <th style={{ ...billTh, ...billNum }}>GST</th>
+                <th style={{ ...billTh, ...billNum }}>Payable Amt</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td colSpan={7} style={{ ...billTd, fontWeight: 700, paddingTop: 6 }}>{CATEGORY_LABEL[g.cat].toUpperCase()}</td></tr>
+              {g.rows.map((r, i) => (
+                <tr key={`${g.cat}-${i}`}>
+                  <td style={billTd}>{i + 1}</td>
+                  <td style={billTd}>{r.date ? formatDate(r.date) : "-"}</td>
+                  <td style={billTd}>
+                    {r.description}
+                    {r.note && <div style={{ fontSize: 9.5, fontStyle: "italic" }}>{r.note}</div>}
+                  </td>
+                  <td style={{ ...billTd, ...billNum }}>{r.qty}</td>
+                  <td style={{ ...billTd, ...billNum }}>{r.rate == null ? "-" : billAmount(r.rate)}</td>
+                  <td style={{ ...billTd, ...billNum }}>{r.tax ? billAmount(r.tax) : "-"}</td>
+                  <td style={{ ...billTd, ...billNum }}>{billAmount(r.taxable + r.tax)}</td>
                 </tr>
-              </thead>
-              <tbody>
-                {g.rows.map((r, i) => (
-                  <tr key={`${g.cat}-${i}`}>
-                    <td style={{ ...td, color: SUB }}>{i + 1}</td>
-                    <td style={{ ...td, color: SUB }}>{r.date ? formatDate(r.date) : "-"}</td>
-                    <td style={td}>
-                      {r.description}
-                      {r.note && <div style={{ fontSize: 9.5, color: "#b45309", marginTop: 1 }}>{r.note}</div>}
-                    </td>
-                    <td style={{ ...td, ...num }}>{r.qty}</td>
-                    <td style={{ ...td, ...num }}>{r.rate == null ? "-" : inr(r.rate)}</td>
-                    <td style={{ ...td, ...num, color: SUB }}>{r.tax ? inr(r.tax) : "-"}</td>
-                    <td style={{ ...td, ...num, fontWeight: 600 }}>{inr(r.taxable + r.tax)}</td>
-                  </tr>
-                ))}
-                <tr>
-                  <td colSpan={6} style={{ ...td, textAlign: "right", fontWeight: 700, background: "#f8fafc" }}>{CATEGORY_LABEL[g.cat]} subtotal</td>
-                  <td style={{ ...td, ...num, fontWeight: 800, background: "#f8fafc" }}>{inr(g.amount)}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+              ))}
+              <tr>
+                <td colSpan={6} style={{ ...billSubTd, textAlign: "right" }}>Sub Total :</td>
+                <td style={{ ...billSubTd, ...billNum }}>{billAmount(g.amount)}</td>
+              </tr>
+            </tbody>
+          </table>
         ))}
-        {groups.length === 0 && <div style={{ ...td, textAlign: "center", color: "#9ca3af", marginBottom: 12 }}>No charges yet</div>}
+        {groups.length === 0 && <div style={{ ...billTd, textAlign: "center", marginBottom: 12 }}>No charges yet</div>}
 
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 16, marginTop: 6, breakInside: "avoid" }}>
-          <div style={{ flex: 1, fontSize: 10.5, color: SUB, lineHeight: 1.5 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 16, marginTop: 10, breakInside: "avoid" }}>
+          <div style={{ flex: 1, fontSize: 10, lineHeight: 1.5 }}>
             {unpriced > 0 && <div>{unpriced} item{unpriced === 1 ? "" : "s"} still to be priced - not in the total.</div>}
-            {awaiting.length > 0 && <div>{awaiting.length} medicine order{awaiting.length === 1 ? "" : "s"} not yet given by the pharmacy ({inr(a.awaitingPharmacyTotal)}) - not in the total.</div>}
+            {awaiting.length > 0 && <div>{awaiting.length} medicine order{awaiting.length === 1 ? "" : "s"} not yet given by the pharmacy ({billAmount(a.awaitingPharmacyTotal)}) - not in the total.</div>}
           </div>
-          <div style={{ width: 320, border: `1px solid ${LINE}`, borderRadius: 6, padding: "10px 14px" }}>
-            <TotalRow k="Charges" v={inr(taxable)} />
-            <TotalRow k="GST" v={inr(tax)} />
-            <div style={{ borderTop: `1px solid ${LINE}`, margin: "5px 0" }} />
-            <TotalRow k="Total so far" v={inr(total)} bold big />
-            <div style={{ borderTop: `1px dashed ${LINE}`, margin: "6px 0" }} />
-            <TotalRow k="Advance paid" v={`- ${inr(advance)}`} color={SUB} />
-            <TotalRow k={balance > 0.005 ? "Balance due so far" : "Advance left over"} v={inr(Math.abs(balance))} bold color={balance > 0.005 ? "#dc2626" : "#059669"} />
-          </div>
+          <table style={{ ...billTable, width: 320 }}>
+            <tbody>
+              <tr><td style={billTd}>Amount Before Tax :</td><td style={{ ...billTd, ...billNum }}>{billAmount(taxable)}</td></tr>
+              <tr><td style={billTd}>Total Tax Amount :</td><td style={{ ...billTd, ...billNum }}>{billAmount(tax)}</td></tr>
+              <tr><td style={billSubTd}>Total So Far :</td><td style={{ ...billSubTd, ...billNum }}>{billAmount(total)}</td></tr>
+              <tr><td style={billTd}>LESS Advance Paid :</td><td style={{ ...billTd, ...billNum }}>{billAmount(advance)}</td></tr>
+              <tr><td style={billSubTd}>{balance > 0.005 ? "Balance Due So Far :" : "Advance Left Over :"}</td><td style={{ ...billSubTd, ...billNum }}>{billAmount(Math.abs(balance))}</td></tr>
+            </tbody>
+          </table>
         </div>
 
         <BillFooter>Interim statement of charges to date - not a tax invoice. The final bill is made at discharge and may differ.</BillFooter>

@@ -8,6 +8,7 @@ import ErrorState from "@/components/ErrorState";
 import { formatINR, formatDate } from "@/utils/format";
 import DetailSkeleton from "@/components/skeletons/DetailSkeleton";
 import BillDocument from "@/components/billing/BillDocument";
+import { billTd, billTh } from "@/components/billing/billStyle";
 
 
 /** One recorded payment against a subscription invoice. */
@@ -66,12 +67,12 @@ export default function SubscriptionInvoicePrint() {
     : inv.phase === "OVERDUE" ? "Overdue"
     : inv.status === "VOID" ? "Void" : "Unpaid";
 
-  const cellHead: React.CSSProperties = { padding: "8px", borderBottom: "2px solid #e5e7eb", textAlign: "left", fontWeight: 700, fontSize: 12, textTransform: "uppercase", color: "#4b5563" };
-  const cell: React.CSSProperties = { padding: "8px", borderBottom: "1px solid #f3f4f6", fontSize: 13 };
+  const cellHead: React.CSSProperties = billTh;
+  const cell: React.CSSProperties = billTd;
 
   return (
     <Box sx={{
-      width: "210mm", minHeight: "297mm", margin: "0 auto", bgcolor: "white", color: "#111827",
+      width: "210mm", minHeight: "297mm", margin: "0 auto", bgcolor: "white", color: "#000",
       px: "18mm", py: "16mm", boxSizing: "border-box", fontFamily: "'Inter', Arial, sans-serif",
       "@media screen": { boxShadow: "0 4px 12px rgba(0,0,0,0.12)", my: 4 },
       "@media print": { margin: 0, boxShadow: "none", width: "100%" },
@@ -96,12 +97,12 @@ export default function SubscriptionInvoicePrint() {
         // statement. The payload already carried all of it.
         afterTotals={
           Array.isArray(inv.payments) && inv.payments.length > 0 ? (
-            <div style={{ borderTop: "1px solid #e5e7eb", paddingTop: 12, marginTop: 12 }}>
-              <div style={{ fontSize: 11, fontWeight: 800, color: "#6b7280", letterSpacing: 1, marginBottom: 8 }}>
+            <div style={{ borderTop: "1px solid #000", paddingTop: 12, marginTop: 12 }}>
+              <div style={{ fontSize: 11, fontWeight: 800, color: "#000", letterSpacing: 1, marginBottom: 8 }}>
                 PAYMENTS RECEIVED
               </div>
               {inv.payments.map((pay: SubscriptionPaymentRow) => (
-                <div key={pay.subscriptionPaymentId} style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#4b5563", marginBottom: 4 }}>
+                <div key={pay.subscriptionPaymentId} style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#000", marginBottom: 4 }}>
                   <span>
                     {formatDate(pay.paidAt)} • {pay.method}
                     {pay.reference ? ` (Ref: ${pay.reference})` : ""}
@@ -117,12 +118,12 @@ export default function SubscriptionInvoicePrint() {
         footer={p.gstNumber ? `GST: ${p.gstNumber} · This is a computer-generated subscription invoice.` : "This is a computer-generated subscription invoice."}
       >
         {/* Bill To - the hospital tenant */}
-        <div style={{ marginBottom: 16, padding: 10, border: "1px solid #e5e7eb", borderRadius: 4 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: "#6b7280", letterSpacing: 0.5 }}>BILL TO</div>
+        <div style={{ marginBottom: 16, padding: 10, border: "1px solid #000" }}>
+          <div style={{ fontSize: 11, fontWeight: 700, color: "#000", letterSpacing: 0.5 }}>BILL TO</div>
           <div style={{ fontSize: 13, fontWeight: 700 }}>{h.legalBusinessName || h.hospitalName || "-"}</div>
-          {billToAddress && <div style={{ fontSize: 11.5, color: "#4b5563" }}>{billToAddress}</div>}
-          {h.gstNumber && <div style={{ fontSize: 11.5, color: "#4b5563" }}>GST: {h.gstNumber}</div>}
-          {h.officialEmail && <div style={{ fontSize: 11.5, color: "#4b5563" }}>{h.officialEmail}</div>}
+          {billToAddress && <div style={{ fontSize: 11.5, color: "#000" }}>{billToAddress}</div>}
+          {h.gstNumber && <div style={{ fontSize: 11.5, color: "#000" }}>GST: {h.gstNumber}</div>}
+          {h.officialEmail && <div style={{ fontSize: 11.5, color: "#000" }}>{h.officialEmail}</div>}
         </div>
 
         <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: 12 }}>
@@ -134,7 +135,7 @@ export default function SubscriptionInvoicePrint() {
             <tr>
               <td style={cell}>
                 {inv.planName} - {inv.billingCycle === "ANNUAL" ? "Annual" : "Monthly"} subscription
-                <div style={{ fontSize: 11, color: "#6b7280", marginTop: 2 }}>Period: {formatDate(inv.periodStart)} – {formatDate(inv.periodEnd)}</div>
+                <div style={{ fontSize: 11, color: "#000", marginTop: 2 }}>Period: {formatDate(inv.periodStart)} – {formatDate(inv.periodEnd)}</div>
               </td>
               <td style={{ ...cell, textAlign: "right", fontWeight: 600 }}>{formatINR(inv.amount)}</td>
             </tr>

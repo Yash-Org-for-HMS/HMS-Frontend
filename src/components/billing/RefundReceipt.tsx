@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
-import { formatINR } from "@/utils/format";
 import BillDocument, { type BillHospital } from "@/components/billing/BillDocument";
+import { billAmount, billTd, billTh } from "@/components/billing/billStyle";
 
 /**
  * The document a patient is handed when money is returned to them.
@@ -30,8 +30,9 @@ export interface RefundReceiptData {
   hospital?: BillHospital | null;
 }
 
-const th: CSSProperties = { padding: "10px 8px", borderBottom: "2px solid #e5e7eb", color: "#4b5563", textTransform: "uppercase", fontSize: 12, fontWeight: 700, textAlign: "left" };
-const td: CSSProperties = { padding: "10px 8px", borderBottom: "1px solid #f3f4f6", fontSize: 13 };
+/* The standard bill table (black and white). */
+const th: CSSProperties = billTh;
+const td: CSSProperties = billTd;
 
 const date = (d?: string | null) =>
   d ? new Date(d).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "-";
@@ -49,60 +50,54 @@ export default function RefundReceipt({ data }: { data: RefundReceiptData }) {
       hospital={data.hospital}
       title="Refund Receipt"
       metaLeft={[
-        { label: "Refund No.", value: data.refundNumber || "-" },
-        { label: "Refunded on", value: dateTime(data.processedAt) },
-        { label: "Against invoice", value: data.invoice?.invoiceNumber || "-" },
-      ]}
-      metaRight={[
-        { label: "Patient", value: data.patient?.name || "-" },
+        { label: "Patient Name", value: data.patient?.name || "-" },
         { label: "UHID", value: data.patient?.uhid || "-" },
         { label: "Phone", value: data.patient?.phone || "-" },
+      ]}
+      metaRight={[
+        { label: "Refund No.", value: data.refundNumber || "-" },
+        { label: "Refund Date/Time", value: dateTime(data.processedAt) },
+        { label: "Against Bill No.", value: data.invoice?.invoiceNumber || "-" },
+        { label: "Processed By", value: data.processedByName || "-" },
+        ...(data.approvedByName ? [{ label: "Approved By", value: data.approvedByName }] : []),
       ]}
       // Just the one figure. Passing `refunded` as well printed "Total ₹2,450"
       // above "Refunded −₹2,450", which reads as a ₹2,450 bill that was then
       // refunded to nil rather than as ₹2,450 handed back.
       totals={{ total: amount }}
       afterTotals={
-        <div style={{ borderTop: "1px solid #e5e7eb", paddingTop: 16, marginTop: 16 }}>
-          <div style={{ fontSize: 11, fontWeight: 800, color: "#6b7280", letterSpacing: 1, marginBottom: 8 }}>
+        <div style={{ borderTop: "1px solid #000", paddingTop: 10, marginTop: 12 }}>
+          <div style={{ fontSize: 10.5, fontWeight: 700, marginBottom: 8 }}>
             HOW THIS REFUND WAS SENT
           </div>
-          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#4b5563", marginBottom: 4 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10.5, marginBottom: 4 }}>
             <span>
               {data.refundMethod || "-"}
               {data.referenceNumber ? ` (Ref: ${data.referenceNumber})` : ""}
             </span>
-            <span style={{ fontWeight: 700 }}>{formatINR(amount)}</span>
+            <span style={{ fontWeight: 700 }}>{billAmount(amount)}</span>
           </div>
           {/* Say so when the method was inferred rather than recorded, instead of
               printing a guess as though it were fact. */}
           {data.refundMethodAssumed && (
-            <div style={{ fontSize: 11, color: "#9ca3af" }}>
+            <div style={{ fontSize: 9.5 }}>
               Method not recorded - shown as the original payment's method.
             </div>
           )}
 
-          <div style={{ fontSize: 11, fontWeight: 800, color: "#6b7280", letterSpacing: 1, margin: "14px 0 8px" }}>
+          <div style={{ fontSize: 10.5, fontWeight: 700, margin: "14px 0 8px" }}>
             THE PAYMENT THIS REVERSES
           </div>
-          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#4b5563" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10.5 }}>
             <span>
               {date(data.originalPayment?.paidAt)} • {data.originalPayment?.method || "-"}
               {data.originalPayment?.reference ? ` (Ref: ${data.originalPayment.reference})` : ""}
             </span>
-            <span style={{ fontWeight: 700 }}>{formatINR(Number(data.originalPayment?.paidAmount ?? 0))}</span>
+            <span style={{ fontWeight: 700 }}>{billAmount(Number(data.originalPayment?.paidAmount ?? 0))}</span>
           </div>
         </div>
       }
-      footer={
-        <div style={{ fontSize: 11, color: "#6b7280" }}>
-          <div style={{ marginBottom: 4 }}>
-            Processed by {data.processedByName || "-"}
-            {data.approvedByName ? ` · approved by ${data.approvedByName}` : ""}
-          </div>
-          <div>This receipt confirms money returned to the patient. Please retain it.</div>
-        </div>
-      }
+      footer="This receipt confirms money returned to the patient. This is a computer generated receipt and hence no signature required."
     >
       <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 8 }}>
         <thead>
@@ -115,12 +110,12 @@ export default function RefundReceipt({ data }: { data: RefundReceiptData }) {
           <tr>
             <td style={td}>
               {data.refundReason || "Refund"}
-              <div style={{ fontSize: 11, color: "#9ca3af", marginTop: 2 }}>
+              <div style={{ fontSize: 9.5, marginTop: 2 }}>
                 Invoice {data.invoice?.invoiceNumber || "-"} dated {date(data.invoice?.invoiceDate)}
-                {data.invoice?.netAmount != null ? ` · bill ${formatINR(Number(data.invoice.netAmount))}` : ""}
+                {data.invoice?.netAmount != null ? ` · bill ${billAmount(Number(data.invoice.netAmount))}` : ""}
               </div>
             </td>
-            <td style={{ ...td, textAlign: "right", fontWeight: 700 }}>{formatINR(amount)}</td>
+            <td style={{ ...td, textAlign: "right", fontWeight: 700 }}>{billAmount(amount)}</td>
           </tr>
         </tbody>
       </table>

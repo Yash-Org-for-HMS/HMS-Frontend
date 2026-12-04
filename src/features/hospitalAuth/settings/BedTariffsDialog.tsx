@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Box, Typography, Button, Dialog, DialogTitle, DialogContent, DialogActions, TextField, Table, TableHead,
-  TableRow, TableCell, TableBody, TableContainer, InputAdornment, Alert, Collapse, Chip,
+  TableRow, TableCell, TableBody, TableContainer, Alert, Collapse, Chip,
   MenuItem, Autocomplete,
 } from "@mui/material";
 import { PaymentsRounded, HistoryRounded, AddRounded, ListAltRounded, DeleteOutlineRounded } from "@mui/icons-material";
@@ -12,6 +12,8 @@ import { useToast } from "@/providers/ToastContext";
 import { getApiErrorMessage } from "@/utils/apiError";
 import { ListSkeleton } from "@/components/TableRowsSkeleton";
 import { BRAND } from "@/styles/accents";
+import EditInPriceBook from "./priceBook/EditInPriceBook";
+import { PRICE_BOOK_VIEW } from "./priceBook/types";
 
 /**
  * Bed tariffs: what a bed-day costs, per room class and payer type - room rent
@@ -44,19 +46,13 @@ interface TariffsResponse {
   groupCurrent?: Tariff[];
 }
 interface RateList { rateListId: string; name: string; payerIds: string[] }
-type Cell = { rent: string; nursing: string };
 const key = (rc: string, p: string) => `${rc}|${p}`;
 /** A column: a payer type, or a rate list ("RL:" + its id). */
 const colOf = (t: { payerType: string; rateListId?: string | null }) => (t.rateListId ? `RL:${t.rateListId}` : t.payerType);
-const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const short = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
-export default function BedTariffsDialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+export default function BedTariffsDialog({ onClose }: { onClose: () => void; onDone?: () => void }) {
   const toast = useToast();
-  const [saving, setSaving] = useState(false);
-  const [from, setFrom] = useState(ymd(new Date()));
-  /** Only what the user has typed; untouched cells show the tariff in force. */
-  const [edits, setEdits] = useState<Record<string, Cell>>({});
   const [showHistory, setShowHistory] = useState(false);
   const [newClass, setNewClass] = useState("");
   const [listsOpen, setListsOpen] = useState(false);
@@ -76,40 +72,6 @@ export default function BedTariffsDialog({ onClose, onDone }: { onClose: () => v
     ...(data?.payerTypes ?? []).map((p) => ({ code: p.code, label: p.label, rateListId: null as string | null })),
     ...(data?.rateLists ?? []).map((l) => ({ code: `RL:${l.rateListId}`, label: l.name, rateListId: l.rateListId as string | null })),
   ];
-  const cellOf = (k: string): Cell => {
-    if (edits[k]) return edits[k];
-    const t = current.get(k);
-    return { rent: t ? String(Number(t.roomRent)) : "", nursing: t ? String(Number(t.nursingCharge)) : "" };
-  };
-
-  const changed: { roomClassId: string; payerType: string; rateListId?: string; roomRent: number; nursingCharge: number }[] = [];
-  if (data) {
-    for (const rc of data.roomClasses) for (const p of columns) {
-      const k = key(rc.roomClassId, p.code);
-      const c = cellOf(k);
-      if (c.rent.trim() === "") continue;
-      const t = current.get(k);
-      const rent = Number(c.rent), nursing = Number(c.nursing || 0);
-      if (!Number.isFinite(rent) || rent < 0 || !Number.isFinite(nursing) || nursing < 0) continue;
-      if (t && Number(t.roomRent) === rent && Number(t.nursingCharge) === nursing) continue;
-      changed.push(p.rateListId
-        ? { roomClassId: rc.roomClassId, payerType: "INSURANCE", rateListId: p.rateListId, roomRent: rent, nursingCharge: nursing }
-        : { roomClassId: rc.roomClassId, payerType: p.code, roomRent: rent, nursingCharge: nursing });
-    }
-  }
-
-  const save = async () => {
-    setSaving(true);
-    try {
-      const r = await axiosInstance.put("/ipd/bed-tariffs", { effectiveFrom: from, rows: changed, ...(branchId ? { branchId } : {}) });
-      toast.success(r.data.message ?? "Tariffs saved");
-      onDone();
-    } catch (e) {
-      toast.error(getApiErrorMessage(e, "Couldn't save the tariffs"));
-    } finally {
-      setSaving(false);
-    }
-  };
 
   const addClass = async () => {
     if (!newClass.trim()) return;
@@ -124,30 +86,27 @@ export default function BedTariffsDialog({ onClose, onDone }: { onClose: () => v
 
   const name = (id: string) => data?.roomClasses.find((c) => c.roomClassId === id)?.name ?? "Room class";
   const payer = (t: Tariff) => (t.rateListId ? data?.rateLists?.find((l) => l.rateListId === t.rateListId)?.name : data?.payerTypes.find((p) => p.code === t.payerType)?.label) ?? t.payerType;
+  const rate = (t: Tariff) => `₹${Number(t.roomRent)} + ₹${Number(t.nursingCharge)}`;
 
   return (
-    <Dialog open onClose={saving ? undefined : onClose} maxWidth="lg" fullWidth>
+    <Dialog open onClose={onClose} maxWidth="lg" fullWidth>
       <DialogTitle sx={{ display: "flex", alignItems: "center", gap: 1 }}>
         <PaymentsRounded sx={{ color: BRAND.action }} /> Bed tariffs - room rent and nursing
       </DialogTitle>
       <DialogContent dividers>
         {isLoading || !data ? <ListSkeleton rows={4} /> : (
           <>
+            <Box sx={{ mb: 2 }}><EditInPriceBook view={PRICE_BOOK_VIEW.roomRent} text="Room rent and nursing are changed in the Price Book, from a date you pick. Here you see what is in force." /></Box>
             <Typography variant="body2" sx={{ color: "text.secondary", mb: 2 }}>
               Each rate is per the ward's billing unit: per day in most wards, per hour in recovery and observation, per session in daycare and dialysis, per visit in emergency.
             </Typography>
             {multiBranch && (
               <TextField id="tariff-scope" select size="small" label="Tariffs for" value={branchId} sx={{ mb: 2, minWidth: 280 }}
-                onChange={(e) => { setBranchId(e.target.value); setEdits({}); }} SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }}>
+                onChange={(e) => setBranchId(e.target.value)} SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }}>
                 {isOrgAdmin && <MenuItem value="">The group (every branch without its own)</MenuItem>}
                 {availableBranches.map((b) => <MenuItem key={b.branchId} value={b.branchId}>{b.branchName}</MenuItem>)}
               </TextField>
             )}
-            <Typography variant="body2" sx={{ color: "text.secondary", mb: 2 }}>
-              {branchId
-                ? "This branch's own tariffs. A blank cell follows the group's tariff, shown in grey."
-                : "Each stay is billed at the tariff for its bed's room class and its payer type, day by day. Leave a payer blank to bill it at the cash tariff. An insured stay whose payer is on a rate list is billed the list's rent; a blank list cell bills the Insurance rent."}
-            </Typography>
             {isOrgAdmin && !branchId && (
               <Box sx={{ mb: 2 }}>
                 <Button size="small" startIcon={<ListAltRounded />} onClick={() => setListsOpen((v) => !v)} sx={{ textTransform: "none" }}>
@@ -161,43 +120,29 @@ export default function BedTariffsDialog({ onClose, onDone }: { onClose: () => v
             {data.roomClasses.length === 0 ? (
               <Alert severity="info" sx={{ mb: 2 }}>No room classes switched on yet. Add one below, or switch on a standard bed category in Schedule of Charges → Room classes.</Alert>
             ) : (
-              <TableContainer sx={{ mb: 2 }}>
+              <TableContainer sx={{ mb: 1 }}>
                 <Table size="small">
                   <TableHead>
                     <TableRow>
                       <TableCell sx={{ fontWeight: 700 }}>Room class</TableCell>
-                      {columns.map((p) => (
-                        <TableCell key={p.code} sx={{ fontWeight: 700, minWidth: 200 }}>
-                          {p.label}
-                          {p.rateListId && <Typography variant="caption" sx={{ display: "block", color: "text.secondary", fontWeight: 400 }}>Rate list · {data.rateLists?.find((l) => l.rateListId === p.rateListId)?.payerIds.length ?? 0} payers</Typography>}
-                        </TableCell>
-                      ))}
+                      {columns.map((p) => <TableCell key={p.code} sx={{ fontWeight: 700 }}>{p.label}</TableCell>)}
                     </TableRow>
                   </TableHead>
                   <TableBody>
                     {data.roomClasses.map((rc) => (
                       <TableRow key={rc.roomClassId}>
-                        <TableCell sx={{ fontWeight: 600, verticalAlign: "top", pt: 2 }}>
+                        <TableCell sx={{ fontWeight: 600 }}>
                           {rc.name}{!rc.isActive && <Chip label="switched off" size="small" sx={{ ml: 1, height: 18 }} />}
                         </TableCell>
                         {columns.map((p) => {
                           const k = key(rc.roomClassId, p.code);
-                          const c = cellOf(k);
+                          const t = current.get(k);
+                          const g = group.get(k);
                           const next = upcoming.get(k);
-                          const set = (field: keyof Cell, v: string) => setEdits((prev) => ({ ...prev, [k]: { ...c, [field]: v } }));
                           return (
-                            <TableCell key={p.code} sx={{ verticalAlign: "top" }}>
-                              <Box sx={{ display: "flex", gap: 1 }}>
-                                <TextField size="small" type="number" placeholder={group.get(k) ? String(Number(group.get(k)!.roomRent)) : p.code === "CASH" ? "Rent" : p.rateListId ? "insurance" : "cash"} value={c.rent} onChange={(e) => set("rent", e.target.value)}
-                                  slotProps={{ input: { startAdornment: <InputAdornment position="start">₹</InputAdornment> }, htmlInput: { min: 0, "aria-label": `${rc.name} ${p.label} rent` } }} sx={{ width: 120 }} />
-                                <TextField size="small" type="number" placeholder="Nursing" value={c.nursing} onChange={(e) => set("nursing", e.target.value)}
-                                  slotProps={{ htmlInput: { min: 0, "aria-label": `${rc.name} ${p.label} nursing` } }} sx={{ width: 110 }} />
-                              </Box>
-                              {next && (
-                                <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mt: 0.5 }}>
-                                  From {short(next.effectiveFrom)}: ₹{Number(next.roomRent)} + ₹{Number(next.nursingCharge)}
-                                </Typography>
-                              )}
+                            <TableCell key={p.code}>
+                              {t ? rate(t) : <Typography component="span" variant="body2" sx={{ color: "text.disabled" }}>{g ? `${rate(g)} (group)` : "-"}</Typography>}
+                              {next && <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>From {short(next.effectiveFrom)}: {rate(next)}</Typography>}
                             </TableCell>
                           );
                         })}
@@ -207,16 +152,14 @@ export default function BedTariffsDialog({ onClose, onDone }: { onClose: () => v
                 </Table>
               </TableContainer>
             )}
+            <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mb: 2 }}>
+              Rent + nursing. A dash bills at the cash rate (an insurer / TPA list falls back to Insurance first).
+            </Typography>
 
-            <Box sx={{ display: "flex", gap: 2, alignItems: "flex-start", flexWrap: "wrap" }}>
-              <TextField size="small" type="date" label="Changes take effect from" value={from} onChange={(e) => setFrom(e.target.value)}
-                slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: ymd(new Date()) } }}
-                helperText="Today or later. Days already stayed keep the rate they had." sx={{ width: 260 }} />
-              <Box sx={{ display: "flex", gap: 1, alignItems: "center", ml: "auto" }}>
-                <TextField size="small" placeholder="Add a room class (e.g. Deluxe)" value={newClass} onChange={(e) => setNewClass(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addClass(); } }} sx={{ width: 240 }} />
-                <Button startIcon={<AddRounded />} onClick={addClass} disabled={!newClass.trim()} sx={{ textTransform: "none" }}>Add</Button>
-              </Box>
+            <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
+              <TextField size="small" placeholder="Add a room class (e.g. Deluxe)" value={newClass} onChange={(e) => setNewClass(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addClass(); } }} sx={{ width: 240 }} />
+              <Button startIcon={<AddRounded />} onClick={addClass} disabled={!newClass.trim()} sx={{ textTransform: "none" }}>Add</Button>
             </Box>
 
             {data.history.length > 0 && (
@@ -244,11 +187,7 @@ export default function BedTariffsDialog({ onClose, onDone }: { onClose: () => v
         )}
       </DialogContent>
       <DialogActions sx={{ p: 2 }}>
-        <Typography variant="caption" sx={{ color: "text.secondary", mr: "auto" }}>
-          {changed.length ? `${changed.length} change${changed.length === 1 ? "" : "s"} to save` : "No changes"}
-        </Typography>
-        <Button onClick={onClose} color="inherit" disabled={saving}>Cancel</Button>
-        <Button variant="contained" onClick={save} disabled={saving || !changed.length}>{saving ? "Saving…" : "Save tariffs"}</Button>
+        <Button variant="contained" onClick={onClose}>Close</Button>
       </DialogActions>
     </Dialog>
   );

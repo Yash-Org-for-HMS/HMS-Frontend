@@ -24,7 +24,7 @@ interface Props {
   onSaved: () => void;
 }
 
-const DETAIL_KEYS = ["addressLine1", "addressLine2", "landmark", "city", "state", "postalCode", "phone", "email", "gstNumber", "registrationNumber"] as const;
+const DETAIL_KEYS = ["addressLine1", "addressLine2", "landmark", "city", "state", "postalCode", "phone", "email", "gstNumber", "registrationNumber", "drugLicenceNumber", "pharmacistName", "pharmacistRegNo"] as const;
 type DetailKey = (typeof DETAIL_KEYS)[number];
 
 export default function BranchDialog({ branch, hospital, onClose, onSaved }: Props) {
@@ -139,6 +139,12 @@ export default function BranchDialog({ branch, hospital, onClose, onSaved }: Pro
               <TextField id="branch-licensedBeds" label="Licensed beds" fullWidth size="small" value={licensedBeds} InputLabelProps={{ shrink: true }}
                 onChange={(e) => setLicensedBeds(e.target.value.replace(/\D/g, ""))} helperText="As on the establishment licence" />
             </Grid>
+          </Grid>
+          {section("Pharmacy on bills", "Printed on bills with medicines made at this branch.")}
+          <Grid container spacing={2}>
+            <Grid size={{ xs: 12, md: 6 }}>{field("drugLicenceNumber", "Drug licence number(s)", hospital.drugLicenceNumber)}</Grid>
+            <Grid size={{ xs: 12, md: 3 }}>{field("pharmacistName", "Registered pharmacist", hospital.pharmacistName)}</Grid>
+            <Grid size={{ xs: 12, md: 3 }}>{field("pharmacistRegNo", "Pharmacist reg. no.", hospital.pharmacistRegNo)}</Grid>
           </Grid>
           <Stack direction="row" spacing={2} alignItems="center">
             <Box sx={{ width: 64, height: 64, border: "1px solid", borderColor: "divider", borderRadius: 2, display: "grid", placeItems: "center", overflow: "hidden", bgcolor: "background.default" }}>

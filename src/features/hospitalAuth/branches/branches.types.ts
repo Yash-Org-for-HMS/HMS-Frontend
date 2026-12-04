@@ -26,6 +26,9 @@ export interface BranchRow {
   email: string | null;
   gstNumber: string | null;
   registrationNumber: string | null;
+  drugLicenceNumber: string | null;
+  pharmacistName: string | null;
+  pharmacistRegNo: string | null;
   logoUrl: string | null;
   licensedBeds: number | null;
   settings: BranchSettings | null;
@@ -45,6 +48,9 @@ export interface HospitalDefaults {
   officialEmail: string | null;
   gstNumber: string | null;
   registrationNumber: string | null;
+  drugLicenceNumber: string | null;
+  pharmacistName: string | null;
+  pharmacistRegNo: string | null;
   logoUrl: string | null;
   settings: {
     vitalsCollector: "RECEPTIONIST" | "NURSE";
