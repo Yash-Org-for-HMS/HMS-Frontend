@@ -22,6 +22,11 @@ type RegisterRow = {
   invoiceId: string; invoiceNumber: string; invoiceDate: string; patientName: string; uhid: string | null;
   taxableAmount: number; exemptAmount: number; taxAmount: number; cgst: number; sgst: number;
 };
+type CreditNoteRow = {
+  invoiceId: string; invoiceNumber: string; originalInvoiceDate: string; cancelledAt: string; reason: string | null;
+  patientName: string; uhid: string | null;
+  taxableAmount: number; exemptAmount: number; taxAmount: number; cgst: number; sgst: number;
+};
 type GstData = {
   from: string; to: string; gstin: string | null; invoiceCount: number; registerTruncated: boolean;
   /** Each GST registration the period's bills fall under (a branch in another state has its own). */
@@ -31,6 +36,8 @@ type GstData = {
   exempt: { amount: number };
   hsnSummary: Hsn[];
   register: RegisterRow[];
+  /** Bills of an earlier period cancelled in this one: shown below zero here, never by changing the old period. */
+  creditNotes?: { count: number; taxableAmount: number; exemptAmount: number; taxAmount: number; rows: CreditNoteRow[] };
   readiness: {
     gstinSet: boolean; medicinesTotal: number; medicinesMissingHsn: number; medicinesZeroRated: number;
     taxableChargeItems: number; taxableChargeItemsMissingHsn: number; taxedLinesMissingHsn: number;
@@ -130,6 +137,12 @@ export default function GstReport() {
       [],
       ["HSN/SAC", "Rate", "Qty", "Taxable Value", "CGST", "SGST", "Total GST"],
       ...data.hsnSummary.map((h) => [h.hsnCode, `${h.rate}%`, h.quantity, h.taxableAmount, h.cgst, h.sgst, h.taxAmount]),
+      ...(data.creditNotes?.count ? [
+        [],
+        ["Credit notes (bills of earlier periods cancelled in this one - already taken off the totals above)"],
+        ["Invoice No", "Bill date", "Cancelled on", "Taxable Value", "CGST", "SGST", "Total GST", "Exempt Value"],
+        ...data.creditNotes.rows.map((c) => [c.invoiceNumber, formatDate(c.originalInvoiceDate), formatDate(c.cancelledAt), c.taxableAmount, c.cgst, c.sgst, c.taxAmount, c.exemptAmount]),
+      ] : []),
     ];
     downloadCsv(`gst-summary-${from}-to-${to}.csv`, rows);
   };
@@ -371,6 +384,45 @@ export default function GstReport() {
               </Box>
             )}
           </SectionCard>
+
+          {!!data.creditNotes?.count && (
+            <SectionCard
+              title="Credit notes"
+              subtitle="Bills from an earlier period cancelled in this one. They are taken off this period's totals; the period they were billed in stays as filed."
+            >
+              <TableContainer sx={{ overflowX: "auto", maxHeight: 420 }}>
+                <Table size="small" stickyHeader>
+                  <TableHead>
+                    <TableRow sx={{ "& th": HEAD_SX }}>
+                      <TableCell>Invoice</TableCell>
+                      <TableCell>Bill date</TableCell>
+                      <TableCell>Cancelled on</TableCell>
+                      <TableCell>Patient</TableCell>
+                      <TableCell align="right">Taxable Value</TableCell>
+                      <TableCell align="right">Total GST</TableCell>
+                      <TableCell align="right">Exempt Value</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {data.creditNotes.rows.map((c) => (
+                      <TableRow key={c.invoiceId} hover>
+                        <TableCell sx={{ fontFamily: "monospace" }}>{c.invoiceNumber}</TableCell>
+                        <TableCell>{formatDate(c.originalInvoiceDate)}</TableCell>
+                        <TableCell>
+                          {formatDate(c.cancelledAt)}
+                          {c.reason && <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>{c.reason}</Typography>}
+                        </TableCell>
+                        <TableCell>{c.patientName}</TableCell>
+                        <TableCell align="right">{formatINR(c.taxableAmount)}</TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 700 }}>{formatINR(c.taxAmount)}</TableCell>
+                        <TableCell align="right">{formatINR(c.exemptAmount)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            </SectionCard>
+          )}
         </>
       )}
       </>}

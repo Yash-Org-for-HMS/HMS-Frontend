@@ -542,8 +542,12 @@ export default function DoctorForm() {
           )}
 
           <Box sx={{ display: "flex", justifyContent: "flex-end", mt: 4 }}>
+            {/* Separate keys: reusing one <button> let "Next" turn into "Save" mid-click, and
+                the browser then submitted the form (the doctor was saved from the Next step). */}
             {tabIndex < 2 ? (
               <Button
+                key="next"
+                type="button"
                 variant="contained"
                 onClick={() => setTabIndex(tabIndex + 1)}
                 sx={{ py: 1.5, px: 4 }}
@@ -552,6 +556,7 @@ export default function DoctorForm() {
               </Button>
             ) : (
               <Button
+                key="save"
                 type="submit"
                 variant="contained"
                 disabled={loading}

@@ -87,18 +87,23 @@ export default function DischargeDialog({ open, onClose, onDone, admissionId }: 
   // its "Other charges" or as its included services, as the server bills them.
   const stayPackage = detail?.stayPackage ?? null;
   const packageBedCovered = Number(detail?.packageBedCovered || 0);
-  const extraInPackage: boolean[] = (() => {
-    const left = new Map((stayPackage?.contents ?? []).filter((c) => c.chargeItemId).map((c) => [c.chargeItemId!, c.left]));
-    return extras.map((e) => {
-      if (!stayPackage?.appliesNow) return false;
-      if (stayPackage.covers.includes("OTHER")) return true;
-      const n = e.chargeItemId ? left.get(e.chargeItemId) ?? 0 : 0;
-      if (n > 0) left.set(e.chargeItemId!, n - 1);
-      return n > 0;
-    });
-  })();
   // How many: oxygen by the hour, a monitor by the day - the rate card prices one.
   const qtyOf = (e: Extra): number => Number(e.qty);
+  // Units of each extra the package covers. As the server does: an included service
+  // covers at most the units it has left, and any units past that are billed.
+  const coveredUnits: number[] = (() => {
+    const left = new Map((stayPackage?.contents ?? []).filter((c) => c.chargeItemId).map((c) => [c.chargeItemId!, c.left]));
+    return extras.map((e) => {
+      const qty = Number.isInteger(qtyOf(e)) && qtyOf(e) > 0 ? qtyOf(e) : 0;
+      if (!stayPackage?.appliesNow || !qty) return 0;
+      if (stayPackage.covers.includes("OTHER")) return qty;
+      const n = e.chargeItemId ? left.get(e.chargeItemId) ?? 0 : 0;
+      const take = Math.min(qty, n);
+      if (take > 0) left.set(e.chargeItemId!, n - take);
+      return take;
+    });
+  })();
+  const extraInPackage: boolean[] = extras.map((e, i) => coveredUnits[i] > 0 && coveredUnits[i] >= qtyOf(e));
   const qtyOk = (e: Extra): boolean => Number.isInteger(qtyOf(e)) && qtyOf(e) >= 1 && qtyOf(e) <= 999;
   // A line the bill cannot carry blocks the discharge instead of being dropped:
   // the server refuses it, and the total here must be the total billed.
@@ -109,7 +114,7 @@ export default function DischargeDialog({ open, onClose, onDone, admissionId }: 
     if (!(Number(e.amount) > 0)) return "Amount above 0";
     return null;
   };
-  const extraAmount = (e: Extra, i: number): number => (extraInPackage[i] || extraProblem(e) ? 0 : lineAmount(e) * qtyOf(e));
+  const extraAmount = (e: Extra, i: number): number => (extraProblem(e) ? 0 : lineAmount(e) * (qtyOf(e) - coveredUnits[i]));
   const extrasInvalid = extras.some((e) => extraProblem(e) !== null);
 
   // Prices changed on this bill, by the line's key (this bill only, with a reason).
@@ -413,8 +418,8 @@ export default function DischargeDialog({ open, onClose, onDone, admissionId }: 
                 <TextField size="small" type="number" sx={{ width: 130, flexShrink: 0 }} placeholder="Amount" value={e.chargeItemId ? String(lineAmount(e)) : e.amount} disabled={!!e.chargeItemId}
                   onChange={(ev) => setExtras((x) => x.map((r, ri) => ri === i ? { ...r, amount: ev.target.value } : r))}
                   error={!e.chargeItemId && extraProblem(e) === "Amount above 0"}
-                  helperText={extraInPackage[i] ? "In package - not billed" : (!e.chargeItemId && extraProblem(e) === "Amount above 0" ? "Must be above 0" : undefined)}
-                  FormHelperTextProps={{ sx: { color: extraInPackage[i] ? "#7C3AED" : undefined, mx: 0 } }} />
+                  helperText={extraInPackage[i] ? "In package - not billed" : coveredUnits[i] > 0 ? `${coveredUnits[i]} in package, ${qtyOf(e) - coveredUnits[i]} billed` : (!e.chargeItemId && extraProblem(e) === "Amount above 0" ? "Must be above 0" : undefined)}
+                  FormHelperTextProps={{ sx: { color: coveredUnits[i] > 0 ? "#7C3AED" : undefined, mx: 0 } }} />
                 {e.chargeItemId && !e.priceAtBilling && (
                   <IconButton size="small" aria-label="Change price" title={e.priceChange ? `Changed on this bill: ${e.priceChange.reason}` : "Change price on this bill"}
                     color={e.priceChange ? "warning" : "default"}

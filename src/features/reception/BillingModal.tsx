@@ -230,6 +230,7 @@ export default function BillingModal({ open, onClose, appointmentId, patientName
         // not the bill's discount before GST.
         const d = Number(currentInvoice.discountGiven ?? currentInvoice.discountAmount ?? 0);
         setDiscountInput(d > 0 ? String(d) : "");
+        setDiscountReasonInput(d > 0 ? currentInvoice.discountReason ?? "" : "");
       }
 
     } catch (err: unknown) {
@@ -693,17 +694,19 @@ export default function BillingModal({ open, onClose, appointmentId, patientName
                       <Grid size={{ xs: 12 }}>
                         <TextField
                           fullWidth size="small"
-                          label="Reason for discount (optional)"
+                          label="Reason for discount"
                           placeholder="e.g. Camp concession, staff waiver, goodwill"
                           value={discountReasonInput}
                           onChange={(e) => setDiscountReasonInput(e.target.value)}
+                          required={Number(discountInput || 0) > 0}
+                          inputProps={{ maxLength: 200 }}
                         />
                       </Grid>
                     </Grid>
                     <Button
                       fullWidth variant="outlined"
                       onClick={handleAdjust}
-                      disabled={adjusting}
+                      disabled={adjusting || (Number(discountInput || 0) > 0 && !discountReasonInput.trim())}
                       sx={{ mt: 2, color: SEMANTIC.success, borderColor: alpha(SEMANTIC.success, 0.5), fontWeight: 600 }}
                     >
                       {adjusting ? "Applying..." : "Apply discount"}

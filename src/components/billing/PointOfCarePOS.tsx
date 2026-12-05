@@ -50,6 +50,8 @@ export default function PointOfCarePOS({ open, onClose, onSuccess, onPaid, patie
   const theme = useTheme();
   
   const [discount, setDiscount] = useState<number | "">("");
+  // Any discount needs a reason; who gave it is recorded by the server.
+  const [discountReason, setDiscountReason] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("Cash");
 
   const [loading, setLoading] = useState(false);
@@ -130,6 +132,7 @@ export default function PointOfCarePOS({ open, onClose, onSuccess, onPaid, patie
   // so part of what is typed comes off the GST - the gross does not move.
   const discountBeforeGst = previewReady ? preview.discountAmount : discountAmount;
   const discountGstShare = previewReady ? preview.discountGstShare : 0;
+  const reasonMissing = discountAmount > 0 && !discountReason.trim();
   const discountTooHigh = discountAmount < 0 || (usePreview ? !!previewRefused && /exceed/i.test(previewRefused) : discountAmount > grossEstimate);
   // Never shown below zero: a discount over the bill is refused, not netted off.
   const netAmount = previewReady ? preview.netAmount : Math.max(0, grossEstimate - discountAmount + taxEstimate);
@@ -151,6 +154,7 @@ export default function PointOfCarePOS({ open, onClose, onSuccess, onPaid, patie
         patientId: patientId === "Walk-in" ? null : patientId,
         item,
         discountAmount,
+        ...(discountAmount > 0 ? { discountReason: discountReason.trim() } : {}),
         paymentMethod,
         ...(priceChanged ? { priceChange: { price: Number(newPrice), reason: reason.trim() } } : {}),
         ...(medsChanged ? { priceChanges: Object.entries(medChanges).map(([lineId, c]) => ({ id: `${item.id}#${lineId}`, ...c })) } : {}),
@@ -298,6 +302,18 @@ export default function PointOfCarePOS({ open, onClose, onSuccess, onPaid, patie
             helperText={discountTooHigh ? "Discount cannot exceed the bill total" : undefined}
           />
         </Box>
+        {discountAmount > 0 && (
+          <TextField
+            fullWidth size="small" required
+            label="Reason for discount"
+            placeholder="e.g. Camp concession, staff waiver"
+            value={discountReason}
+            onChange={(e) => setDiscountReason(e.target.value)}
+            error={reasonMissing}
+            inputProps={{ maxLength: 200 }}
+            sx={{ mt: -1, mb: 3 }}
+          />
+        )}
 
         <Box sx={{ display: "flex", justifyContent: "space-between", mb: 1 }}>
           <Typography variant="body2" color="text.secondary">Gross Total (before GST):</Typography>
@@ -349,7 +365,7 @@ export default function PointOfCarePOS({ open, onClose, onSuccess, onPaid, patie
         <Button 
           variant="contained" 
           onClick={handleProcessPayment} 
-          disabled={loading || netAmount < 0 || discountTooHigh || missingPrice || (changing && !changeValid) || (usePreview && !previewReady)}
+          disabled={loading || netAmount < 0 || discountTooHigh || reasonMissing || missingPrice || (changing && !changeValid) || (usePreview && !previewReady)}
           startIcon={loading ? <HeartbeatLoader size={22} /> : <ReceiptLongRounded />}
         >
           Confirm & Collect ₹{netAmount.toFixed(2)}

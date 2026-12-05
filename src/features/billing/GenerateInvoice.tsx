@@ -40,6 +40,8 @@ export default function GenerateInvoice({ patientId: initialPatientId }: { patie
   // Invoice Calculator - GST is now computed per line from each charge's rate card
   // (0 = exempt), mirroring the server. No manual flat rate.
   const [discount, setDiscount] = useState<number | "">("");
+  // Any discount needs a reason; who gave it is recorded by the server.
+  const [discountReason, setDiscountReason] = useState("");
   
   // Modal State
   const [isGenerating, setIsGenerating] = useState(false);
@@ -210,6 +212,8 @@ export default function GenerateInvoice({ patientId: initialPatientId }: { patie
   const taxAmount = previewReady ? preview.taxAmount : taxEstimate;
   const netAmount = previewReady ? preview.netAmount : grossEstimate - discountAmount + taxEstimate;
   const discountTooHigh = discountAmount < 0 || (!!previewRefused && /exceed/i.test(previewRefused));
+  const reasonMissing = discountAmount > 0 && !discountReason.trim();
+  const discountReasonOut = discountAmount > 0 ? { discountReason: discountReason.trim() } : {};
   // Amount the payment dialog collects against. Once the invoice is created the
   // selected items are refetched away (no longer "unbilled"), so the derived
   // netAmount above collapses to 0 - read the created invoice's own net instead.
@@ -224,12 +228,12 @@ export default function GenerateInvoice({ patientId: initialPatientId }: { patie
     if (!selectedPatient) return false;
     try {
       await axiosInstance.post(`/billing/invoices/${selectedPatient.patientId}`, {
-        selectedItems: selectedItemsList, discountAmount, ...(priceChanges.length ? { priceChanges } : {}),
+        selectedItems: selectedItemsList, discountAmount, ...discountReasonOut, ...(priceChanges.length ? { priceChanges } : {}),
         payment: { paymentMethod: m.value, paymentMethodId: m.id, expectedTotal: offlineTotal },
       });
       setSentOffline((s) => new Set([...s, ...selectedItemsList.map((i) => i.id)]));
       setSelectedItemIds(new Set());
-      setDiscount("");
+      setDiscount(""); setDiscountReason("");
       return true;
     } catch (err) {
       toast.error(getApiErrorMessage(err, "Error generating invoice"));
@@ -244,6 +248,7 @@ export default function GenerateInvoice({ patientId: initialPatientId }: { patie
       const payload = {
         selectedItems: selectedItemsList,
         discountAmount,
+        ...discountReasonOut,
         ...(priceChanges.length ? { priceChanges } : {}),
       };
       const res = await axiosInstance.post(`/billing/invoices/${selectedPatient.patientId}`, payload);
@@ -252,14 +257,14 @@ export default function GenerateInvoice({ patientId: initialPatientId }: { patie
       if (res.data?.queued) {
         setSentOffline((s) => new Set([...s, ...selectedItemsList.map((i) => i.id)]));
         setSelectedItemIds(new Set());
-        setDiscount("");
+        setDiscount(""); setDiscountReason("");
         return;
       }
       setGeneratedInvoice(res.data.data);
       // Prefill from the created invoice's actual net (the refetch below clears
       // the selected items, so the derived netAmount would otherwise read 0).
       setPaymentAmount(Number(res.data.data?.netAmount ?? netAmount));
-      setDiscount(""); // belongs to the bill just made, not the next one
+      setDiscount(""); setDiscountReason(""); // belongs to the bill just made, not the next one
       toast.success(`Invoice ${res.data.data?.invoiceNumber || ""} generated`);
       // The billed items are no longer unbilled; the new invoice now shows in the
       // patient's history panel below (whether they pay now or later).
@@ -305,7 +310,7 @@ export default function GenerateInvoice({ patientId: initialPatientId }: { patie
           value={selectedPatient}
           // Only typing searches: picking a result sets the text to its label (reason "reset"), which is not a new search.
               onInputChange={(_, v, reason) => { if (reason === "input") setPatientQuery(v); else if (reason === "clear") setPatientQuery(""); }}
-          onChange={(e, val) => { setSelectedPatient(val); setDiscount(""); }}
+          onChange={(e, val) => { setSelectedPatient(val); setDiscount(""); setDiscountReason(""); }}
           renderInput={(params) => (
             <TextField
               {...params}
@@ -471,6 +476,18 @@ export default function GenerateInvoice({ patientId: initialPatientId }: { patie
                   inputProps={{ style: { textAlign: 'right' } }}
                 />
               </Box>
+              {discountAmount > 0 && (
+                <TextField
+                  fullWidth size="small" required
+                  label="Reason for discount"
+                  placeholder="e.g. Camp concession, staff waiver"
+                  value={discountReason}
+                  onChange={(e) => setDiscountReason(e.target.value)}
+                  error={reasonMissing}
+                  inputProps={{ maxLength: 200 }}
+                  sx={{ mb: 2 }}
+                />
+              )}
               {/* The bill's discount is before GST: a medicine's rupees off its MRP carry GST, so part
                   of what was typed comes off the GST instead - said here; the gross stays put. */}
               {previewReady && preview.discountGstShare > 0 && (
@@ -511,7 +528,7 @@ export default function GenerateInvoice({ patientId: initialPatientId }: { patie
                   fullWidth
                   size="large"
                   startIcon={<ReceiptLongRounded />}
-                  disabled={selectedItemIds.size === 0 || isGenerating || discountTooHigh || !previewReady}
+                  disabled={selectedItemIds.size === 0 || isGenerating || discountTooHigh || reasonMissing || !previewReady}
                   onClick={handleGenerateInvoice}
                   sx={{ py: 1.5, borderRadius: 2, fontWeight: 700 }}
                 >
@@ -524,7 +541,7 @@ export default function GenerateInvoice({ patientId: initialPatientId }: { patie
                   fullWidth
                   size="large"
                   startIcon={<ReceiptLongRounded />}
-                  disabled={selectedItemIds.size === 0 || discountAmount < 0 || !(offlineTotal > 0)}
+                  disabled={selectedItemIds.size === 0 || discountAmount < 0 || reasonMissing || !(offlineTotal > 0)}
                   onClick={() => setOfflineCollect(true)}
                   sx={{ py: 1.5, borderRadius: 2, fontWeight: 700 }}
                 >
