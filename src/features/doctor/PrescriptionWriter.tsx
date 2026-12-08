@@ -47,6 +47,8 @@ interface PrescriptionWriterProps {
     temperatureC?: number | null; oxygenSaturation?: number | null; weightKg?: number | null;
   } | null;
   onRequireSave: () => Promise<string | undefined>;
+  /** Told what is on screen but not saved (null = nothing), so the visit is not completed without it. */
+  onUnsavedChange?: (label: string | null) => void;
 }
 
 // Dosage strength units the doctor can pick (instead of typing the unit by hand).
@@ -119,7 +121,7 @@ function describeFreq(freq: string): string {
   return per > 0 ? `${Math.round(per * 100) / 100}/day` : "";
 }
 
-export default function PrescriptionWriter({ consultationId, patientId, patientAllergies = [], patientInfo, patientWeightKg, diagnosis, complaints, vitals, onRequireSave }: PrescriptionWriterProps) {
+export default function PrescriptionWriter({ consultationId, patientId, patientAllergies = [], patientInfo, patientWeightKg, diagnosis, complaints, vitals, onRequireSave, onUnsavedChange }: PrescriptionWriterProps) {
   const [saving, setSaving] = useState(false);
   const [repeating, setRepeating] = useState(false);
   const toast = useToast();
@@ -221,6 +223,29 @@ export default function PrescriptionWriter({ consultationId, patientId, patientA
       setBulkBuyOutside(true);
     }
   }, [prescription]);
+
+  // What is on screen but not saved: lines added (or changed / removed) since
+  // the last save, the instructions, and a medicine typed but not added.
+  type LineLike = { medicineId?: string | null; medicineName?: string | null; dosage?: string | null; frequency?: string | null; durationDays?: number | string | null; quantity?: number | string | null; buyOutside?: boolean | null };
+  const lineKey = (i: LineLike) => [i.medicineId || "", (i.medicineName || "").trim(), (i.dosage || "").trim(), (i.frequency || "").trim(), Number(i.durationDays) || 0, Number(i.quantity) || 0, !!i.buyOutside].join("|");
+  const unsavedLabel = useMemo(() => {
+    const savedKeys = ((prescription?.items as LineLike[] | undefined) || []).map(lineKey);
+    const currentKeys = items.map(lineKey);
+    const savedSet = new Set(savedKeys);
+    const added = currentKeys.filter((k) => !savedSet.has(k)).length;
+    const listChanged = added > 0 || savedKeys.length !== currentKeys.length || savedKeys.some((k) => !currentKeys.includes(k));
+    const instructionsChanged = (specialInstructions || "").trim() !== ((prescription?.specialInstructions as string) || "").trim();
+    const pendingEntry = !!selectedMedicine || medicineQuery.trim().length > 0;
+    const parts: string[] = [];
+    if (added > 0) parts.push(`${added} medicine${added === 1 ? "" : "s"} on the prescription`);
+    else if (listChanged) parts.push("changes to the prescription");
+    if (instructionsChanged && !listChanged) parts.push("prescription instructions");
+    if (pendingEntry) parts.push("a medicine typed but not added to the list");
+    return parts.length ? parts.join(", ") : null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items, prescription, specialInstructions, selectedMedicine, medicineQuery]);
+  useEffect(() => { onUnsavedChange?.(unsavedLabel); }, [unsavedLabel, onUnsavedChange]);
+  useEffect(() => () => onUnsavedChange?.(null), [onUnsavedChange]);
 
   useEffect(() => {
     const delayDebounceFn = setTimeout(async () => {
@@ -350,7 +375,8 @@ export default function PrescriptionWriter({ consultationId, patientId, patientA
 
   const toggleItemBuyOutside = (index: number, checked: boolean) => {
     const newItems = [...items];
-    newItems[index].buyOutside = checked;
+    // A copy, not the saved line itself (which would also hide the change from the unsaved check).
+    newItems[index] = { ...newItems[index], buyOutside: checked };
     setItems(newItems);
     if (!checked) setBulkBuyOutside(false);
     if (checked && newItems.every(i => i.buyOutside)) setBulkBuyOutside(true);

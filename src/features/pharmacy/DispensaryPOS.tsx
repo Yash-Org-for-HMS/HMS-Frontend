@@ -15,7 +15,7 @@ import {
   Button, TextField, IconButton, useTheme, Autocomplete, alpha, createFilterOptions,
   List, ListItem, ListItemButton, Chip, Pagination, Select, MenuItem, Tooltip, Alert
 } from "@mui/material";
-import { PointOfSaleRounded, AddCircleRounded, RemoveCircleRounded, DeleteRounded, PaymentRounded, LocalPharmacyRounded, DownloadRounded, CancelRounded, CheckCircleRounded } from "@mui/icons-material";
+import { PointOfSaleRounded, AddCircleRounded, RemoveCircleRounded, DeleteRounded, PaymentRounded, LocalPharmacyRounded, DownloadRounded, CancelRounded, CheckCircleOutlineRounded } from "@mui/icons-material";
 import { axiosInstance } from "@/api/axios";
 import Mascot from "@/components/Mascot";
 import DashboardSkeleton from "@/components/skeletons/DashboardSkeleton";
@@ -38,6 +38,10 @@ const medicineFilter = createFilterOptions<DispensableMedicine>({
   limit: 50,
   stringify: (o) => `${o.medicineName ?? ""} ${o.genericName ?? ""} ${o.medicineCode ?? ""}`,
 });
+
+/** Both top panels fit the window (header above them is ~210px), so the total
+ *  and Complete Sale sit on screen at 1366x768 instead of below the fold. */
+const POS_PANEL_HEIGHT = { xs: "650px", md: "clamp(460px, calc(100vh - 220px), 650px)" };
 
 export default function DispensaryPOS() {
   const theme = useTheme();
@@ -497,7 +501,7 @@ export default function DispensaryPOS() {
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: '300px minmax(0, 1fr)' }, gap: 4 }}>
             
             {/* Top Left: Prescriptions Queue */}
-            <Paper sx={{ borderRadius: 4, border: '1px solid', borderColor: 'divider', height: '650px', overflow: 'hidden', display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+            <Paper sx={{ borderRadius: 4, border: '1px solid', borderColor: 'divider', height: POS_PANEL_HEIGHT, overflow: 'hidden', display: 'flex', flexDirection: 'column', minWidth: 0 }}>
               <Box sx={{ p: 2, bgcolor: alpha(theme.palette.primary.main, 0.04), borderBottom: '1px solid', borderColor: 'divider', flexShrink: 0, minWidth: 0 }}>
                 <Typography variant="h6" fontWeight="700" display="flex" alignItems="center" gap={1}>
                   <LocalPharmacyRounded color="primary" /> Pending Prescriptions
@@ -517,14 +521,17 @@ export default function DispensaryPOS() {
                         divider
                         secondaryAction={
                           <Box sx={{ display: 'flex', gap: 0.5 }}>
-                            <Tooltip title="Already dispensed - mark done">
+                            {/* Grey, not green: this skips billing, so it must not look
+                                like the main "go" action. The confirmation stays. */}
+                            <Tooltip title="Already given without billing - remove from queue">
                               <IconButton
                                 edge="end"
                                 size="small"
-                                color="success"
+                                aria-label="Already given without billing - remove from queue"
+                                sx={{ color: "text.disabled", "&:hover": { color: "text.secondary" } }}
                                 onClick={(e) => { e.stopPropagation(); handleMarkDispensed(p); }}
                               >
-                                <CheckCircleRounded fontSize="small" />
+                                <CheckCircleOutlineRounded fontSize="small" />
                               </IconButton>
                             </Tooltip>
                             <Tooltip title="Dismiss (not dispensed)">
@@ -569,10 +576,10 @@ export default function DispensaryPOS() {
             </Paper>
 
             {/* Top Right: POS Workspace (Merged Cart + Checkout) */}
-            <Paper sx={{ p: 3, borderRadius: 4, border: '1px solid', borderColor: 'divider', display: 'flex', flexDirection: 'column', overflow: 'hidden', height: '650px', minWidth: 0 }}>
-              <Typography variant="h6" fontWeight="700" mb={3} flexShrink={0}>Cart Items</Typography>
-              
-              <Box sx={{ display: 'flex', gap: 2, mb: 4, flexDirection: { xs: 'column', md: 'row' }, flexShrink: 0 }}>
+            <Paper sx={{ p: { xs: 3, md: 2.5 }, borderRadius: 4, border: '1px solid', borderColor: 'divider', display: 'flex', flexDirection: 'column', overflow: 'hidden', height: POS_PANEL_HEIGHT, minWidth: 0 }}>
+              <Typography variant="h6" fontWeight="700" mb={2} flexShrink={0}>Cart Items</Typography>
+
+              <Box sx={{ display: 'flex', gap: 2, mb: 2, flexDirection: { xs: 'column', md: 'row' }, flexShrink: 0 }}>
                 <Autocomplete
                   options={availableMedicines}
                   // The first 50 matches, not all ~1,400 medicines drawn on every open -
@@ -635,7 +642,7 @@ export default function DispensaryPOS() {
                 />
               </Box>
 
-              <Box sx={{ flexGrow: 1, overflow: 'auto', border: '1px solid', borderColor: 'divider', borderRadius: 2, mb: 3, minHeight: 0, minWidth: 0 }}>
+              <Box sx={{ flexGrow: 1, overflow: 'auto', border: '1px solid', borderColor: 'divider', borderRadius: 2, mb: 2, minHeight: 0, minWidth: 0 }}>
                 <Table stickyHeader sx={{ tableLayout: 'fixed', width: '100%' }}>
                   <TableHead>
                     <TableRow>
@@ -683,7 +690,7 @@ export default function DispensaryPOS() {
               </Box>
 
               {/* Merged Checkout Footer */}
-              <Box sx={{ flexShrink: 0, p: 2, bgcolor: alpha(theme.palette.primary.main, 0.02), borderRadius: 2, border: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4, flexDirection: { xs: 'column', md: 'row' } }}>
+              <Box sx={{ flexShrink: 0, p: 1.5, bgcolor: alpha(theme.palette.primary.main, 0.02), borderRadius: 2, border: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4, flexDirection: { xs: 'column', md: 'row' } }}>
                 <Box>
                   <Typography color="text.secondary" variant="body2" sx={{ mb: 0.5 }}>
                     Taxable: ₹{cartTotal.toFixed(2)} | GST included: ₹{cartTax.toFixed(2)}

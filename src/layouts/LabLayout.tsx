@@ -13,7 +13,7 @@ import {
 } from "@mui/material";
 import {
   DashboardRounded, ScienceRounded, SettingsAccessibilityRounded, MenuBookRounded, AssessmentRounded, ReceiptLongRounded,
-  PeopleAltRounded,
+  PeopleAltRounded, Inventory2Rounded,
 } from "@mui/icons-material";
 import { useHospitalAuth } from "@/providers/HospitalAuthContext";
 import { useEnabledModules } from "@/hooks/useEnabledModules";
@@ -49,6 +49,7 @@ export default function LabLayout() {
     { text: "Lab Catalog", icon: <MenuBookRounded />, path: "/lab/catalog", section: "Catalogs" },
     { text: "Radiology Catalog", icon: <MenuBookRounded />, path: "/lab/radiology-catalog", section: "Catalogs" },
     { text: "Reports", icon: <AssessmentRounded />, path: "/lab/reports", section: "Reports" },
+    { text: "Store requests", icon: <Inventory2Rounded />, path: "/lab/store-requests", section: "Store" },
   ];
 
   const onlyPaths = menuPathsFor(user, "lab");

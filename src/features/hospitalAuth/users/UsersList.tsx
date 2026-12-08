@@ -23,6 +23,7 @@ import {
   TextField,
   MenuItem,
   Avatar,
+  InputAdornment,
 } from "@mui/material";
 import {
   AddRounded,
@@ -32,6 +33,7 @@ import {
   KeyRounded,
   LockResetRounded,
   InfoOutlined,
+  SearchRounded,
 } from "@mui/icons-material";
 import { useNavigate } from "react-router-dom";
 import { axiosInstance } from "@/api/axios";
@@ -244,7 +246,16 @@ export default function UsersList() {
     })).data.data,
   });
 
-  const { sorted, orderBy, order, onSort } = useTableSort(users, {
+  // Every login is already loaded (limit 1000 above), so the name search narrows in the browser.
+  const [search, setSearch] = useState("");
+  const q = search.trim().toLowerCase();
+  const matching = q
+    ? users.filter((u) =>
+        [`${u.firstName ?? ""} ${u.lastName ?? ""}`, u.email, u.loginId, u.employeeCode]
+          .some((v) => (v ?? "").toLowerCase().includes(q)))
+    : users;
+
+  const { sorted, orderBy, order, onSort } = useTableSort(matching, {
     name: (u) => `${u.firstName} ${u.lastName}`.trim(),
     role: (u) => u.role?.roleName ?? null,
     department: (u) => u.department?.departmentName ?? null,
@@ -252,7 +263,7 @@ export default function UsersList() {
     status: (u) => (u.isActive ? "Active" : "Inactive"),
   });
   // Paged in the browser: sorting still covers every login, the count above uses the full list.
-  const { shown, pager } = useClientPage(sorted, { size: 25, resetKey: [roleFilter, orderBy, order] });
+  const { shown, pager } = useClientPage(sorted, { size: 25, resetKey: [roleFilter, q, orderBy, order] });
 
   const handleToggleStatus = async (user: User) => {
     const activating = !user.isActive;
@@ -303,6 +314,12 @@ export default function UsersList() {
 
         <Box sx={{ display: "flex", gap: 1.5, mb: 2, flexWrap: "wrap", alignItems: "center" }}>
           <TextField
+            size="small" placeholder="Search name, email or login ID" value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            sx={{ minWidth: 280 }}
+            slotProps={{ input: { startAdornment: (<InputAdornment position="start"><SearchRounded sx={{ color: "text.secondary", fontSize: 20 }} /></InputAdornment>) } }}
+          />
+          <TextField
             select size="small" label="Role" value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value)}
             sx={{ minWidth: 220 }}
@@ -317,9 +334,12 @@ export default function UsersList() {
               Clear
             </Button>
           )}
-          <Typography variant="body2" sx={{ color: "text.secondary", ml: "auto" }}>
-            {users.length} {users.length === 1 ? "person" : "people"}
-          </Typography>
+          {/* Nothing while loading: "0 people" read as "there is nobody". */}
+          {!isLoading && !isError && (
+            <Typography variant="body2" sx={{ color: "text.secondary", ml: "auto" }}>
+              {q ? `${matching.length} of ${users.length}` : users.length} {users.length === 1 ? "person" : "people"}
+            </Typography>
+          )}
         </Box>
 
         <TableContainer
@@ -349,7 +369,7 @@ export default function UsersList() {
               ) : sorted.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={6} sx={{ py: 3, borderBottom: "none" }}>
-                    <Mascot pose="nothing-here-yet" subtitle={roleFilter ? "No staff in this role." : "No staff members found."} size={120} />
+                    <Mascot pose="nothing-here-yet" subtitle={q ? "No login matches that search." : roleFilter ? "No staff in this role." : "No staff members found."} size={120} />
                   </TableCell>
                 </TableRow>
               ) : (

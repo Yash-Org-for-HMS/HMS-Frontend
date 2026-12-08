@@ -1,5 +1,5 @@
 import { useEnabledModules } from "@/hooks/useEnabledModules";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { FORM_PAGE_WIDTH } from "@/components/layout/pageWidth";
 import { getApiErrorMessage, apiErrorText } from "@/utils/apiError";
 import { useQuery } from "@tanstack/react-query";
@@ -128,6 +128,7 @@ export default function PatientForm({ isModal = false, onSuccess, onCancel }: Pa
     referredByExternalClinic: "",
   });
   const [errors, setErrors] = useState<Errors<typeof formData>>({});
+  const formRef = useRef<HTMLFormElement>(null);
 
   // The allergy field is stored as one comma-separated string (the backend
   // splits it into rows), so the picker reads and writes that same shape.
@@ -205,6 +206,13 @@ export default function PatientForm({ isModal = false, onSuccess, onCancel }: Pa
     if (hasErrors(found)) {
       setErrors(found);
       toast.error("Please fix the highlighted fields.");
+      // Bring the first bad field into view (clear of the sticky top bar) and put the cursor in it.
+      requestAnimationFrame(() => {
+        const field = formRef.current?.querySelector(".Mui-error")?.closest(".MuiFormControl-root") as HTMLElement | null;
+        if (!field) return;
+        field.scrollIntoView({ behavior: "smooth", block: "start" });
+        (field.querySelector("input:not([type=hidden]), [role=combobox], textarea") as HTMLElement | null)?.focus({ preventScroll: true });
+      });
       return;
     }
 
@@ -232,7 +240,7 @@ export default function PatientForm({ isModal = false, onSuccess, onCancel }: Pa
         const patientId = res.data.data.patientId;
         const mrn = res.data.data.uhidNumber;
         setDirty(false);
-        toast.success(`Patient registered! MRN: ${mrn}`);
+        toast.success(`Patient registered! UHID: ${mrn}`);
         // The patient is registered either way; the SMS reports its own outcome.
         if (sendWelcome && smsEnabled && formData.phone) {
           axiosInstance.post(`/reception/notifications/patients/${patientId}/registration`)
@@ -280,7 +288,7 @@ export default function PatientForm({ isModal = false, onSuccess, onCancel }: Pa
         <Grid size={{ xs: 12, md: 6 }}>
           <TextField
             fullWidth label="First Name" name="firstName" value={formData.firstName}
-            onChange={handleChange} required sx={fieldSx}
+            onChange={handleChange} required sx={fieldSx} autoFocus={!isEditing}
             error={!!errors.firstName} helperText={errors.firstName}
           />
         </Grid>
@@ -557,7 +565,7 @@ export default function PatientForm({ isModal = false, onSuccess, onCancel }: Pa
         actions={!isEditing ? (
           <Chip
             icon={<LockOpenRounded sx={{ fontSize: "16px !important" }} />}
-            label="MRN will be auto-generated"
+            label="UHID will be auto-generated"
             sx={{
               bgcolor: "rgba(6, 182, 212, 0.08)",
               color: "primary.main",
@@ -568,7 +576,7 @@ export default function PatientForm({ isModal = false, onSuccess, onCancel }: Pa
         ) : undefined}
       />
 
-      <form onSubmit={handleSubmit}>
+      <Box component="form" ref={formRef} onSubmit={handleSubmit} noValidate sx={{ "& .MuiFormControl-root": { scrollMarginTop: "90px" } }}>
         <Grid container spacing={3}>
           {/* ── Section Nav (Left) ── */}
           {!isModal && (
@@ -652,18 +660,22 @@ export default function PatientForm({ isModal = false, onSuccess, onCancel }: Pa
               ))}
             </Box>
 
-            {/* Submit row */}
+            {/* Submit row - sticky so the Register button is always reachable */}
             <Box
               sx={{
                 display: "flex",
                 justifyContent: "flex-end",
                 alignItems: "center",
                 mt: 3,
-                p: 2.5,
+                p: 2,
                 borderRadius: 2,
-                bgcolor: "background.default",
+                bgcolor: "background.paper",
                 border: "1px solid", borderColor: "divider",
                 gap: 2,
+                position: "sticky",
+                bottom: 0,
+                zIndex: 3,
+                boxShadow: "0 -4px 12px rgba(15, 23, 42, 0.08)",
               }}
             >
               {!isEditing && smsEnabled && (
@@ -702,7 +714,7 @@ export default function PatientForm({ isModal = false, onSuccess, onCancel }: Pa
             </Box>
           </Grid>
         </Grid>
-      </form>
+      </Box>
     </Box>
   );
 }

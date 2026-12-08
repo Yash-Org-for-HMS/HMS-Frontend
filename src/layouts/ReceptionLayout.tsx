@@ -12,7 +12,7 @@ import {
   Box, Drawer, List, Typography, Divider, ListItem, ListItemButton, ListItemIcon, ListItemText, useTheme, useMediaQuery, Badge,
 } from "@mui/material";
 import {
-  DashboardRounded, AccountCircleRounded, CalendarTodayRounded, PersonAddRounded, QueueRounded, ReceiptRounded, MedicalServicesRounded, ApartmentRounded, CallSplitRounded, AssessmentRounded, LocalHotelRounded, HotelRounded, NotificationsRounded, HealthAndSafetyRounded, LockRounded, EventNoteRounded, WorkRounded, FolderSharedRounded, EventAvailableRounded,
+  DashboardRounded, AccountCircleRounded, CalendarTodayRounded, PersonAddRounded, QueueRounded, ReceiptRounded, MedicalServicesRounded, ApartmentRounded, CallSplitRounded, AssessmentRounded, LocalHotelRounded, HotelRounded, NotificationsRounded, HealthAndSafetyRounded, LockRounded, EventNoteRounded, WorkRounded, FolderSharedRounded, EventAvailableRounded, Inventory2Rounded,
 } from "@mui/icons-material";
 import { useHospitalAuth } from "@/providers/HospitalAuthContext";
 import { assetUrl } from "@/utils/assetUrl";
@@ -104,7 +104,7 @@ export default function ReceptionLayout() {
       heading: "In-Patient",
       items: [
         { text: "Admissions", icon: <LocalHotelRounded />, path: "/reception/ipd/admissions", module: "IPD" },
-        { text: "Bed Management", icon: <HotelRounded />, path: "/reception/ipd/beds", module: "IPD" },
+        { text: "Bed Board", icon: <HotelRounded />, path: "/reception/ipd/beds", module: "IPD" },
         // The admission desk's holds for planned admissions.
         ...(hasAction(user, "ipd.reservations") ? [{ text: "Bed reservations", icon: <EventAvailableRounded />, path: "/reception/ipd/reservations", module: "IPD" }] : []),
         { text: "Theatre Board", icon: <MedicalServicesRounded />, path: "/reception/ipd/theatres", module: "IPD" },
@@ -123,6 +123,8 @@ export default function ReceptionLayout() {
       heading: "System",
       items: [
         { text: "Patient messages", icon: <NotificationsRounded />, path: "/reception/notifications" },
+        // Wheelchairs, stretchers, an attendant bed: asked of the store room.
+        { text: "Store requests", icon: <Inventory2Rounded />, path: "/reception/store-requests" },
       ],
     },
   ];

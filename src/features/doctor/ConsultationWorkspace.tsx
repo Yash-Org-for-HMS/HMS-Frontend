@@ -1,17 +1,18 @@
 import { SEMANTIC, BRAND } from "@/styles/accents";
-import { useAskReason } from "@/providers/ConfirmContext";
+import { useAskReason, useConfirm } from "@/providers/ConfirmContext";
+import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
 import { withConsultReason, ReasonCancelled } from "./withConsultReason";
 import { getApiErrorMessage } from "@/utils/apiError";
 import { calculateAge } from "@/utils/format";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   Box, Grid, Typography, Paper,
-  Button, TextField, Divider, Avatar, IconButton, Tab, Tabs, Checkbox, FormControlLabel, Tooltip
+  Button, TextField, Divider, Avatar, IconButton, Tab, Tabs, Checkbox, FormControlLabel, Tooltip, Alert
 } from "@mui/material";
 import {
   ArrowBackRounded, CheckCircleRounded, SaveRounded, MonitorHeartRounded,
-  HistoryRounded, PersonRounded, LocalHospitalRounded, CloudDoneRounded, CloudSyncRounded, CloudOffRounded
+  HistoryRounded, PersonRounded, LocalHospitalRounded, CloudDoneRounded, CloudSyncRounded, CloudOffRounded, MedicationRounded
 } from "@mui/icons-material";
 import AiSummaryPanel, { DexGlyph } from "./AiSummaryPanel";
 import { axiosInstance } from "@/api/axios";
@@ -30,16 +31,19 @@ import { useToast } from "@/providers/ToastContext";
 
 const DOCTOR_BLUE = BRAND.action;
 
+// keepMounted: the prescription and order tabs hold what the doctor has picked
+// but not yet saved. Unmounting a hidden tab threw that away without a word, so
+// those tabs stay mounted and are only hidden.
 function TabPanel(props: any) {
-  const { children, value, index, ...other } = props;
+  const { children, value, index, keepMounted, ...other } = props;
   return (
-    <div 
-      role="tabpanel" 
-      hidden={value !== index} 
-      {...other} 
+    <div
+      role="tabpanel"
+      hidden={value !== index}
+      {...other}
       style={{ flex: 1, minHeight: 0, overflowY: "auto", display: value === index ? "block" : "none" }}
     >
-      {value === index && (
+      {(keepMounted || value === index) && (
         <Box sx={{ p: 2 }}>
           {children}
         </Box>
@@ -58,6 +62,7 @@ export default function ConsultationWorkspace() {
   const [error, setError] = useState<string | null>(null);
   const toast = useToast();
   const askReason = useAskReason();
+  const confirm = useConfirm();
   const [context, setContext] = useState<any>(null);
   const [history, setHistory] = useState<any[]>([]);
   const [historyError, setHistoryError] = useState<string | null>(null);
@@ -66,6 +71,8 @@ export default function ConsultationWorkspace() {
   // surface a quiet status indicator instead of a toast on every keystroke.
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const lastSavedRef = useRef<string>("");
+  // The same snapshot as state, so "unsaved notes" can be worked out during render.
+  const [savedSnapshot, setSavedSnapshot] = useState<string>("");
 
   const [tabIndex, setTabIndex] = useState(0);
   const [aiOpen, setAiOpen] = useState(false);
@@ -74,6 +81,17 @@ export default function ConsultationWorkspace() {
   // when the hospital's plan doesn't include it (the API also rejects the order).
   const { isModuleEnabled, smsEnabled } = useEnabledModules();
   const labEnabled = isModuleEnabled("Laboratory");
+
+  // What each writer tab holds that is not saved yet (null = nothing). The
+  // writers report it; Complete and leaving the page check it, so medicines or
+  // tests picked but never saved are not lost without a word.
+  const [unsaved, setUnsaved] = useState<{ rx: string | null; lab: string | null; rad: string | null }>({ rx: null, lab: null, rad: null });
+  const setRxUnsaved = useCallback((l: string | null) => setUnsaved((p) => (p.rx === l ? p : { ...p, rx: l })), []);
+  const setLabUnsaved = useCallback((l: string | null) => setUnsaved((p) => (p.lab === l ? p : { ...p, lab: l })), []);
+  const setRadUnsaved = useCallback((l: string | null) => setUnsaved((p) => (p.rad === l ? p : { ...p, rad: l })), []);
+  const unsavedList = [unsaved.rx, unsaved.lab, unsaved.rad].filter((x): x is string => !!x);
+  // The tab to open to show the doctor what is unsaved.
+  const firstUnsavedTab = unsaved.rx ? 1 : unsaved.lab ? 2 : unsaved.rad ? 3 : null;
 
   const [form, setForm] = useState({
     soapSubjective: "",
@@ -108,6 +126,7 @@ export default function ConsultationWorkspace() {
       setForm(loadedForm);
       // Seed the baseline so the auto-save effect doesn't fire on the initial load.
       lastSavedRef.current = JSON.stringify(loadedForm);
+      setSavedSnapshot(lastSavedRef.current);
 
       if (data.patient?.patientId) {
         fetchHistory(data.patient.patientId);
@@ -164,6 +183,7 @@ export default function ConsultationWorkspace() {
       const result = await handleSave(true);
       if (result !== null) {
         lastSavedRef.current = serialized;
+        setSavedSnapshot(serialized);
         setSaveStatus("saved");
       } else {
         setSaveStatus("error");
@@ -192,8 +212,9 @@ export default function ConsultationWorkspace() {
       if (!isAutoSave) {
         // A manual save also satisfies the auto-save baseline.
         lastSavedRef.current = JSON.stringify(form);
+        setSavedSnapshot(lastSavedRef.current);
         setSaveStatus("saved");
-        toast.success("Consultation drafted successfully");
+        toast.success(context?.visitCompleted ? "Amendment saved" : "Consultation drafted successfully");
       }
       // Return the id when present, but treat any non-throwing save as success
       // (existing consultations may not echo the id back).
@@ -220,12 +241,58 @@ export default function ConsultationWorkspace() {
   // The visit-confirmation SMS goes out on completing unless unticked.
   const [sendConfirmation, setSendConfirmation] = useState(true);
 
+  // A visit already completed is being amended: each change asks for a reason.
+  const visitCompleted = !!context?.visitCompleted;
+
+  // The writers call this before their first save, when the visit has no
+  // consultation yet. Offline, the notes save is only queued and there is no
+  // consultation id - an order sent then would go to a consultation that does
+  // not exist, so it is refused here with what to do instead.
+  const ensureConsultationId = (what: string) => async (): Promise<string | undefined> => {
+    const saved = await handleSave(true);
+    if (typeof saved === "string") return saved;
+    if (context?.consultation?.consultationId) return context.consultation.consultationId;
+    if (saved === true) throw new Error(`Save the notes once you are back online before adding ${what}.`);
+    return undefined;
+  };
+
+  // Notes not yet auto-saved, or a writer tab holding unsaved items: warn on
+  // closing or refreshing the page, and on the Back button.
+  const notesPending = !loading && JSON.stringify(form) !== savedSnapshot;
+  useUnsavedGuard(unsavedList.length > 0 || notesPending);
+  const goBack = async () => {
+    if (unsavedList.length > 0) {
+      const leave = await confirm({
+        title: "Leave without saving?",
+        message: `Not saved yet: ${unsavedList.join("; ")}. If you leave now these are lost.`,
+        confirmText: "Leave anyway",
+      });
+      if (!leave) return;
+    }
+    navigate("/doctor/queue");
+  };
+
   const handleComplete = async () => {
+    // Medicines or tests picked but not saved would be lost on completing -
+    // say what they are and open the tab, rather than drop them silently.
+    if (unsavedList.length > 0) {
+      toast.error(`Not saved yet: ${unsavedList.join("; ")}. Save them, or remove them, before ${visitCompleted ? "closing the visit" : "completing the visit"}.`);
+      if (firstUnsavedTab != null) setRightTabIndex(firstUnsavedTab);
+      return;
+    }
     try {
       setCompleting(true);
       // Auto-save first (a reason is asked for if this amends a completed visit)
       await withConsultReason(askReason, (reason) => axiosInstance.post(`/doctor/consultation/appointments/${appointmentId}`, { ...form, reason }));
-      
+
+      // An amendment to a visit already completed is saved above; completing it
+      // again would only re-send the visit SMS.
+      if (visitCompleted) {
+        toast.success("Amendment saved");
+        navigate("/doctor/queue");
+        return;
+      }
+
       // Then mark complete - and send the visit confirmation SMS if left ticked.
       const done = await axiosInstance.post(`/doctor/consultation/appointments/${appointmentId}/complete`, { sendVisitConfirmation: smsEnabled && sendConfirmation });
       if (done.data?.sms) toast.info(done.data.sms);
@@ -260,7 +327,7 @@ export default function ConsultationWorkspace() {
       {/* Top Bar */}
       <Paper elevation={0} sx={{ p: 2, borderRadius: 3, border: "1px solid", borderColor: "divider", display: "flex", justifyContent: "space-between", alignItems: "center", flexShrink: 0 }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-          <IconButton onClick={() => navigate("/doctor/queue")} sx={{ color: "text.secondary" }}>
+          <IconButton onClick={goBack} aria-label="Back to queue" sx={{ color: "text.secondary" }}>
             <ArrowBackRounded />
           </IconButton>
           <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
@@ -288,6 +355,7 @@ export default function ConsultationWorkspace() {
               </Typography>
             </Box>
           )}
+          <Tooltip title={"Dr. Dex (AI) reads this patient's own record and gives a short briefing, and answers your questions about it. Check anything clinical before acting on it."}>
           <Button
             variant={aiOpen ? "contained" : "outlined"}
             onClick={() => setAiOpen((v) => !v)}
@@ -303,6 +371,7 @@ export default function ConsultationWorkspace() {
           >
             Ask Dr. Dex
           </Button>
+          </Tooltip>
           <Button
             variant="outlined"
             onClick={() => handleSave(false)}
@@ -310,9 +379,9 @@ export default function ConsultationWorkspace() {
             startIcon={saving ? <HeartbeatLoader size={22} /> : <SaveRounded />}
             sx={{ borderColor: "divider", color: "text.primary", textTransform: "none", fontWeight: 600 }}
           >
-            Save Draft
+            {visitCompleted ? "Save amendment" : "Save Draft"}
           </Button>
-          {smsEnabled && (
+          {smsEnabled && !visitCompleted && (
             <Tooltip title="Sends the patient the visit confirmation SMS when you complete">
               <FormControlLabel
                 sx={{ mr: 0 }}
@@ -328,10 +397,15 @@ export default function ConsultationWorkspace() {
             startIcon={completing ? <HeartbeatLoader size={22} /> : <CheckCircleRounded />}
             sx={{ textTransform: "none", fontWeight: 600, boxShadow: "0 4px 12px rgba(59,130,246,0.3)" }}
           >
-            Complete Consultation
+            {visitCompleted ? "Save amendment & close" : "Complete Consultation"}
           </Button>
         </Box>
       </Paper>
+      {visitCompleted && (
+        <Alert severity="warning" sx={{ flexShrink: 0, borderRadius: 2 }}>
+          This visit is completed - changes are amendments and need a reason.
+        </Alert>
+      )}
 <Grid container spacing={2} sx={{ flex: 1, minHeight: 0 }}>
         {/* Left Panel: Patient Info & Vitals */}
         <Grid size={{ xs: 12, md: 3.5 }} sx={{ height: "100%" }}>
@@ -423,7 +497,7 @@ export default function ConsultationWorkspace() {
             <Box sx={{ borderBottom: 1, borderColor: "divider" }}>
               <Tabs value={rightTabIndex} onChange={(e, val) => setRightTabIndex(val)} variant="scrollable" scrollButtons="auto">
                 <Tab icon={<LocalHospitalRounded fontSize="small" />} iconPosition="start" label="Clinical Notes (SOAP)" sx={{ textTransform: "none", fontWeight: 600, minHeight: 48 }} />
-                <Tab icon={<SaveRounded fontSize="small" />} iconPosition="start" label="Prescription Writer" sx={{ textTransform: "none", fontWeight: 600, minHeight: 48 }} />
+                <Tab icon={<MedicationRounded fontSize="small" />} iconPosition="start" label="Prescription Writer" sx={{ textTransform: "none", fontWeight: 600, minHeight: 48 }} />
                 {labEnabled && <Tab icon={<LocalHospitalRounded fontSize="small" />} iconPosition="start" label="Lab Orders" sx={{ textTransform: "none", fontWeight: 600, minHeight: 48 }} />}
                 {labEnabled && <Tab icon={<LocalHospitalRounded fontSize="small" />} iconPosition="start" label="Radiology Orders" sx={{ textTransform: "none", fontWeight: 600, minHeight: 48 }} />}
               </Tabs>
@@ -521,7 +595,7 @@ export default function ConsultationWorkspace() {
               </Box>
             </TabPanel>
 
-            <TabPanel value={rightTabIndex} index={1}>
+            <TabPanel value={rightTabIndex} index={1} keepMounted>
               <Box sx={{ p: 1 }}>
                 <PrescriptionWriter
                   consultationId={context?.consultation?.consultationId}
@@ -537,30 +611,33 @@ export default function ConsultationWorkspace() {
                   diagnosis={form.diagnosis}
                   complaints={form.soapSubjective}
                   vitals={v ?? null}
-                  onRequireSave={() => handleSave(true)}
+                  onRequireSave={ensureConsultationId("medicines")}
+                  onUnsavedChange={setRxUnsaved}
                 />
               </Box>
             </TabPanel>
 
             {labEnabled && (
-              <TabPanel value={rightTabIndex} index={2}>
+              <TabPanel value={rightTabIndex} index={2} keepMounted>
                 <Box sx={{ p: 1 }}>
                   <LabOrderForm
                     consultationId={context?.consultation?.consultationId}
                     patientId={p?.patientId}
-                    onRequireSave={() => handleSave(true)}
+                    onRequireSave={ensureConsultationId("tests")}
+                    onUnsavedChange={setLabUnsaved}
                   />
                 </Box>
               </TabPanel>
             )}
 
             {labEnabled && (
-              <TabPanel value={rightTabIndex} index={3}>
+              <TabPanel value={rightTabIndex} index={3} keepMounted>
                 <Box sx={{ p: 1 }}>
                   <RadiologyOrderForm
                     consultationId={context?.consultation?.consultationId}
                     patientId={p?.patientId}
-                    onRequireSave={() => handleSave(true)}
+                    onRequireSave={ensureConsultationId("scans")}
+                    onUnsavedChange={setRadUnsaved}
                   />
                 </Box>
               </TabPanel>

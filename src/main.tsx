@@ -5,12 +5,14 @@ import { ThemeProvider } from "@mui/material/styles";
 import CssBaseline from "@mui/material/CssBaseline";
 import GlobalStyles from "@mui/material/GlobalStyles";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { shouldRetryQuery } from "@/utils/queryRetry";
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       refetchOnWindowFocus: false,
-      retry: 1,
+      // One retry for network/5xx; none for 401/403/404 (they will not change).
+      retry: shouldRetryQuery,
     },
   },
 });

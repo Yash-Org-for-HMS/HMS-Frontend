@@ -126,6 +126,8 @@ export default function BedBoard({ readOnly = false, housekeeping = false }: { r
   const statusOf = (code: string) => statuses.find((x) => x.code === code);
   const colorOf = (code: string) => statusOf(code)?.colorHex ?? FALLBACK_COLOR[code] ?? "#9E9E9E";
   const nameOf = (code: string) => statusOf(code)?.name ?? code.toLowerCase();
+  /** The tile is 130px: "Vacated - Awaiting Cleaning" shows as "Vacated"; the legend and tooltip keep the full name. */
+  const shortNameOf = (code: string) => nameOf(code).split(/ [-/] /)[0];
   /** The moves the status master allows from here, that are made by hand. */
   const movesFrom = (code: string) => {
     const next = (statusOf(code)?.allowedNext ?? []).filter((c) => MANUAL.includes(c));
@@ -152,7 +154,7 @@ export default function BedBoard({ readOnly = false, housekeeping = false }: { r
   return (
     <Box>
       <PageHeader
-        title={housekeeping ? "Beds to turn round" : "Bed Management"}
+        title={housekeeping ? "Beds to turn round" : "Bed Board"}
         subtitle={housekeeping
           ? "Tap a vacated or cleaning bed to mark it as being cleaned or cleaned. Other beds are shown so you can find your way round the ward."
           : "Ward occupancy, bed availability, and reservations. To add or edit wards, rooms, or beds, contact your hospital administrator."}
@@ -163,8 +165,8 @@ export default function BedBoard({ readOnly = false, housekeeping = false }: { r
           <Tile label="Total beds" value={summary.totalBeds} color={BRAND.action} />
           <Tile label="Available" value={summary.available} color={SEMANTIC.success} />
           <Tile label="Occupied" value={summary.occupied} color={SEMANTIC.danger} />
-          <Tile label="Discharge started" value={summary.dischargeInitiated ?? 0} color={SEMANTIC.warning} />
-          <Tile label="Awaiting cleaning" value={summary.awaitingCleaning ?? 0} color={BRAND.action} />
+          <Tile label={statuses.length ? nameOf("DISCHARGE_INITIATED") : "Discharge initiated"} value={summary.dischargeInitiated ?? 0} color={SEMANTIC.warning} />
+          <Tile label={`${statuses.length ? shortNameOf("VACATED") : "Vacated"} / cleaning`} value={summary.awaitingCleaning ?? 0} color={BRAND.action} />
           <Tile label="Reserved" value={summary.reserved} color={SEMANTIC.warning} />
           <Tile label="Blocked / maintenance" value={(summary.blocked ?? 0) + summary.maintenance} color={NEUTRAL.muted} />
         </Box>
@@ -251,9 +253,12 @@ export default function BedBoard({ readOnly = false, housekeeping = false }: { r
                       {r.beds.length === 0 ? <Typography variant="caption" sx={{ color: "text.disabled" }}>No beds</Typography> : r.beds.map((b: BoardBed) => {
                         const color = colorOf(b.status);
                         const held = b.reservedUntil ? `held until ${new Date(b.reservedUntil).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : "";
-                        const tip = b.occupant && !housekeeping
-                          ? `${b.occupant.patientName} (${b.occupant.uhid})${awayText(b.occupant) ? ` - ${awayText(b.occupant)}` : ""}${b.status === "DISCHARGE_INITIATED" ? " - discharge started" : ""}`
+                        const tipBody = b.occupant && !housekeeping
+                          ? `${b.occupant.patientName} (${b.occupant.uhid})${awayText(b.occupant) ? ` - ${awayText(b.occupant)}` : ""}${b.status === "DISCHARGE_INITIATED" ? ` - ${nameOf(b.status)}` : ""}`
                           : [nameOf(b.status), held, b.statusReason].filter(Boolean).join(" - ");
+                        // The bed category no longer fits on the tile; the tooltip carries it.
+                        const bedKind = b.bedTypeName ?? b.bedType;
+                        const tip = `Bed ${b.bedNumber}${bedKind ? ` (${bedKind})` : ""}: ${tipBody}`;
                         // Housekeeping opens only a bed it can do something with.
                         const clickable = !readOnly && (!housekeeping || movesFrom(b.status).length > 0);
                         return (
@@ -267,14 +272,13 @@ export default function BedBoard({ readOnly = false, housekeeping = false }: { r
                                 <Typography variant="body2" sx={{ fontWeight: 700, color: "text.primary" }}>Bed {b.bedNumber}</Typography>
                                 <Box sx={{ width: 9, height: 9, borderRadius: "50%", bgcolor: color, border: "1px solid rgba(0,0,0,0.25)" }} />
                               </Box>
-                              <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }} noWrap>{b.bedTypeName ?? b.bedType}</Typography>
                               {b.occupant && housekeeping ? (
-                                <Typography variant="caption" sx={{ color: "text.primary", fontWeight: 700, display: "block" }} noWrap>{nameOf(b.status)}</Typography>
+                                <Typography variant="caption" sx={{ color: "text.primary", fontWeight: 700, display: "block" }} noWrap>{shortNameOf(b.status)}</Typography>
                               ) : b.occupant ? (
                                 <>
                                   <Typography variant="caption" sx={{ color: "text.primary", fontWeight: 600, display: "flex", alignItems: "center", gap: 0.3 }} noWrap><PersonRounded sx={{ fontSize: 12 }} /> {b.occupant.patientName}</Typography>
                                   {b.status === "DISCHARGE_INITIATED" && (
-                                    <Typography variant="caption" sx={{ color: SEMANTIC.warning, fontWeight: 700, display: "block" }} noWrap>Discharge started</Typography>
+                                    <Typography variant="caption" sx={{ color: SEMANTIC.warning, fontWeight: 700, display: "block" }} noWrap>{shortNameOf(b.status)}</Typography>
                                   )}
                                   {/* A patient in theatre is still admitted to this bed, and is not
                                       in it. Saying so is the whole point of the movement work -
@@ -287,7 +291,7 @@ export default function BedBoard({ readOnly = false, housekeeping = false }: { r
                                   )}
                                 </>
                               ) : (
-                                <Typography variant="caption" sx={{ color: "text.primary", fontWeight: 700, display: "block" }} noWrap>{nameOf(b.status)}</Typography>
+                                <Typography variant="caption" sx={{ color: "text.primary", fontWeight: 700, display: "block" }} noWrap>{shortNameOf(b.status)}</Typography>
                               )}
                             </Box>
                           </Tooltip>

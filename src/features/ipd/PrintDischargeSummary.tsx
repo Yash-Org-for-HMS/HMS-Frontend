@@ -88,7 +88,7 @@ export default function PrintDischargeSummary() {
           <div style={{ border: `1px solid ${LINE}`, borderRadius: 5, padding: "9px 11px" }}>
             <div style={{ fontSize: 10, fontWeight: 700, color: ACCENT, letterSpacing: 0.6, marginBottom: 5 }}>PATIENT</div>
             <MetaRow k="Name" v={<b>{p?.name}{age != null || p?.gender ? ` (${[age != null ? `${age}Y` : null, p?.gender].filter(Boolean).join(" / ")})` : ""}</b>} />
-            <MetaRow k="UHID / MRN" v={p?.uhid} />
+            <MetaRow k="UHID" v={p?.uhid} />
             <MetaRow k="Phone" v={p?.phone} />
             <MetaRow k="Address" v={p?.address} />
           </div>
@@ -131,7 +131,7 @@ export default function PrintDischargeSummary() {
                     <tr key={i}>
                       <td style={td}>{x.date ? formatDate(x.date) : "-"}</td>
                       <td style={td}>{x.test}</td>
-                      <td style={{ ...td, fontWeight: 600 }}>{x.result}{x.unit ? ` ${x.unit}` : ""}</td>
+                      <td style={{ ...td, fontWeight: 600 }}>{x.result}{x.unit ? ` ${x.unit}` : ""}{x.unverified ? <span style={{ fontWeight: 400, fontStyle: "italic" }}> (Unverified)</span> : null}</td>
                       <td style={td}>{x.range || "-"}</td>
                     </tr>
                   ))}

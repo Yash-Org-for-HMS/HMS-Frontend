@@ -4,11 +4,13 @@ import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import {
   Box, Typography, Button, Paper, TextField, MenuItem,
-  Alert, Grid, IconButton, FormControlLabel, Switch, Autocomplete
+  Alert, Grid, IconButton, FormControlLabel, Switch, Autocomplete,
+  Dialog, DialogTitle, DialogContent
 } from "@mui/material";
+import PatientForm from "./PatientForm";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
-import { ArrowBackRounded, SaveRounded } from "@mui/icons-material";
+import { ArrowBackRounded, SaveRounded, PersonAddRounded } from "@mui/icons-material";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { axiosInstance } from "@/api/axios";
 import HeartbeatLoader from "@/components/HeartbeatLoader";
@@ -109,6 +111,12 @@ export default function AppointmentForm({ isEmbedded = false, prefilledPatientId
     visitType: followUpOf ? "Follow-up" : "Standard Visit",
     reason: ""
   });
+  const [registerOpen, setRegisterOpen] = useState(false);
+  const missingForBooking = [
+    !formData.patientId && "a patient",
+    !formData.doctorId && "a doctor",
+    !formData.appointmentDate && "a date",
+  ].filter(Boolean) as string[];
 
   const [availableSlots, setAvailableSlots] = useState<string[]>([]);
   const [allSlotsPassedToday, setAllSlotsPassedToday] = useState(false);
@@ -404,20 +412,31 @@ export default function AppointmentForm({ isEmbedded = false, prefilledPatientId
               loading={patientsLoading}
               filterOptions={(x) => x} // server already filtered; don't re-filter client-side
               isOptionEqualToValue={(opt, val) => opt.patientId === val?.patientId}
-              getOptionLabel={(p: any) => (p ? `${p.firstName} ${p.lastName} - MRN: ${p.uhidNumber} - Ph: ${p.phone}` : "")}
+              getOptionLabel={(p: any) => (p ? `${p.firstName} ${p.lastName} - UHID: ${p.uhidNumber} - Ph: ${p.phone}` : "")}
               onInputChange={(_e, val, reason) => { if (reason === "input") setPatientQuery(val); }}
               onChange={(_e, val: any) => {
                 setDirty(true);
                 setSelectedPatient(val);
                 setFormData(prev => ({ ...prev, patientId: val?.patientId || "" }));
               }}
-              noOptionsText={debouncedPatientQuery.trim().length < 2 ? "Type at least 2 characters to search…" : "No matching patients"}
+              noOptionsText={debouncedPatientQuery.trim().length < 2 ? "Type at least 2 characters to search…" : (
+                <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1 }}>
+                  <span>No matching patients</span>
+                  {/* preventDefault keeps focus in the box so the list stays open for the click. */}
+                  <Button size="small" variant="outlined" startIcon={<PersonAddRounded />}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => setRegisterOpen(true)}
+                    sx={{ textTransform: "none", whiteSpace: "nowrap" }}>
+                    Register new patient
+                  </Button>
+                </Box>
+              )}
               renderInput={(params) => (
                 <TextField
                   {...params}
                   required
                   label="Select Patient"
-                  placeholder="Search by name, MRN, or phone"
+                  placeholder="Search by name, UHID, or phone"
                   sx={{ "& .MuiInputBase-root": { color: "text.primary" }, "& .MuiInputLabel-root": { color: "text.secondary" } }}
                 />
               )}
@@ -550,17 +569,45 @@ export default function AppointmentForm({ isEmbedded = false, prefilledPatientId
             ) : (
               <Box />
             )}
-            <Box sx={{ display: "flex", gap: 2 }}>
-              <Button variant="outlined" onClick={() => { if (isEmbedded && onCancel) onCancel(); else navigate(-1); }} sx={{ color: "text.secondary", borderColor: "divider", textTransform: "none" }}>
-                Cancel
-              </Button>
-              <Button type="submit" variant="contained" disabled={saving || !formData.patientId} startIcon={saving ? <HeartbeatLoader size={22} /> : <SaveRounded />} sx={{ bgcolor: "primary.main", textTransform: "none", fontWeight: 600 }}>
-                {id ? "Update Appointment" : "Confirm Booking"}
-              </Button>
+            <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 0.5 }}>
+              <Box sx={{ display: "flex", gap: 2 }}>
+                <Button variant="outlined" onClick={() => { if (isEmbedded && onCancel) onCancel(); else navigate(-1); }} sx={{ color: "text.secondary", borderColor: "divider", textTransform: "none" }}>
+                  Cancel
+                </Button>
+                <Button type="submit" variant="contained" disabled={saving || !formData.patientId} startIcon={saving ? <HeartbeatLoader size={22} /> : <SaveRounded />} sx={{ bgcolor: "primary.main", textTransform: "none", fontWeight: 600 }}>
+                  {id ? "Update Appointment" : "Confirm Booking"}
+                </Button>
+              </Box>
+              {/* Say why the button is grey instead of leaving the desk to guess. */}
+              {missingForBooking.length > 0 && (
+                <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                  Still needed: {missingForBooking.join(", ")}
+                </Typography>
+              )}
             </Box>
           </Grid>
         </Grid>
       </Paper>
+
+      {/* Same quick registration as the Front Desk Console; the new patient is
+          then picked here (the patientId effect loads their name). */}
+      <Dialog open={registerOpen} onClose={() => setRegisterOpen(false)} maxWidth="md" fullWidth>
+        <DialogTitle sx={{ fontWeight: 700 }}>Register new patient</DialogTitle>
+        <DialogContent dividers>
+          {registerOpen && (
+            <PatientForm
+              isModal
+              onSuccess={(patientId: string) => {
+                setRegisterOpen(false);
+                if (!patientId) return;
+                setDirty(true);
+                setFormData((prev) => ({ ...prev, patientId }));
+              }}
+              onCancel={() => setRegisterOpen(false)}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
 
       {postBooking && (
         <BillingModal

@@ -74,7 +74,7 @@ export default function DoctorsList() {
   return (
     <Box>
       <PageHeader
-        title="Doctor Management"
+        title="Doctors"
         subtitle="Add doctors and manage their profiles, schedules, and leaves."
         actions={
           <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
@@ -117,7 +117,7 @@ export default function DoctorsList() {
         <ErrorState message={apiErrorText(error)} onRetry={() => refetch()} />
       ) : (
         <TableContainer component={Paper} sx={{ bgcolor: "background.paper", backgroundImage: "none", borderRadius: 2, maxHeight: "calc(100vh - 300px)" }}>
-          <Table stickyHeader>
+          <Table stickyHeader size="small" sx={{ "& th, & td": { px: 1.5 } }}>
             <TableHead>
               <TableRow>
                 <TableCell sx={HEAD_SX}>Name</TableCell>
@@ -152,7 +152,7 @@ export default function DoctorsList() {
                             sx={{ ml: 1, height: 20, fontSize: "0.6875rem", fontWeight: 700, bgcolor: "rgba(245,158,11,0.12)", color: "warning.main" }} />
                         </Tooltip>
                       )}
-                      <Typography variant="caption" display="block" sx={{ color: "text.secondary" }}>
+                      <Typography variant="caption" display="block" sx={{ color: "text.secondary", overflowWrap: "anywhere" }}>
                         {doctor.user?.email}
                       </Typography>
                     </TableCell>
@@ -182,7 +182,7 @@ export default function DoctorsList() {
                         <Chip label="Active" size="small" sx={{ bgcolor: "rgba(16, 185, 129, 0.1)", color: SEMANTIC.successLight, fontWeight: 600 }} />
                       )}
                     </TableCell>
-                    <TableCell align="right" sx={{ borderBottom: "1px solid", borderColor: "divider" }}>
+                    <TableCell align="right" sx={{ borderBottom: "1px solid", borderColor: "divider", whiteSpace: "nowrap", width: "1%" }}>
                       <Tooltip title="Configure Schedule">
                         <IconButton
                           size="small"

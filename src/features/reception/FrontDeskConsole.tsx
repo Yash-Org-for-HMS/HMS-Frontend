@@ -106,7 +106,7 @@ export default function FrontDeskConsole() {
             {p.firstName} {p.lastName}
           </Typography>
           <Typography variant="caption" sx={{ color: "text.secondary", display: "flex", alignItems: "center" }} noWrap>
-            MRN: {p.uhidNumber}{p.phone ? ` • ${p.phone}` : ""}
+            UHID: {p.uhidNumber}{p.phone ? ` • ${p.phone}` : ""}
             <IconButton size="small" onClick={(e) => { e.stopPropagation(); navigator.clipboard.writeText(p.uhidNumber); }} sx={{ p: 0.2, ml: 0.5, color: "text.secondary", "&:hover": { color: "primary.main" } }}>
               <ContentCopyRounded sx={{ fontSize: "0.875rem" }} />
             </IconButton>
@@ -145,7 +145,7 @@ export default function FrontDeskConsole() {
               <TextField
                 id="patient-search-input"
                 fullWidth
-                placeholder="Search patient name, MRN, phone..."
+                placeholder="Search patient name, UHID, phone..."
                 value={search}
                 onChange={handleSearchChange}
                 InputProps={{
@@ -263,7 +263,7 @@ export default function FrontDeskConsole() {
                      return sp ? (
                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                          <Chip label={`Selected: ${sp.firstName} ${sp.lastName}`} size="small" sx={{ bgcolor: "rgba(16, 185, 129, 0.1)", color: SEMANTIC.success, border: "1px solid rgba(16, 185, 129, 0.2)", fontWeight: 600 }} />
-                         <Chip label={`MRN: ${sp.uhidNumber}`} size="small" variant="outlined" sx={{ color: "text.secondary", borderColor: "divider", fontWeight: 600, fontFamily: "monospace" }} />
+                         <Chip label={`UHID: ${sp.uhidNumber}`} size="small" variant="outlined" sx={{ color: "text.secondary", borderColor: "divider", fontWeight: 600, fontFamily: "monospace" }} />
                          <IconButton size="small" onClick={() => navigator.clipboard.writeText(sp.uhidNumber)} sx={{ color: "text.secondary", "&:hover": { color: "primary.main", bgcolor: "rgba(6, 182, 212, 0.08)" } }}>
                            <ContentCopyRounded fontSize="small" />
                          </IconButton>

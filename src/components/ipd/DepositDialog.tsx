@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { BillingLookups } from "@/types";
 import type { AdmissionRow } from "@/features/ipd/ipd.types";
 import { BRAND } from "@/styles/accents";
 import { getApiErrorMessage } from "@/utils/apiError";
 import { formatINR } from "@/utils/format";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField, MenuItem,
   Stack, Typography, Box, InputAdornment,
@@ -30,6 +30,7 @@ interface Props {
 
 export default function DepositDialog({ open, mode, admission, onClose, onDone }: Props) {
   const toast = useToast();
+  const queryClient = useQueryClient();
   const [amount, setAmount] = useState("");
   const [methodId, setMethodId] = useState("");
   const [reason, setReason] = useState("");
@@ -61,23 +62,47 @@ export default function DepositDialog({ open, mode, admission, onClose, onDone }
   // A refund is a request an admin approves, and it needs a reason.
   const canSubmit = Number(amount) > 0 && (isRefund ? Number(amount) <= refundable + 0.005 && reason.trim().length >= 3 : true);
 
+  // One Idempotency-Key per opening of the dialog, sent again on every retry of
+  // the same save: if the network dropped after the server took the money, the
+  // retry gets the saved answer back instead of collecting the advance twice.
+  // A different amount, method or note is a different save, so it gets a new key.
+  const saveKey = useRef<{ key: string; body: string } | null>(null);
+  useEffect(() => { if (open) saveKey.current = null; }, [open]);
+  const keyFor = (body: string) => {
+    if (!saveKey.current || saveKey.current.body !== body) {
+      let key: string;
+      try { key = crypto.randomUUID(); } catch { key = `${Date.now().toString(16)}-${Math.random().toString(16).slice(2)}-${Math.random().toString(16).slice(2)}`; }
+      saveKey.current = { key, body };
+    }
+    return saveKey.current.key;
+  };
+
   const submit = async () => {
     if (!canSubmit) return;
     setSaving(true);
     try {
       const path = isRefund ? `/ipd/admissions/${admission.admissionId}/deposit/refund` : `/ipd/admissions/${admission.admissionId}/deposit`;
-      const res = await axiosInstance.post(path, {
+      const body = {
         amount: Number(amount),
         ...(isRefund ? {} : { paymentMethodId: methodId || undefined }),
         reason: reason || undefined,
-      });
+      };
+      const res = await axiosInstance.post(path, body, { headers: { "Idempotency-Key": keyFor(`${path}#${JSON.stringify(body)}`) } });
       toast.success(isRefund ? "Refund request sent for admin approval" : "Deposit collected");
       // A collected advance stays on screen with its receipt; a refund request closes.
       const entryId: string | undefined = res.data?.data?.depositEntryId;
       if (!isRefund && entryId) setCollected({ entryId, amount: Number(amount) });
       else onDone();
     } catch (err: unknown) {
-      toast.error(getApiErrorMessage(err, "Failed"));
+      // No answer from the server: the save may still have gone through.
+      if (!(err as { response?: unknown })?.response) {
+        toast.error(isRefund
+          ? "No answer from the server - the refund request may have been saved. Check the pending requests before trying again."
+          : "No answer from the server - the advance may have been saved. Check the receipts below before trying again.");
+        if (!isRefund) void queryClient.invalidateQueries({ queryKey: ["deposit-receipts", admission.admissionId] });
+      } else {
+        toast.error(getApiErrorMessage(err, isRefund ? "Could not send the refund request" : "Could not collect the deposit"));
+      }
     } finally {
       setSaving(false);
     }

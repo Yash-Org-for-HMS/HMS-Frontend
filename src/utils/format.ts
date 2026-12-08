@@ -14,13 +14,19 @@ export function formatINR(amount: number | string | null | undefined, decimals =
 }
 
 /**
- * ₹ with natural precision (0–3 fraction digits) - exactly the bare
- * `toLocaleString("en-IN")` that the report/dashboard views inlined. Use this
- * when trailing ".00" on whole amounts is undesirable; use {@link formatINR}
- * (with a `decimals` arg) when you need fixed 2dp.
+ * ₹ for money where trailing ".00" on whole amounts is noise: whole rupees
+ * show no decimals (₹60,425), anything with paise shows exactly two
+ * (₹60,425.10) - never one or three. Use {@link formatINR} when you need
+ * fixed 2dp on every amount.
  */
 export function formatINRAuto(amount: number | string | null | undefined): string {
-  return `₹${Number(amount || 0).toLocaleString("en-IN")}`;
+  // toPrecision first so 12.345 (stored as 12.34499...) still rounds to 12.35.
+  const v = Math.round(Number((Number(amount || 0) * 100).toPrecision(12))) / 100;
+  const decimals = Number.isInteger(v) ? 0 : 2;
+  return `₹${(Object.is(v, -0) ? 0 : v).toLocaleString("en-IN", {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  })}`;
 }
 
 /**

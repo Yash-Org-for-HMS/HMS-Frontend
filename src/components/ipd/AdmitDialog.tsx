@@ -178,7 +178,7 @@ export default function AdmitDialog({ open, onClose, onAdmitted, prefilledPatien
                   onChange={(_e, val: any) => { setSelectedPatient(val); set("patientId", val?.patientId || ""); setNewPatientLabel(""); }}
                   noOptionsText={debouncedPatientQuery.trim().length < 2 ? "Type at least 2 characters to search…" : "No matching patients"}
                   renderInput={(params) => (
-                    <TextField {...params} required label="Patient" placeholder="Search by name, MRN, or phone" helperText={newPatientLabel || undefined} />
+                    <TextField {...params} required label="Patient" placeholder="Search by name, UHID, or phone" helperText={newPatientLabel || undefined} />
                   )}
                 />
                 {!prefilledPatientId && (

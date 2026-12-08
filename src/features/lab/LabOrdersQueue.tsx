@@ -8,7 +8,7 @@ import ErrorState from "@/components/ErrorState";
 import { useConfirm } from "@/providers/ConfirmContext";
 import { orderStatusColor, orderStatusLabel } from "@/utils/statusColors";
 import { Box, Typography, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Chip, Button, Dialog, DialogTitle, DialogContent, DialogActions, TextField, Alert, Tabs, Tab, Pagination } from "@mui/material";
-import { VisibilityRounded, BloodtypeRounded, AddRounded, CancelRounded, VerifiedRounded } from "@mui/icons-material";
+import { VisibilityRounded, BloodtypeRounded, AddRounded, CancelRounded, VerifiedRounded, CurrencyRupeeRounded } from "@mui/icons-material";
 import { useToast } from "@/providers/ToastContext";
 import HeartbeatLoader from "@/components/HeartbeatLoader";
 import { axiosInstance } from "@/api/axios";
@@ -92,17 +92,21 @@ export default function LabOrdersQueue() {
   const [errorMsg, setErrorMsg] = useState("");
   const [showPOS, setShowPOS] = useState(false);
   const [walkInOpen, setWalkInOpen] = useState(false);
+  // An order whose results are locked behind an unpaid bill: the row action
+  // takes payment directly instead of opening a result page that refuses entry.
+  const [payOrder, setPayOrder] = useState<LabOrderRow | null>(null);
+  const posOrder = payOrder ?? collectOrder;
 
   const navigate = useNavigate();
 
   // Real payable amount for this order (server-priced). The list endpoint omits
   // per-test prices, so /billing/unbilled is the correct source for the POS.
-  const { data: unbilledItems = [] } = useQuery({
-    queryKey: ["unbilled", collectOrder?.patientId],
-    enabled: !!collectOrder?.patientId,
-    queryFn: async () => (await axiosInstance.get(`/billing/unbilled/${collectOrder!.patientId}`)).data.data || [],
+  const { data: unbilledItems = [], isFetched: unbilledFetched } = useQuery({
+    queryKey: ["unbilled", posOrder?.patientId],
+    enabled: !!posOrder?.patientId,
+    queryFn: async () => (await axiosInstance.get(`/billing/unbilled/${posOrder!.patientId}`)).data.data || [],
   });
-  const posItem = unbilledItems.find((it: UnbilledItem) => it.id === collectOrder?.labOrderId);
+  const posItem = unbilledItems.find((it: UnbilledItem) => it.id === posOrder?.labOrderId);
 
   const toast = useToast();
   const confirm = useConfirm();
@@ -257,11 +261,14 @@ export default function LabOrdersQueue() {
                       <Chip label={`IPD · ${order.admissionNumber}`} size="small" sx={{ ml: 1, height: 20, fontSize: "0.6875rem", fontWeight: 700, bgcolor: "rgba(8,145,178,0.12)", color: BRAND.actionDark }} />
                     )}
                   </TableCell>
-                  <TableCell>{order.doctor?.user?.firstName} {order.doctor?.user?.lastName}</TableCell>
+                  <TableCell>{order.doctor?.user ? `Dr. ${[order.doctor.user.firstName, order.doctor.user.lastName].filter(Boolean).join(" ")}` : "-"}</TableCell>
                   <TableCell>{formatDate(order.createdAt)}</TableCell>
                   <TableCell>
                     <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, flexWrap: "wrap" }}>
                       <Chip label={orderStatusLabel(order.status)} color={orderStatusColor(order.status ?? "PENDING")} size="small" />
+                      {order.billingLockActive && (
+                        <Chip label="Unpaid" size="small" color="error" variant="outlined" sx={{ height: 22, fontWeight: 700 }} />
+                      )}
                       {verifies && order.status === "COMPLETED" && (
                         order.verified ? (
                           <Chip icon={<VerifiedRounded sx={{ fontSize: "14px !important" }} />} label="Verified" size="small" color="success" variant="outlined" sx={{ height: 22, fontWeight: 700 }} />
@@ -305,6 +312,18 @@ export default function LabOrdersQueue() {
                         onClick={() => navigate(`/lab/orders/${order.labOrderId}`)}
                       >
                         Verify
+                      </Button>
+                    ) : order.status !== "COMPLETED" && order.billingLockActive ? (
+                      // Result entry stays locked until the bill is paid - send the
+                      // user to the payment, not to a page that refuses entry.
+                      <Button
+                        variant="contained"
+                        size="small"
+                        color="success"
+                        startIcon={<CurrencyRupeeRounded />}
+                        onClick={() => setPayOrder(order)}
+                      >
+                        Collect payment
                       </Button>
                     ) : (
                       <Button
@@ -371,26 +390,27 @@ export default function LabOrdersQueue() {
         </DialogActions>
       </Dialog>
 
-      {showPOS && collectOrder && (
+      {posOrder && ((showPOS && collectOrder) || (payOrder && unbilledFetched)) && (
         <PointOfCarePOS
-          open={showPOS}
-          onClose={() => setShowPOS(false)}
+          open
+          onClose={() => { setShowPOS(false); setPayOrder(null); }}
           onSuccess={() => {
             setShowPOS(false);
             fetchOrders();
-            setCollectOrder({...collectOrder, paymentStatus: 'PAID', billingLockActive: false});
+            if (payOrder) setPayOrder(null);
+            else if (collectOrder) setCollectOrder({...collectOrder, paymentStatus: 'PAID', billingLockActive: false});
           }}
-          patientId={collectOrder.patientId ?? ""}
-          uhid={collectOrder.patient?.uhidNumber}
-          patientName={`${collectOrder.patient?.firstName || ''} ${collectOrder.patient?.lastName || ''}`}
+          patientId={posOrder.patientId ?? ""}
+          uhid={posOrder.patient?.uhidNumber}
+          patientName={`${posOrder.patient?.firstName || ''} ${posOrder.patient?.lastName || ''}`}
           item={{
-            id: collectOrder.labOrderId,
+            id: posOrder.labOrderId,
             type: "LAB",
-            description: posItem?.description || `Lab Tests: ${collectOrder.reports?.map((r) => r.labTest?.testName).filter(Boolean).join(', ') || 'Pending Tests'}`,
+            description: posItem?.description || `Lab Tests: ${posOrder.reports?.map((r) => r.labTest?.testName).filter(Boolean).join(', ') || 'Pending Tests'}`,
             amount: Number(posItem?.amount ?? 0),
             taxPercent: Number(posItem?.taxPercent ?? 0),
             typedPrices: posItem?.typedPrices,
-            date: collectOrder.createdAt
+            date: posOrder.createdAt
           }}
         />
       )}

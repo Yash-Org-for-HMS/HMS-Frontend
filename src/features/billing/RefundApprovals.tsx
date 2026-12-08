@@ -1,7 +1,7 @@
 import { useState } from "react";
 import {
   Box, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
-  Typography, Button, Chip, Dialog, DialogTitle, DialogContent, DialogActions, TextField, Stack, Pagination, Tooltip,
+  Typography, Button, Chip, Dialog, DialogTitle, DialogContent, DialogActions, TextField, Stack, Pagination, Tooltip, MenuItem,
 } from "@mui/material";
 import { useHospitalAuth } from "@/providers/HospitalAuthContext";
 import { CheckCircleRounded, CancelRounded } from "@mui/icons-material";
@@ -93,11 +93,29 @@ export default function RefundApprovals() {
   if (!isPlaceholderData && page > Math.max(1, totalPages)) setPage(Math.max(1, totalPages));
   const load = () => refetch();
 
-  const approve = async (r: PendingRefund) => {
+  // Money out of the IPD advance has no payment of its own to go back through:
+  // approving it asks how it was paid back, so the Day Book shows the real mode.
+  const [payingOut, setPayingOut] = useState<PendingRefund | null>(null);
+  const [payoutMethodId, setPayoutMethodId] = useState("");
+  const [payoutRef, setPayoutRef] = useState("");
+  const { data: payoutMethods = [] } = useQuery<{ paymentMethodId: number; methodName: string }[]>({
+    queryKey: ["billing-payment-methods-payout"],
+    queryFn: async () => ((await axiosInstance.get("/reception/billing/lookups")).data?.data?.methods || [])
+      .filter((m: { methodName: string }) => !/insurance/i.test(m.methodName)),
+    enabled: !!payingOut,
+  });
+  const needsPayout = (r: PendingRefund) => !!r.fromAdvance && !r.refundMethod;
+
+  const approve = async (r: PendingRefund, payout?: { paymentMethodId: number; referenceNumber: string | null }) => {
+    if (!payout && needsPayout(r)) {
+      setPayoutMethodId(""); setPayoutRef(""); setPayingOut(r);
+      return;
+    }
     try {
       setBusyId(r.refundId);
-      const res = await axiosInstance.post(`/reception/billing/refunds/${r.refundId}/approve`);
+      const res = await axiosInstance.post(`/reception/billing/refunds/${r.refundId}/approve`, payout ?? {});
       toast.success(res.data?.message || "Refund approved");
+      setPayingOut(null);
       setReceiptFor(r.refundId);
       await load();
     } catch (err) {
@@ -269,6 +287,30 @@ export default function RefundApprovals() {
       <DepositRefundApprovals />
 
       <RefundReceiptDialog refundId={receiptFor} open={!!receiptFor} onClose={() => setReceiptFor(null)} />
+
+      <Dialog open={!!payingOut} onClose={() => setPayingOut(null)} maxWidth="sm" fullWidth>
+        <DialogTitle sx={{ fontWeight: 800 }}>Approve and pay back</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" sx={{ color: "text.secondary", mb: 2 }}>
+            {payingOut ? `${inr(payingOut.refundAmount)} from the IPD advance goes back to ${payingOut.patientName || "this patient"}. Record how it was paid.` : ""}
+          </Typography>
+          <Stack spacing={2}>
+            <TextField select fullWidth label="Paid back by (required)" value={payoutMethodId} onChange={(e) => setPayoutMethodId(e.target.value)}>
+              {payoutMethods.map((m) => <MenuItem key={m.paymentMethodId} value={String(m.paymentMethodId)}>{m.methodName}</MenuItem>)}
+            </TextField>
+            <TextField fullWidth label="Reference / UTR (optional)" value={payoutRef}
+              onChange={(e) => setPayoutRef(e.target.value)} inputProps={{ maxLength: 60 }} />
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={{ p: 2 }}>
+          <Button onClick={() => setPayingOut(null)} color="inherit">Cancel</Button>
+          <Button variant="contained" disabled={!payoutMethodId || busyId === payingOut?.refundId}
+            onClick={() => { if (payingOut) void approve(payingOut, { paymentMethodId: Number(payoutMethodId), referenceNumber: payoutRef.trim() || null }); }}
+            sx={{ textTransform: "none", fontWeight: 700 }}>
+            Approve {payingOut ? inr(payingOut.refundAmount) : ""}
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       <Dialog open={!!rejecting} onClose={() => setRejecting(null)} maxWidth="sm" fullWidth>
         <DialogTitle sx={{ fontWeight: 800 }}>Reject this refund</DialogTitle>

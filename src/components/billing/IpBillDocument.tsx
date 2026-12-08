@@ -129,7 +129,7 @@ export default function IpBillDocument({ inv, mode = "detailed" }: { inv: any; m
           { label: "Payor Address", value: patientAddress || "-" },
         ]),
         { label: "Patient Name", value: personName(p) },
-        { label: "UHID / MRN", value: p?.uhidNumber || "-" },
+        { label: "UHID", value: p?.uhidNumber || "-" },
         { label: "Age / Sex", value: ageSex(p) },
         { label: "Phone", value: p?.phone || "-" },
         { label: "Admitting / Primary Doctor", value: adm?.consultantName || "-" },

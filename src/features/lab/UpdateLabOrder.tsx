@@ -100,10 +100,19 @@ export default function UpdateLabOrder() {
   }, [order]);
 
   // Results already entered that the draft changes (amendments).
+  // Once verified, a changed critical flag, normal range or remark is an
+  // amendment too (the server asks for a reason for those as well).
   const amendedCount = (order?.reports ?? []).filter((r: LabReportRow) => {
     const saved = (r.resultValue ?? "").trim();
     if (!saved || saved.toUpperCase() === "PENDING") return false;
-    return saved !== (results[r.labReportId]?.value ?? "").trim();
+    const draft = results[r.labReportId];
+    const value = (draft?.value ?? "").trim();
+    if (saved !== value) return true;
+    if (!(r.verifiedBy || order?.verified || order?.verifiedByPathologistId) || !draft) return false;
+    const critical = typeof draft.critical === "boolean" ? draft.critical : evaluateCriticalValue(r.labTest?.testCode || "", value, r.labTest?.testName);
+    return !!r.isCritical !== critical
+      || (r.normalRange || "N/A") !== (draft.range || "N/A")
+      || (r.remarks || "") !== (draft.remarks || "");
   }).length;
 
   const handleSave = async () => {

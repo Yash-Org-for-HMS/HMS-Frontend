@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { axisINR } from "./format";
+import { axisINR, formatINRAuto } from "./format";
 
 describe("axisINR - short enough for an axis gutter", () => {
   it("shortens into the units an Indian reader expects", () => {
@@ -30,5 +30,29 @@ describe("axisINR - short enough for an axis gutter", () => {
     expect(axisINR(null)).toBe("₹0");
     expect(axisINR(undefined)).toBe("₹0");
     expect(axisINR(-9500)).toBe("₹-9.5k");
+  });
+});
+
+describe("formatINRAuto - money shows 0 or 2 decimals, never 1 or 3", () => {
+  it("drops .00 on whole rupees", () => {
+    expect(formatINRAuto(60425)).toBe("₹60,425");
+    expect(formatINRAuto("1500.00")).toBe("₹1,500");
+    expect(formatINRAuto(0)).toBe("₹0");
+  });
+
+  it("pads paise to two digits", () => {
+    expect(formatINRAuto(60425.1)).toBe("₹60,425.10");
+    expect(formatINRAuto("99.5")).toBe("₹99.50");
+  });
+
+  it("rounds a third decimal to paise", () => {
+    expect(formatINRAuto(12.345)).toBe("₹12.35");
+    expect(formatINRAuto(12.004)).toBe("₹12");
+  });
+
+  it("handles nothing, and negatives", () => {
+    expect(formatINRAuto(null)).toBe("₹0");
+    expect(formatINRAuto(undefined)).toBe("₹0");
+    expect(formatINRAuto(-250.5)).toBe("₹-250.50");
   });
 });

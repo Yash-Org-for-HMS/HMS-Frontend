@@ -5,6 +5,7 @@ import { PrintRounded, SaveRounded } from "@mui/icons-material";
 import { axiosInstance } from "@/api/axios";
 import { getApiErrorMessage } from "@/utils/apiError";
 import { useToast } from "@/providers/ToastContext";
+import { useAskReason } from "@/providers/ConfirmContext";
 import { usePrintWindow } from "@/utils/usePrintWindow";
 import { usePanelBase } from "@/features/ipd/panelBase";
 import { formatDateTime } from "@/utils/format";
@@ -21,6 +22,7 @@ const EMPTY: Form = { finalDiagnosis: "", courseInHospital: "", conditionAtDisch
 
 export default function DischargeSummaryDialog({ admissionId, patientName, onClose }: { admissionId: string; patientName: string; onClose: () => void }) {
   const toast = useToast();
+  const askReason = useAskReason();
   const qc = useQueryClient();
   const openPrint = usePrintWindow();
   const base = usePanelBase();
@@ -40,10 +42,24 @@ export default function DischargeSummaryDialog({ admissionId, patientName, onClo
   const form = edits ?? savedForm;
   const dirty = edits !== null;
   const set = (k: keyof Form) => (e: React.ChangeEvent<HTMLInputElement>) => { const v = e.target.value; setEdits((f) => ({ ...(f ?? form), [k]: v })); };
+  // After discharge the summary has been handed over: changing it is an
+  // amendment, which needs a reason (the old wording goes to the audit trail).
+  const amending = data?.admission.status === "DISCHARGED" && !!data?.summary;
   const save = async (): Promise<boolean> => {
+    let reason: string | undefined;
+    if (amending) {
+      const r = await askReason({
+        title: "Amend the discharge summary",
+        message: "This patient has been discharged and the summary may already be with them or their insurer. Why is it being changed?",
+        label: "Reason for the change",
+        confirmText: "Save amendment",
+      });
+      if (!r) return false;
+      reason = r;
+    }
     setSaving(true);
     try {
-      await axiosInstance.put(`/ipd/admissions/${admissionId}/discharge-summary`, { ...form, followUpDate: form.followUpDate || null });
+      await axiosInstance.put(`/ipd/admissions/${admissionId}/discharge-summary`, { ...form, followUpDate: form.followUpDate || null, ...(reason ? { reason } : {}) });
       await qc.invalidateQueries({ queryKey: ["discharge-summary", admissionId] });
       setEdits(null);
       toast.success("Discharge summary saved");
@@ -75,6 +91,11 @@ export default function DischargeSummaryDialog({ admissionId, patientName, onClo
       </DialogTitle>
       <DialogContent dividers sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
         {isError && <Alert severity="error">{getApiErrorMessage(error, "Couldn't load this stay")}</Alert>}
+        {amending && (
+          <Alert severity="warning" sx={{ py: 0.5 }}>
+            This patient has been discharged - changes to the summary are amendments and need a reason.
+          </Alert>
+        )}
         {!isLoading && data && (
           <Alert severity="info" icon={false} sx={{ py: 0.5 }}>
             Added to the printout automatically: dates, admitting diagnosis{facts ? `, ${facts}` : ""}. Write below only what you decide.
@@ -102,7 +123,7 @@ export default function DischargeSummaryDialog({ admissionId, patientName, onClo
           Print
         </Button>
         <Button variant="contained" startIcon={<SaveRounded />} disabled={saving || !dirty} onClick={() => void save()} sx={{ textTransform: "none" }}>
-          {saving ? "Saving…" : "Save"}
+          {saving ? "Saving…" : amending ? "Save amendment" : "Save"}
         </Button>
       </DialogActions>
     </Dialog>

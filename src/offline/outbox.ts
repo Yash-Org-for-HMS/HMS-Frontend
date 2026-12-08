@@ -88,6 +88,19 @@ export async function countSaves(): Promise<void> {
 
 let sending = false;
 
+/**
+ * The visit or stay a save belongs to, from its address: saves for the same
+ * appointment, consultation or admission depend on each other (the notes, then
+ * "complete consultation"), so a refused one holds the later ones back.
+ */
+export function subjectOf(url: string): string | null {
+  const m = url.match(/\/(appointments|consultations|admissions)\/([^/?]+)/);
+  return m ? `${m[1]}:${m[2]}` : null;
+}
+
+export const heldReason = (label: string) =>
+  `Held back: an earlier save for this same visit (${label}) was refused. Fix or remove that one first, then send this again.`;
+
 /** Send what waits, in order. Stops at the first network failure; a refusal goes to the tray. */
 export async function sendWaiting(): Promise<void> {
   if (sending || !sender || !currentUserId()) return;
@@ -100,15 +113,28 @@ export async function sendWaiting(): Promise<void> {
 async function sendNow(): Promise<void> {
   if (sending || !sender) return;
   sending = true;
-  const waiting = (await mySaves()).filter((x) => x.state === "WAITING");
-  if (!waiting.length) { sending = false; return; }
+  const mine = await mySaves();
+  if (!mine.some((x) => x.state === "WAITING")) { sending = false; return; }
   setOfflineState({ syncing: true });
   let sent = 0;
+  // Visits with an earlier save in the tray (refused, or held): what came after
+  // it for the same visit is not sent on its own - a "complete consultation"
+  // must not go through without the notes that were refused before it.
+  const blocked = new Map<string, string>();
+  const block = (x: QueuedSave) => { const k = subjectOf(x.url); if (k && !blocked.has(k)) blocked.set(k, x.label); };
   try {
-    for (const s of waiting) {
+    for (const s of mine) {
+      if (s.state === "FAILED") { block(s); continue; }
+      const subject = subjectOf(s.url);
+      const heldBy = subject ? blocked.get(subject) : undefined;
+      if (heldBy) {
+        await idbPut(STORES.outbox, { ...s, state: "FAILED", error: heldReason(heldBy) } satisfies QueuedSave);
+        continue;
+      }
       // Waited too long to send by itself: a person checks it was not entered another way.
       if (!s.confirmed && Date.now() - s.queuedAt > SEND_FOR_DAYS * DAY_MS) {
         await idbPut(STORES.outbox, { ...s, state: "FAILED", error: `Not sent for over ${SEND_FOR_DAYS} days - check it was not entered another way, then send it again or remove it` } satisfies QueuedSave);
+        block(s);
         continue;
       }
       try {
@@ -121,6 +147,7 @@ async function sendNow(): Promise<void> {
         // No network, a server error, signed out, or the first copy still running: try again later.
         if (isNetworkFailure(err) || status >= 500 || status === 401 || e.response?.headers?.["idempotent-pending"]) break;
         await idbPut(STORES.outbox, { ...s, state: "FAILED", error: e.response?.data?.message ?? `Refused (${status})` } satisfies QueuedSave);
+        block(s);
       }
     }
   } finally {

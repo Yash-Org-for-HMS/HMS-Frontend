@@ -273,7 +273,7 @@ export default function QueueDashboard({ readOnly = false }: { readOnly?: boolea
   return (
     <Box>
       <PageHeader
-        title="Live Queue Management"
+        title="Patient Queue"
         subtitle="Monitor and manage today's patient queue"
         actions={
           <>

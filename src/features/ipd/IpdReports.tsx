@@ -158,7 +158,7 @@ export function IpRegistrations() {
               which consultant is accountable for the stay. */}
           <Grid container spacing={2.5} sx={{ mb: 2.5 }}>
             {([["byWard", "By ward"], ["byDoctor", "By admitting doctor"], ["byStatus", "By status"]] as const).map(([key, title]) => (
-              <Grid key={key} size={{ xs: 12, md: 4 }}>
+              <Grid key={key} size={{ xs: 12, md: 6, xl: 4 }}>
                 <ReportTable
                   title={title}
                   filename={`ip_registrations_${key}_${range.from}_${range.to}`}

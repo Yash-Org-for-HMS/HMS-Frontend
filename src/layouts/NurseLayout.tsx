@@ -10,7 +10,7 @@ import {
   Box, Drawer, Divider, useTheme, useMediaQuery,
 } from "@mui/material";
 import {
-  DashboardRounded, PeopleAltRounded, AssessmentRounded, MedicationRounded, VaccinesRounded, HotelRounded, MedicalServicesRounded, EventNoteRounded, WarehouseRounded, AssignmentIndRounded, ApartmentRounded, CalendarMonthRounded, AssignmentRounded, EventAvailableRounded,
+  DashboardRounded, PeopleAltRounded, AssessmentRounded, MedicationRounded, VaccinesRounded, HotelRounded, MedicalServicesRounded, EventNoteRounded, WarehouseRounded, AssignmentIndRounded, ApartmentRounded, CalendarMonthRounded, AssignmentRounded, EventAvailableRounded, Inventory2Rounded,
 } from "@mui/icons-material";
 import { hasAction, holdsHome } from "@/constants/roles";
 import { useEnabledModules } from "@/hooks/useEnabledModules";
@@ -94,6 +94,8 @@ export default function NurseLayout() {
     ...(hasAction(user, "nurse.indent")
       ? [{ text: "Indents", icon: <AssignmentRounded />, path: "/nurse/indents", section: "Ward management", module: "Pharmacy" }]
       : []),
+    // Every nurse: asks the store room for spare beds, equipment, linen.
+    { text: "Store requests", icon: <Inventory2Rounded />, path: "/nurse/store-requests", section: "Ward management" },
     // Nursing Administration's: which ward each nurse works on.
     ...(hasAction(user, "nurse.postings")
       ? [{ text: "Ward postings", icon: <AssignmentIndRounded />, path: "/nurse/postings", section: "Nursing administration" }]

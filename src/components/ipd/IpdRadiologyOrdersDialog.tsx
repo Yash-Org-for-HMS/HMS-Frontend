@@ -13,6 +13,7 @@ import {
   CheckCircleRounded, PendingActionsRounded, ExpandMoreRounded, ExpandLessRounded, CameraAltRounded,
 } from "@mui/icons-material";
 import { axiosInstance } from "@/api/axios";
+import { assetUrl } from "@/utils/assetUrl";
 import { formatINR } from "@/utils/format";
 import { testPrice } from "@/components/lab/testPrice";
 import RadiologyTestPicker, { type PickedRadTest } from "@/components/lab/RadiologyTestPicker";
@@ -213,7 +214,7 @@ export default function IpdRadiologyOrdersDialog({ open, onClose, admission, ord
                             </Box>
                           )}
                           {(o.reportUrl || report?.reportUrl) && (
-                            <Link href={o.reportUrl || report?.reportUrl} target="_blank" rel="noopener" sx={{ fontSize: "0.875rem", color: BRAND.action }}>View report file</Link>
+                            <Link href={assetUrl(o.reportUrl || report?.reportUrl)} target="_blank" rel="noopener noreferrer" sx={{ fontSize: "0.875rem", color: BRAND.action }}>View report file</Link>
                           )}
                         </Stack>
                       ) : (

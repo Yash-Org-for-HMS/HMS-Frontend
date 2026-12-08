@@ -80,6 +80,7 @@ const WardChartSettings = lazy(() => import("@/features/hospitalAuth/settings/Wa
 const TreatmentChart = lazy(() => import("@/features/ipd/TreatmentChart"));
 const VaccineCatalog = lazy(() => import("@/features/hospitalAuth/settings/VaccineCatalog"));
 const StoreRoomPage = lazy(() => import("@/features/storeRoom/StoreRoomPage"));
+const StoreRequestsPage = lazy(() => import("@/features/storeRoom/StoreRequestsPage"));
 const ScheduleOfCharges = lazy(() => import("@/features/hospitalAuth/settings/ScheduleOfCharges"));
 const PriceBook = lazy(() => import("@/features/hospitalAuth/settings/PriceBook"));
 const FormTemplatesList = lazy(() => import("@/features/hospitalAuth/formBuilder/FormTemplatesList"));
@@ -439,7 +440,7 @@ function App() {
             <Route path="/reception/referrals" element={el(ReferralsList)} />
             <Route path="/reception/reports" element={el(Reports)} />
             <Route path="/reception/ipd/admissions" element={elGated(Admissions, "IPD", "Admissions")} />
-            <Route path="/reception/ipd/beds" element={elGated(BedBoard, "IPD", "Bed Management")} />
+            <Route path="/reception/ipd/beds" element={elGated(BedBoard, "IPD", "Bed Board")} />
             <Route path="/reception/ipd/reservations" element={elGated(BedReservations, "IPD", "Bed reservations")} />
             <Route path="/reception/ipd/theatres" element={elGated(TheatreBoard, "IPD", "Theatre Board")} />
             <Route path="/reception/ipd/ot-schedule" element={elGated(OtSchedule, "IPD", "Operating List")} />
@@ -455,6 +456,7 @@ function App() {
             <Route path="/reception/claims/:id" element={el(ClaimDetail)} />
             <Route path="/reception/claims/:id/edit" element={el(ClaimForm)} />
             <Route path="/reception/notifications" element={el(NotificationsLog)} />
+            <Route path="/reception/store-requests" element={el(StoreRequestsPage)} />
             <Route path="/reception/mrd" element={el(MedicalRecords)} />
           </Route>
           {/* Full-page printables, rendered outside the layout shell. */}
@@ -491,6 +493,7 @@ function App() {
             <Route path="/nurse/postings" element={el(NursePostings)} />
             <Route path="/nurse/roster" element={el(DutyRoster)} />
             <Route path="/nurse/my-duties" element={elGated(MyDuties, "IPD", "My duties")} />
+            <Route path="/nurse/store-requests" element={el(StoreRequestsPage)} />
             <Route path="/nurse/indents" element={elGated(WardIndents, "Pharmacy", "Indents")} />
             <Route path="/nurse/my-wards" element={elp(WardsHome, { mode: "mine" })} />
             <Route path="/nurse/all-wards" element={elp(WardsHome, { mode: "all" })} />
@@ -550,6 +553,7 @@ function App() {
                 this is what already was. */}
             <Route path="/lab/billing-history" element={elp(Billing, { readOnly: true, basePath: "/lab/billing", department: "Lab" })} />
             <Route path="/lab/reports" element={el(LabReports)} />
+            <Route path="/lab/store-requests" element={el(StoreRequestsPage)} />
           </Route>
         </Route>
 
@@ -557,6 +561,7 @@ function App() {
         <Route element={<HospitalProtectedRoute panel="housekeeping" />}>
           <Route element={el(HousekeepingLayout)}>
             <Route path="/housekeeping/beds" element={elGated(BedBoard, "IPD", "Bed Board", { housekeeping: true })} />
+            <Route path="/housekeeping/store-requests" element={el(StoreRequestsPage)} />
             <Route path="/housekeeping/announcements" element={el(Announcements)} />
             <Route path="/housekeeping/my-team" element={el(MyTeam)} />
           </Route>

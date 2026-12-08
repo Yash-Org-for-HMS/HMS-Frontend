@@ -109,7 +109,7 @@ export default function PrintInterimBill() {
             ...(a.claim?.policyOrCardNumber ? [{ label: "Policy / Card No.", value: a.claim.policyOrCardNumber }] : []),
             ...(a.claim?.claimNumber ? [{ label: "Claim No.", value: a.claim.claimNumber }] : []),
             { label: "Patient Name", value: a.patientName || "-" },
-            { label: "UHID / MRN", value: a.uhid || "-" },
+            { label: "UHID", value: a.uhid || "-" },
             { label: "Admitting / Primary Doctor", value: a.doctorName || "-" },
           ]}
           right={[

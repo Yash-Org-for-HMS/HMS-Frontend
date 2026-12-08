@@ -181,7 +181,7 @@ export default function PatientsList({ basePath = "/reception", readOnly = false
       <Box>
         {/* ── Header ── */}
         <PageHeader
-          title="Patient Search & Registry"
+          title="All Patients"
           subtitle={`${meta.total} patient${meta.total !== 1 ? "s" : ""} registered`}
           actions={
             !canRegister ? undefined : (
@@ -213,7 +213,7 @@ export default function PatientsList({ basePath = "/reception", readOnly = false
         <Box sx={{ mb: 3 }}>
           <TextField
             fullWidth
-            placeholder="Search by name, MRN, phone, or email..."
+            placeholder="Search by name, UHID, phone, or email..."
             defaultValue={search}
             onChange={handleSearchChange}
             InputProps={{
@@ -265,7 +265,7 @@ export default function PatientsList({ basePath = "/reception", readOnly = false
               <TableHead>
                 <TableRow>
                   <SortableHeadCell label="Patient" sortKey="name" orderBy={orderBy} order={order} onSort={onSort} />
-                  <SortableHeadCell label="MRN / UHID" sortKey="uhid" orderBy={orderBy} order={order} onSort={onSort} />
+                  <SortableHeadCell label="UHID" sortKey="uhid" orderBy={orderBy} order={order} onSort={onSort} />
                   <SortableHeadCell label="Age / DOB" sortKey="dob" orderBy={orderBy} order={order} onSort={onSort} />
                   {["Gender · Blood"].map((h) => (
                     <TableCell
@@ -367,7 +367,7 @@ export default function PatientsList({ basePath = "/reception", readOnly = false
                           </Box>
                         </Box>
                       </TableCell>
-                      {/* MRN */}
+                      {/* UHID */}
                       <TableCell sx={{ borderBottom: "1px solid", borderColor: "divider", py: 1.5 }}>
                         {/* The chip copies the UHID (a separate copy button pushed the table off-screen). */}
                         <Tooltip title="Copy UHID">

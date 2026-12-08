@@ -3,7 +3,7 @@ import ReportText from "@/components/lab/ReportText";
 import { useAskReason } from "@/providers/ConfirmContext";
 import { withConsultReason, ReasonCancelled } from "./withConsultReason";
 import { getApiErrorMessage } from "@/utils/apiError";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Box, Typography, Button, TextField, IconButton,
@@ -29,6 +29,8 @@ interface RadiologyOrderFormProps {
   consultationId?: string | null;
   patientId?: string;
   onRequireSave: () => Promise<string | undefined>;
+  /** Told what is picked but not ordered yet (null = nothing). */
+  onUnsavedChange?: (label: string | null) => void;
 }
 
 const priorities = [
@@ -37,7 +39,7 @@ const priorities = [
   { value: 3, label: "STAT" }
 ];
 
-export default function RadiologyOrderForm({ consultationId, patientId, onRequireSave }: RadiologyOrderFormProps) {
+export default function RadiologyOrderForm({ consultationId, patientId, onRequireSave, onUnsavedChange }: RadiologyOrderFormProps) {
   const [saving, setSaving] = useState(false);
   const toast = useToast();
   const askReason = useAskReason();
@@ -74,6 +76,10 @@ export default function RadiologyOrderForm({ consultationId, patientId, onRequir
   // needs no extra Add click - Add is only for stacking several.
   const effectiveScans = selectedTest ? [...basket, lineFor(selectedTest)] : basket;
   const estTotal = effectiveScans.reduce((sum, s) => sum + (s.price || 0), 0);
+  // Scans picked but not ordered are lost on completing the visit - the page asks first.
+  const unsavedLabel = effectiveScans.length ? `${effectiveScans.length} scan${effectiveScans.length === 1 ? "" : "s"} picked but not ordered` : null;
+  useEffect(() => { onUnsavedChange?.(unsavedLabel); }, [unsavedLabel, onUnsavedChange]);
+  useEffect(() => () => onUnsavedChange?.(null), [onUnsavedChange]);
 
   const { data: existingOrders = [], isLoading: loading, isError, error, refetch } = useQuery<RadiologyOrderRow[]>({
     queryKey: ["radiology-orders", consultationId],

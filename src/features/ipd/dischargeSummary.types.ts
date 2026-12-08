@@ -8,7 +8,8 @@ export interface DischargeSummaryData {
   };
   patient: { name: string; uhid: string | null; dateOfBirth: string | null; gender: string | null; phone: string | null; address: string | null } | null;
   consultant: { name: string; qualification: string | null; registration: string | null } | null;
-  investigations: Array<{ date: string | null; test: string; result: string; unit: string | null; range: string | null }>;
+  /** unverified: the hospital has results signed off by the pathologist, and this one is not yet. */
+  investigations: Array<{ date: string | null; test: string; result: string; unit: string | null; range: string | null; unverified?: boolean }>;
   scans: Array<{ date: string; scan: string; status: string }>;
   procedures: Array<{ date: string | null; procedure: string; anaesthesia: string | null; status: string }>;
   medicinesGiven: Array<{ medicineName: string | null; dosage: string | null; frequency: string | null; route: string | null }>;

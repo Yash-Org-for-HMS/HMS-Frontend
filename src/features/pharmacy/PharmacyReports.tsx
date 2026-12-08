@@ -87,7 +87,7 @@ export function PharmacyOverview() {
             ]} rows={topIpdMedicines} emptyText="No IPD medication issues in this period." />
 
           <Grid container spacing={2.5}>
-            <Grid size={{ xs: 12, md: 6 }}>
+            <Grid size={{ xs: 12, xl: 6 }}>
               <ReportTable title="Low stock (current)" filename="pharmacy_low_stock"
                 columns={[
                   { key: "medicineName", label: "Medicine" },
@@ -95,7 +95,7 @@ export function PharmacyOverview() {
                   { key: "reorderLevel", label: "Reorder level", align: "right" },
                 ]} rows={lowStock} emptyText="No low-stock items - inventory looks healthy." />
             </Grid>
-            <Grid size={{ xs: 12, md: 6 }}>
+            <Grid size={{ xs: 12, xl: 6 }}>
               <ReportTable title="Expiring within 30 days" filename="pharmacy_expiring"
                 columns={[
                   { key: "medicineName", label: "Medicine" },

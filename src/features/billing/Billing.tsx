@@ -201,7 +201,8 @@ function BillsList({ type, readOnly = false, basePath = "/reception/billing", de
 
       <Paper elevation={0} sx={{ borderRadius: 3, border: "1px solid", borderColor: "divider", overflow: "hidden" }}>
         <TableContainer sx={{ maxHeight: "calc(100vh - 340px)" }}>
-          <Table stickyHeader>
+          {/* Dense and one-line dates/amounts so the table fits at 1366px with the action column visible. */}
+          <Table stickyHeader size="small" sx={{ "& th, & td": { px: 1.25 }, "& th:first-of-type, & td:first-of-type": { pl: 2 } }}>
             <TableHead>
               <TableRow>
                 {[
@@ -211,7 +212,7 @@ function BillsList({ type, readOnly = false, basePath = "/reception/billing", de
                   department ? "Bill total" : "Net", "Paid", "Balance Due", "Status", "",
                 ].map((h, i, arr) => (
                   <TableCell key={h || i} align={["Net", "Bill total", "Paid", "Balance Due"].includes(h) || h.endsWith("share") ? "right" : i === arr.length - 1 ? "right" : "left"}
-                    sx={{ color: "text.secondary", fontWeight: 700, fontSize: "0.75rem", textTransform: "uppercase", py: 2, bgcolor: "background.default" }}>{h}</TableCell>
+                    sx={{ color: "text.secondary", fontWeight: 700, fontSize: "0.75rem", textTransform: "uppercase", py: 1.5, whiteSpace: "nowrap", bgcolor: "background.default" }}>{h}</TableCell>
                 ))}
               </TableRow>
             </TableHead>
@@ -226,15 +227,15 @@ function BillsList({ type, readOnly = false, basePath = "/reception/billing", de
                 </TableCell></TableRow>
               ) : rows.map((r) => (
                 <TableRow key={r.invoiceId} hover sx={{ cursor: "pointer" }} onClick={() => setViewId(r.invoiceId)}>
-                  <TableCell sx={{ fontFamily: "monospace", fontWeight: 600, color: "text.primary" }}>{r.invoiceNumber}</TableCell>
+                  <TableCell sx={{ fontFamily: "monospace", fontWeight: 600, color: "text.primary", whiteSpace: "nowrap" }}>{r.invoiceNumber}</TableCell>
                   <TableCell>
                     <Typography variant="body2" sx={{ fontWeight: 600, color: "text.primary" }}>{r.patientName}</Typography>
                     <Typography variant="caption" sx={{ color: "text.secondary" }}>{r.uhid}</Typography>
                   </TableCell>
                   {isIpd && <TableCell sx={{ fontFamily: "monospace", color: "text.secondary" }}>{r.admissionNumber || "-"}</TableCell>}
-                  <TableCell sx={{ color: "text.secondary" }}>{formatDate(r.invoiceDate)}</TableCell>
+                  <TableCell sx={{ color: "text.secondary", whiteSpace: "nowrap" }}>{formatDate(r.invoiceDate)}</TableCell>
                   {department && (
-                    <TableCell align="right" sx={{ fontWeight: 800, color: "text.primary" }}>
+                    <TableCell align="right" sx={{ fontWeight: 800, color: "text.primary", whiteSpace: "nowrap" }}>
                       {formatINR(r.categoryAmount ?? 0)}
                       {/* An invoice-level discount belongs to no department, so
                           the share and the bill deliberately do not reconcile.
@@ -246,13 +247,13 @@ function BillsList({ type, readOnly = false, basePath = "/reception/billing", de
                       )}
                     </TableCell>
                   )}
-                  <TableCell align="right" sx={{ fontWeight: department ? 400 : 600, color: department ? "text.secondary" : "text.primary" }}>{formatINR(r.netAmount)}</TableCell>
-                  <TableCell align="right" sx={{ color: "text.secondary" }}>{formatINR(r.paidAmount)}</TableCell>
+                  <TableCell align="right" sx={{ fontWeight: department ? 400 : 600, color: department ? "text.secondary" : "text.primary", whiteSpace: "nowrap" }}>{formatINR(r.netAmount)}</TableCell>
+                  <TableCell align="right" sx={{ color: "text.secondary", whiteSpace: "nowrap" }}>{formatINR(r.paidAmount)}</TableCell>
                   {/* Green here means "settled by payment". A cancelled or draft
                       invoice also carries a zero balance, but because it was
                       never a live bill - painting that green read as "paid" on
                       money nobody ever collected, so it stays neutral. */}
-                  <TableCell align="right" sx={{ fontWeight: 700, color: balanceColor(r) }}>{formatINR(r.balance)}</TableCell>
+                  <TableCell align="right" sx={{ fontWeight: 700, color: balanceColor(r), whiteSpace: "nowrap" }}>{formatINR(r.balance)}</TableCell>
                   <TableCell>
                     <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, flexWrap: "wrap" }}>
                       <StatusChip label={r.statusLabel} color={r.statusColor} />
@@ -276,7 +277,7 @@ function BillsList({ type, readOnly = false, basePath = "/reception/billing", de
                       )}
                     </Box>
                   </TableCell>
-                  <TableCell align="right" onClick={(e) => e.stopPropagation()}>
+                  <TableCell align="right" onClick={(e) => e.stopPropagation()} sx={{ whiteSpace: "nowrap", width: "1%" }}>
                     {/* Printing the IP bill lives on a reception route and reads
                         reception's endpoints, so it is offered only where the
                         caller can actually reach both. A department panel gets
@@ -288,7 +289,7 @@ function BillsList({ type, readOnly = false, basePath = "/reception/billing", de
                         </IconButton>
                       </Tooltip>
                     )}
-                    <Button size="small" startIcon={<VisibilityRounded />} onClick={() => setViewId(r.invoiceId)} sx={{ textTransform: "none", color: ACCENT }}>View</Button>
+                    <Button size="small" startIcon={<VisibilityRounded />} onClick={() => setViewId(r.invoiceId)} sx={{ textTransform: "none", color: ACCENT, minWidth: 0, px: 1 }}>View</Button>
                   </TableCell>
                 </TableRow>
               ))}

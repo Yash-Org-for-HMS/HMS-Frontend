@@ -27,6 +27,11 @@ type CreditNoteRow = {
   patientName: string; uhid: string | null;
   taxableAmount: number; exemptAmount: number; taxAmount: number; cgst: number; sgst: number;
 };
+type AdjustmentNoteRow = {
+  adjustmentId: string; invoiceId: string; invoiceNumber: string; originalInvoiceDate: string | null; adjustedAt: string; reason: string | null;
+  kind: "CREDIT" | "DEBIT"; patientName: string; uhid: string | null;
+  taxableAmount: number; exemptAmount: number; taxAmount: number; cgst: number; sgst: number;
+};
 type GstData = {
   from: string; to: string; gstin: string | null; invoiceCount: number; registerTruncated: boolean;
   /** Each GST registration the period's bills fall under (a branch in another state has its own). */
@@ -38,6 +43,8 @@ type GstData = {
   register: RegisterRow[];
   /** Bills of an earlier period cancelled in this one: shown below zero here, never by changing the old period. */
   creditNotes?: { count: number; taxableAmount: number; exemptAmount: number; taxAmount: number; rows: CreditNoteRow[] };
+  /** Earlier bills changed in this period (later discount, refund that reduced the bill, line added): credit notes below zero, debit notes above. */
+  adjustmentNotes?: { count: number; taxableAmount: number; exemptAmount: number; taxAmount: number; rows: AdjustmentNoteRow[] };
   readiness: {
     gstinSet: boolean; medicinesTotal: number; medicinesMissingHsn: number; medicinesZeroRated: number;
     taxableChargeItems: number; taxableChargeItemsMissingHsn: number; taxedLinesMissingHsn: number;
@@ -142,6 +149,12 @@ export default function GstReport() {
         ["Credit notes (bills of earlier periods cancelled in this one - already taken off the totals above)"],
         ["Invoice No", "Bill date", "Cancelled on", "Taxable Value", "CGST", "SGST", "Total GST", "Exempt Value"],
         ...data.creditNotes.rows.map((c) => [c.invoiceNumber, formatDate(c.originalInvoiceDate), formatDate(c.cancelledAt), c.taxableAmount, c.cgst, c.sgst, c.taxAmount, c.exemptAmount]),
+      ] : []),
+      ...(data.adjustmentNotes?.count ? [
+        [],
+        ["Credit / debit notes (bills of earlier periods changed in this one - already in the totals above)"],
+        ["Note", "Invoice No", "Bill date", "Changed on", "Reason", "Taxable Value", "CGST", "SGST", "Total GST", "Exempt Value"],
+        ...data.adjustmentNotes.rows.map((a) => [a.kind === "CREDIT" ? "Credit note" : "Debit note", a.invoiceNumber, formatDate(a.originalInvoiceDate), formatDate(a.adjustedAt), a.reason ?? "", a.taxableAmount, a.cgst, a.sgst, a.taxAmount, a.exemptAmount]),
       ] : []),
     ];
     downloadCsv(`gst-summary-${from}-to-${to}.csv`, rows);
@@ -416,6 +429,47 @@ export default function GstReport() {
                         <TableCell align="right">{formatINR(c.taxableAmount)}</TableCell>
                         <TableCell align="right" sx={{ fontWeight: 700 }}>{formatINR(c.taxAmount)}</TableCell>
                         <TableCell align="right">{formatINR(c.exemptAmount)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            </SectionCard>
+          )}
+
+          {!!data.adjustmentNotes?.count && (
+            <SectionCard
+              title="Credit and debit notes"
+              subtitle="Bills from an earlier period changed in this one (a discount given later, a refund that reduced the bill, a charge added). The change is filed here; the period they were billed in stays as filed."
+            >
+              <TableContainer sx={{ overflowX: "auto", maxHeight: 420 }}>
+                <Table size="small" stickyHeader>
+                  <TableHead>
+                    <TableRow sx={{ "& th": HEAD_SX }}>
+                      <TableCell>Note</TableCell>
+                      <TableCell>Invoice</TableCell>
+                      <TableCell>Bill date</TableCell>
+                      <TableCell>Changed on</TableCell>
+                      <TableCell>Patient</TableCell>
+                      <TableCell align="right">Taxable Value</TableCell>
+                      <TableCell align="right">Total GST</TableCell>
+                      <TableCell align="right">Exempt Value</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {data.adjustmentNotes.rows.map((a) => (
+                      <TableRow key={a.adjustmentId} hover>
+                        <TableCell>{a.kind === "CREDIT" ? "Credit note" : "Debit note"}</TableCell>
+                        <TableCell sx={{ fontFamily: "monospace" }}>{a.invoiceNumber}</TableCell>
+                        <TableCell>{formatDate(a.originalInvoiceDate)}</TableCell>
+                        <TableCell>
+                          {formatDate(a.adjustedAt)}
+                          {a.reason && <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>{a.reason}</Typography>}
+                        </TableCell>
+                        <TableCell>{a.patientName}</TableCell>
+                        <TableCell align="right">{formatINR(a.taxableAmount)}</TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 700 }}>{formatINR(a.taxAmount)}</TableCell>
+                        <TableCell align="right">{formatINR(a.exemptAmount)}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

@@ -8,7 +8,7 @@ import { getApiErrorMessage } from "@/utils/apiError";
 import ErrorState from "@/components/ErrorState";
 import { orderStatusColor, orderStatusLabel } from "@/utils/statusColors";
 import { Box, Typography, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Chip, Button, Dialog, DialogTitle, DialogContent, DialogActions, TextField, MenuItem, Link, Alert, Tabs, Tab, Pagination } from "@mui/material";
-import { CheckCircleRounded, EditRounded, CloudUploadRounded, AddRounded, VerifiedRounded, PrintRounded } from "@mui/icons-material";
+import { CheckCircleRounded, EditRounded, CloudUploadRounded, AddRounded, VerifiedRounded, PrintRounded, CancelRounded } from "@mui/icons-material";
 import RichTextEditor from "@/components/RichTextEditor";
 import ReportText from "@/components/lab/ReportText";
 import { printRadiologyReport } from "@/components/lab/printRadiologyReport";
@@ -28,6 +28,7 @@ import { isUrgent, priorityMeta, urgentRowSx } from "./orderPriority";
 import { useTableSort } from "@/components/table/useTableSort";
 import SortableHeadCell from "@/components/table/SortableHeadCell";
 import { useToast } from "@/providers/ToastContext";
+import { useAskReason } from "@/providers/ConfirmContext";
 import { QUEUE_POLL_MS, QUEUE_LIVE_FALLBACK_MS } from "@/constants/intervals";
 import { refetchUnlessFresh, queueEventConcerns } from "@/utils/liveRefresh";
 import { useLabVerification } from "./useLabVerification";
@@ -38,6 +39,7 @@ const BUCKETS = ["today_pending", "past_pending", "completed", "all"];
 export default function RadiologyOrdersQueue() {
   const verifies = useLabVerification();
   const toast = useToast();
+  const askReason = useAskReason();
   // One scan is addressable as /lab/radiology/:id. Radiology is edited in a
   // dialog rather than on its own page, so the id opens that dialog OVER the
   // queue - which keeps the worklist behind it, and makes the URL, a refresh,
@@ -97,6 +99,26 @@ export default function RadiologyOrdersQueue() {
     refetchInterval: live ? QUEUE_LIVE_FALLBACK_MS : QUEUE_POLL_MS,
   });
   const pastPendingCount: number = pastPending?.pagination?.total ?? 0;
+
+  // Cancel a scan not yet started and not paid or billed (the server checks the
+  // same, and keeps the reason in the audit trail). Inpatient scans are
+  // cancelled from the admission.
+  const handleCancel = async (order: RadiologyOrderRow) => {
+    // One dialog: it states what happens and takes the reason; "Cancel scan" confirms.
+    const reason = await askReason({
+      title: "Cancel scan",
+      message: `Cancel this ${order.scanType || "scan"} for ${order.patient?.firstName || "this patient"}? It will no longer be billable.`,
+      label: "Reason for cancelling", confirmText: "Cancel scan",
+    });
+    if (!reason) return;
+    try {
+      await axiosInstance.post(`/lab/radiology-orders/${order.radiologyOrderId}/cancel`, { reason });
+      toast.success("Scan cancelled");
+      fetchOrders();
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Could not cancel this scan"));
+    }
+  };
 
 
   const [editOrder, setEditOrder] = useState<RadiologyOrderRow | null>(null);
@@ -391,8 +413,13 @@ export default function RadiologyOrdersQueue() {
                     )}
                   </TableCell>
                   <TableCell align="right">
-                    <Button 
-                      variant="outlined" 
+                    {order.status === "PENDING" && !order.admissionId && order.paymentStatus !== "PAID" && order.paymentStatus !== "BILLED" && (
+                      <Button variant="text" size="small" color="error" startIcon={<CancelRounded />} onClick={() => handleCancel(order)} sx={{ mr: 1 }}>
+                        Cancel
+                      </Button>
+                    )}
+                    <Button
+                      variant="outlined"
                       size="small" 
                       startIcon={<EditRounded />}
                       onClick={() => handleEditClick(order)}

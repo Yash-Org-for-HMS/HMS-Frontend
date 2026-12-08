@@ -56,7 +56,7 @@ const REALMS: Record<Realm, { access: string; refresh: string; refreshUrl: strin
 // can pass every API check (those set the header themselves) and still be dead
 // in the browser. "clinical" was exactly that.
 export function realmForUrl(url?: string): Realm {
-  if (url && /^\/(hospital|reception|doctor|nurse|lab|pharmacy|billing|ipd|clinical|vaccination|claims|role-home|ward-round|roster|ward-indents|mrd|store-room|certificates)\b/.test(url)) {
+  if (url && /^\/(hospital|reception|doctor|nurse|lab|pharmacy|billing|ipd|clinical|vaccination|claims|role-home|ward-round|roster|ward-indents|mrd|store-room|store-requests|certificates)\b/.test(url)) {
     return "hospital";
   }
   return "admin";
@@ -87,10 +87,29 @@ axiosInstance.interceptors.request.use(
     if (realm === "hospital" && method !== "get" && config.headers && !config.headers["Idempotency-Key"]) {
       config.headers["Idempotency-Key"] = newRequestKey();
     }
+    // No timeout used to mean a hung request spun for ever. A caller that sets
+    // its own keeps it; 0 is axios's "none set".
+    if (!config.timeout) config.timeout = timeoutFor(config.url, config.data, config.responseType);
     return config;
   },
   (error) => Promise.reject(error)
 );
+
+/**
+ * How long a request may take. Most answer in well under a second: 45 s means
+ * the server or the network is gone. File uploads, imports, exports and file
+ * downloads move real data and get 10 minutes; reports, which add up a period,
+ * get 2. A save that times out is treated like a network failure (no answer):
+ * an offline-capable one is queued under the SAME Idempotency-Key, so if it did
+ * get through, the resend is answered from the kept result, not run twice.
+ */
+export const REQUEST_TIMEOUT_MS = 45_000;
+export function timeoutFor(url: string | undefined, data: unknown, responseType: string | undefined): number {
+  const isForm = typeof FormData !== "undefined" && data instanceof FormData;
+  if (isForm || responseType === "blob" || responseType === "arraybuffer" || /\/(import|export|setup-import|backup|download)\b/.test(url ?? "")) return 10 * 60_000;
+  if (/\/reports?\b/.test(url ?? "")) return 2 * 60_000;
+  return REQUEST_TIMEOUT_MS;
+}
 
 function newRequestKey(): string {
   try {

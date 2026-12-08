@@ -1,7 +1,7 @@
 import { SEMANTIC, BRAND } from "@/styles/accents";
 import { useEnabledModules } from "@/hooks/useEnabledModules";
 import { alpha } from "@mui/material/styles";
-import { formatINR } from "@/utils/format";
+import { formatINRAuto } from "@/utils/format";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Box, Typography, Paper, Skeleton, Chip, Button, Table, TableBody, TableCell,
@@ -51,7 +51,7 @@ interface DashboardStats {
 }
 
 const ACCENT = BRAND.action;
-const inr = (n: any) => formatINR(n, 0);
+const inr = (n: any) => formatINRAuto(n);
 const fmtWait = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`);
 
 // Clickable "needs attention" card.
@@ -229,8 +229,7 @@ export default function ReceptionDashboard() {
         <MiniStat
           icon={<CurrencyRupeeRounded fontSize="small" />}
           title="Collected today"
-          prefix="₹"
-          value={stats?.todaysRevenue || 0}
+          value={inr(stats?.todaysRevenue || 0)}
           loading={loading}
           sub={
             stats?.todaysRefunded && stats.todaysRefunded > 0

@@ -2,7 +2,7 @@ import { BRAND } from "@/styles/accents";
 import { useAskReason } from "@/providers/ConfirmContext";
 import { withConsultReason, ReasonCancelled } from "./withConsultReason";
 import { getApiErrorMessage } from "@/utils/apiError";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Box, Typography, Button, TextField, IconButton,
@@ -24,6 +24,8 @@ interface LabOrderFormProps {
   consultationId?: string | null;
   patientId?: string;
   onRequireSave: () => Promise<string | undefined>;
+  /** Told what is picked but not ordered yet (null = nothing). */
+  onUnsavedChange?: (label: string | null) => void;
 }
 
 const priorities = [
@@ -32,7 +34,7 @@ const priorities = [
   { value: 3, label: "STAT" }
 ];
 
-export default function LabOrderForm({ consultationId, patientId, onRequireSave }: LabOrderFormProps) {
+export default function LabOrderForm({ consultationId, patientId, onRequireSave, onUnsavedChange }: LabOrderFormProps) {
   const [saving, setSaving] = useState(false);
   const toast = useToast();
   const askReason = useAskReason();
@@ -43,6 +45,10 @@ export default function LabOrderForm({ consultationId, patientId, onRequireSave 
   const [pickerOpen, setPickerOpen] = useState(false);
   const [selectedPriority, setSelectedPriority] = useState(1);
   const selectedIds = new Set(items.map((i) => i.chargeItemId));
+  // Tests picked but not ordered are lost on completing the visit - the page asks first.
+  const unsavedLabel = items.length ? `${items.length} lab test${items.length === 1 ? "" : "s"} picked but not ordered` : null;
+  useEffect(() => { onUnsavedChange?.(unsavedLabel); }, [unsavedLabel, onUnsavedChange]);
+  useEffect(() => () => onUnsavedChange?.(null), [onUnsavedChange]);
 
   const { data: existingOrders = [], isLoading: loading, isError, error, refetch } = useQuery<any[]>({
     queryKey: ["lab-orders", consultationId],

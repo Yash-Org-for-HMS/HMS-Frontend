@@ -230,9 +230,9 @@ export default function NurseWard() {
 
       <Divider />
 
-      <Box sx={{ px: 2.5, py: 2, mt: "auto" }}>
+      <Box sx={{ px: 2.5, py: 1.75, mt: "auto" }}>
         <Button fullWidth variant="contained" startIcon={<AssignmentRounded />}
-          onClick={() => navigate("/nurse/chart/" + a.admissionId)} sx={{ textTransform: "none", mb: 1.5 }}>
+          onClick={() => navigate("/nurse/chart/" + a.admissionId)} sx={{ textTransform: "none", mb: 1.25 }}>
           Open chart
         </Button>
         {ACTION_GROUPS.map((g) => (
@@ -240,20 +240,22 @@ export default function NurseWard() {
             <Typography variant="caption" sx={{ display: "block", color: "text.disabled", fontWeight: 700, fontSize: "0.625rem", letterSpacing: 0.7, textTransform: "uppercase", mb: 0.5 }}>
               {g.group}
             </Typography>
-            <Box sx={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 1 }}>
+            {/* Icon beside the label, buttons as wide as their words: no label is
+                cut off ("Medication c...") and the card stays short enough to see
+                more than one patient at 768px. */}
+            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
               {g.items.map((act) => (
                 <Button
                   key={act.key} size="small" variant="outlined" onClick={() => act.open(a)}
+                  startIcon={act.icon}
                   sx={{
-                    textTransform: "none", px: 0.5, minWidth: 0, borderColor: "divider", color: act.tone,
-                    flexDirection: "column", gap: 0.25, py: 0.75, lineHeight: 1.2, fontSize: "0.75rem",
+                    textTransform: "none", px: 1, minWidth: 0, borderColor: "divider", color: act.tone,
+                    py: 0.25, lineHeight: 1.3, fontSize: "0.75rem", whiteSpace: "nowrap",
+                    "& .MuiButton-startIcon": { mr: 0.5, "& svg": { fontSize: 16 } },
                     "&:hover": { borderColor: act.tone, bgcolor: alpha(act.tone, 0.06) },
                   }}
                 >
-                  {act.icon}
-                  <Box component="span" sx={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>
-                    {act.label}
-                  </Box>
+                  {act.label}
                 </Button>
               ))}
             </Box>

@@ -10,7 +10,7 @@ import ModuleGate from "@/components/ModuleGate";
 import {
   Box, Drawer, useTheme, useMediaQuery,
 } from "@mui/material";
-import { HotelRounded } from "@mui/icons-material";
+import { HotelRounded, Inventory2Rounded } from "@mui/icons-material";
 import { useEnabledModules } from "@/hooks/useEnabledModules";
 import SidebarProductHeader from "@/components/layout/SidebarProductHeader";
 import TopBar, { TopBarSpacer } from "@/components/layout/TopBar";
@@ -67,6 +67,7 @@ export default function HousekeepingLayout() {
   });
   const menuItems = [
     { text: "Bed Board", icon: <HotelRounded />, path: "/housekeeping/beds", section: "Beds", badge: toClean?.count || 0 },
+    { text: "Store requests", icon: <Inventory2Rounded />, path: "/housekeeping/store-requests", section: "Store" },
   ];
 
   const [mobileOpen, setMobileOpen] = useState(false);

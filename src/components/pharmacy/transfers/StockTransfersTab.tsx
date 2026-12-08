@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  Box, Button, Chip, MenuItem, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography,
+  Box, Button, Chip, MenuItem, Table, TableBody, TableCell, TableContainer, TableHead, TablePagination, TableRow, TextField, Typography,
 } from "@mui/material";
 import { AddRounded, ArrowForwardRounded } from "@mui/icons-material";
 import { axiosInstance } from "@/api/axios";
@@ -23,6 +23,8 @@ function Stat({ label, value, color }: { label: string; value: string; color: st
   );
 }
 
+const PAGE_SIZE = 50;
+
 /**
  * Stock moving between this hospital's branches. Incoming and outgoing sit on
  * one list, because the question is always the same: what is waiting on me -
@@ -37,11 +39,12 @@ export default function StockTransfersTab({ branches, shortReasons, here, medici
   onStockChanged: () => void;
 }) {
   const [status, setStatus] = useState<TransferStatus | "">("");
+  const [page, setPage] = useState(0);
   const [openId, setOpenId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
-  const { data, isLoading, isError, error, refetch } = useQuery<{ totals: { awaitingDispatch: number; inTransit: number; unitsInTransit: number }; rows: TransferRow[] }>({
-    queryKey: ["stock-transfers", status],
-    queryFn: async () => (await axiosInstance.get("/pharmacy/stock-transfers", { params: status ? { status } : {} })).data.data,
+  const { data, isLoading, isError, error, refetch } = useQuery<{ totals: { awaitingDispatch: number; inTransit: number; unitsInTransit: number }; rows: TransferRow[]; total?: number }>({
+    queryKey: ["stock-transfers", status, page],
+    queryFn: async () => (await axiosInstance.get("/pharmacy/stock-transfers", { params: { ...(status ? { status } : {}), page: page + 1, limit: PAGE_SIZE } })).data.data,
   });
 
   const changed = () => { refetch(); onStockChanged(); };
@@ -60,7 +63,7 @@ export default function StockTransfersTab({ branches, shortReasons, here, medici
       </Box>
 
       <Box sx={{ display: "flex", justifyContent: "space-between", gap: 2, mb: 1.5, flexWrap: "wrap" }}>
-        <TextField id="transfer-status-filter" select size="small" label="Show" value={status} onChange={(e) => setStatus(e.target.value as TransferStatus | "")} sx={{ minWidth: 200 }} SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }}>
+        <TextField id="transfer-status-filter" select size="small" label="Show" value={status} onChange={(e) => { setStatus(e.target.value as TransferStatus | ""); setPage(0); }} sx={{ minWidth: 200 }} SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }}>
           <MenuItem value="">Every transfer</MenuItem>
           {(Object.keys(TRANSFER_STATUS) as TransferStatus[]).map((s) => <MenuItem key={s} value={s}>{TRANSFER_STATUS[s].label}</MenuItem>)}
         </TextField>
@@ -124,6 +127,9 @@ export default function StockTransfersTab({ branches, shortReasons, here, medici
               })}
             </TableBody>
           </Table>
+          {(data.total ?? data.rows.length) > PAGE_SIZE && (
+            <TablePagination component="div" count={data.total ?? data.rows.length} page={page} rowsPerPage={PAGE_SIZE} rowsPerPageOptions={[PAGE_SIZE]} onPageChange={(_, p) => setPage(p)} />
+          )}
         </TableContainer>
       )}
 

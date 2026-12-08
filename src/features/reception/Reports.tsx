@@ -103,21 +103,21 @@ export function OpRegistration() {
               the record all along and none of them reached this page, so it
               could not say who the hospital is drawing or from where. */}
           <Grid container spacing={2.5} sx={{ mb: 2.5 }}>
-            <Grid size={{ xs: 12, md: 3 }}>
+            <Grid size={{ xs: 12, md: 6 }}>
               <SimpleTable title="By gender" head={["Gender", "Patients"]}
                 rows={(data.byGender ?? []).map((g: Tally) => [g.label, String(g.count)])} />
             </Grid>
-            <Grid size={{ xs: 12, md: 3 }}>
+            <Grid size={{ xs: 12, md: 6 }}>
               <SimpleTable title="By age" head={["Age band", "Patients"]}
                 rows={(data.byAgeBand ?? []).map((a: Tally) => [a.label, String(a.count)])} />
             </Grid>
-            <Grid size={{ xs: 12, md: 3 }}>
+            <Grid size={{ xs: 12, md: 6 }}>
               {/* Names the referrer where there is one - "Doctor" said a
                   referral existed without saying whose. */}
               <SimpleTable title="By referral source" head={["Source", "Patients"]}
                 rows={(data.bySource ?? []).map((s: Tally) => [s.label, String(s.count)])} />
             </Grid>
-            <Grid size={{ xs: 12, md: 3 }}>
+            <Grid size={{ xs: 12, md: 6 }}>
               <SimpleTable title="Top cities" head={["City", "Patients"]}
                 rows={(data.byCity ?? []).map((c: Tally) => [c.label, String(c.count)])} />
             </Grid>
@@ -234,7 +234,7 @@ export function DiagnosisWise() {
           </Grid>
 
           <Grid container spacing={2.5} sx={{ mb: 2.5 }}>
-            <Grid size={{ xs: 12, md: 4 }}>
+            <Grid size={{ xs: 12, md: 6 }}>
               <SimpleTable title="By doctor" head={["Doctor", "Consultations"]}
                 rows={(data.byDoctor ?? []).map((d: { doctor: string; count: number }) => [d.doctor, String(d.count)])} />
             </Grid>
@@ -424,17 +424,17 @@ export function DailyOpd() {
               was rendered - the summary said how many appointments there were
               without saying who saw them or where they ended up. */}
           <Grid container spacing={2.5}>
-            <Grid size={{ xs: 12, md: 4 }}>
+            <Grid size={{ xs: 12, md: 6 }}>
               <SimpleTable title="By department" head={["Department", "Appointments"]}
                 rows={data.byDepartment.map((d: any) => [d.departmentName, String(d.count)])} />
             </Grid>
-            <Grid size={{ xs: 12, md: 4 }}>
-              <SimpleTable title="By doctor" head={["Doctor", "Total", "Completed"]}
-                rows={(data.byDoctor ?? []).map((d: { doctorName: string; total: number; completed: number }) => [d.doctorName, String(d.total), String(d.completed)])} />
-            </Grid>
-            <Grid size={{ xs: 12, md: 4 }}>
+            <Grid size={{ xs: 12, md: 6 }}>
               <SimpleTable title="By status" head={["Status", "Appointments"]}
                 rows={(data.byStatus ?? []).map((s: { label: string; count: number }) => [s.label, String(s.count)])} />
+            </Grid>
+            <Grid size={{ xs: 12 }}>
+              <SimpleTable title="By doctor" head={["Doctor", "Total", "Completed"]}
+                rows={(data.byDoctor ?? []).map((d: { doctorName: string; total: number; completed: number }) => [d.doctorName, String(d.total), String(d.completed)])} />
             </Grid>
           </Grid>
         </Box>
