@@ -107,7 +107,8 @@ export const REQUEST_TIMEOUT_MS = 45_000;
 export function timeoutFor(url: string | undefined, data: unknown, responseType: string | undefined): number {
   const isForm = typeof FormData !== "undefined" && data instanceof FormData;
   if (isForm || responseType === "blob" || responseType === "arraybuffer" || /\/(import|export|setup-import|backup|download)\b/.test(url ?? "")) return 10 * 60_000;
-  if (/\/reports?\b/.test(url ?? "")) return 2 * 60_000;
+  // "/reports/...", "/gst-report" and the finance analytics all add up a period.
+  if (/[/-]reports?\b|\/analytics\b/.test(url ?? "")) return 2 * 60_000;
   return REQUEST_TIMEOUT_MS;
 }
 
