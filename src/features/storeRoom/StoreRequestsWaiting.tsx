@@ -12,9 +12,9 @@ import { getApiErrorMessage } from "@/utils/apiError";
 import { formatDateTime } from "@/utils/format";
 import { SEMANTIC } from "@/styles/accents";
 
-// Requests from wards and housekeeping (backend storeRoom.service): the store
+// Requests from wards, housekeeping, reception and lab (backend storeRoom.service): the store
 // keeper sends them through the usual issue, so they show under Out on issue
-// and come back the usual way - or says no, with a reason the ward sees.
+// and come back the usual way - or says no, with a reason the person who asked sees.
 
 export interface WaitingRequest {
   storeRequestId: string; storeItemId: string; itemName: string; unit: string | null; tracking: "COUNT" | "TAGGED";
@@ -31,7 +31,7 @@ export function RequestsWaiting({ requests, canEdit, allBranches, onChanged }: {
   return (
     <Paper elevation={0} sx={{ borderRadius: 3, border: "1px solid", borderColor: "divider" }}>
       {requests.length === 0 ? (
-        <Mascot pose="nothing-here-yet" title="No requests waiting" subtitle="Nurses and housekeeping ask for items from their Store requests page." />
+        <Mascot pose="nothing-here-yet" title="No requests waiting" subtitle="Nurses, housekeeping, reception and lab ask for items from their Store requests page." />
       ) : (
         <TableContainer>
           <Table size="small">
@@ -77,10 +77,12 @@ export function RequestsWaiting({ requests, canEdit, allBranches, onChanged }: {
 function IssueRequestDialog({ r, onClose, onDone }: { r: WaitingRequest; onClose: () => void; onDone: () => void }) {
   const toast = useToast();
   const tagged = r.tracking === "TAGGED";
+  // Same key as the item window, so the cache holds the whole item: pick the units out.
   const { data: units = [] } = useQuery({
     queryKey: ["store-item", r.storeItemId],
     enabled: tagged,
-    queryFn: async () => (await axiosInstance.get(`/store-room/items/${r.storeItemId}`)).data.data.units as UnitRow[],
+    queryFn: async () => (await axiosInstance.get(`/store-room/items/${r.storeItemId}`)).data.data as { units: UnitRow[] },
+    select: (item) => item.units,
   });
   const ready = units.filter((u) => u.status === "IN_STORE" && u.condition === "WORKING");
   const most = Math.min(r.quantity, r.inStore);
@@ -147,7 +149,7 @@ function RefuseDialog({ r, onClose, onDone }: { r: WaitingRequest; onClose: () =
     <Dialog open onClose={onClose} maxWidth="xs" fullWidth>
       <DialogTitle>Say no to {r.itemName} for {r.neededFor}</DialogTitle>
       <DialogContent>
-        <TextField autoFocus fullWidth size="small" required label="Reason (the ward sees this)" value={note} onChange={(e) => setNote(e.target.value)} inputProps={{ maxLength: 500 }} sx={{ mt: 1 }} />
+        <TextField autoFocus fullWidth size="small" required label="Reason (the person who asked sees this)" value={note} onChange={(e) => setNote(e.target.value)} inputProps={{ maxLength: 500 }} sx={{ mt: 1 }} />
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} sx={{ textTransform: "none" }}>Cancel</Button>
