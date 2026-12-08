@@ -47,6 +47,12 @@ export const loginFieldSx = {
     "&.Mui-error fieldset": { borderColor: "#ef4444" },
   },
   "& .MuiOutlinedInput-input": { paddingTop: "14.5px", paddingBottom: "14.5px" },
+  // Chrome tints a filled-in field light blue, but only the input box - not the
+  // rounded ends or the icons - so it showed as a blue block inside a grey pill.
+  "& .MuiOutlinedInput-input:-webkit-autofill": {
+    WebkitBoxShadow: "0 0 0 100px #F5F5F7 inset", WebkitTextFillColor: "#0f172a", caretColor: "#0f172a",
+  },
+  "& .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-input:-webkit-autofill": { WebkitBoxShadow: "0 0 0 100px #fff inset" },
   "& .MuiOutlinedInput-root.Mui-focused .field-lead-icon": { color: LOGIN_ACCENT },
 } as const;
 

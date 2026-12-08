@@ -1,4 +1,4 @@
-import { Box, Button } from "@mui/material";
+import { Box, Button, Typography } from "@mui/material";
 import type { ReactNode } from "react";
 import { BRAND, alpha } from "@/styles/accents";
 import { loginSubmitSx, loginSubmitBusySx } from "./loginDesign";
@@ -76,17 +76,84 @@ export function LoginSubmitButton({ busy, label = "Login" }: { busy: boolean; la
   );
 }
 
+/** The green of the logo's heartbeat line. */
+const LOGO_GREEN = "#8ECF9E";
+
 /**
- * Page frame: the soft background, the centred column, the mark and the portal
- * badge. The form sits directly on the background - no card.
+ * The heartbeat line that runs through the logo's dolphin, traced from the
+ * logo onto the screen (viewBox 0 0 1000 1000). It enters the left edge three
+ * quarters of the way down and leaves the top edge two thirds across, which on
+ * a usual desktop screen keeps the logo's own proportions - spanning the full
+ * height stretched the beat into a hill.
+ */
+const WAVE = "M0,750 L175,461 C225,368 255,250 292,237 C323,229 348,355 385,361 C403,366 416,342 424,321 L521,79 C551,8 607,-13 650,0";
+
+/**
+ * How long the line takes to draw itself, and how long it waits first: at
+ * 0.9s with no wait it was over before the page had settled and nobody saw it.
+ */
+const DRAW_MS = 2400;
+const DRAW_DELAY_MS = 400;
+
+/**
+ * Desktop: the screen is split along the logo's heartbeat line - brand blue
+ * with the white mark above it, the form on the light side below. On load the
+ * line traces itself left to right like a monitor, once.
+ */
+function WaveSplit() {
+  return (
+    <Box aria-hidden sx={{
+      display: { xs: "none", md: "block" }, position: "absolute", inset: 0, pointerEvents: "none",
+      "@keyframes loginTrace": { from: { transform: "scaleX(0)" }, to: { transform: "scaleX(1)" } },
+      // Nobody should have to sit through it: shown finished, straight away.
+      "@media (prefers-reduced-motion: reduce)": { "& .login-trace": { animation: "none !important" } },
+    }}>
+      <Box component="svg" viewBox="0 0 1000 1000" preserveAspectRatio="none" sx={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}>
+        <defs>
+          {/* A shade deeper at the top-left, the brand blue by the line: depth without adding anything. */}
+          <linearGradient id="loginBlue" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor={BRAND.actionDark} />
+            <stop offset="0.6" stopColor={BRAND.action} />
+          </linearGradient>
+          {/* The line only moves left to right, so a widening clip draws it. */}
+          <clipPath id="loginTraceClip">
+            <rect className="login-trace" width="1000" height="1000"
+              style={{ transformOrigin: "0 0", animation: `loginTrace ${DRAW_MS}ms ease-in-out ${DRAW_DELAY_MS}ms both` }} />
+          </clipPath>
+        </defs>
+        <path d={`${WAVE} L0,0 Z`} fill="url(#loginBlue)" />
+        <path d={WAVE} clipPath="url(#loginTraceClip)" fill="none" stroke={LOGO_GREEN} strokeWidth={7} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+      </Box>
+      <Box
+        component="img"
+        src="/Dolphin_logo_white.png"
+        alt=""
+        sx={{ position: "absolute", top: "9%", left: "5%", width: "clamp(220px, 19vw, 320px)", height: "auto" }}
+      />
+    </Box>
+  );
+}
+
+/**
+ * Page frame: the soft background, the mark and the portal badge. On a desktop
+ * the screen splits along the logo's heartbeat line and the form sits on the
+ * light side; on a narrow screen it is the centred column. The form sits
+ * directly on the background - no card.
  */
 export function LoginShell({ title, children }: LoginShellProps) {
   return (
     <Box sx={{
-      minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", px: 3, py: 6,
-      backgroundImage: "url('/login.png')", backgroundSize: "cover", backgroundPosition: "center", backgroundRepeat: "no-repeat",
+      position: "relative", overflow: "hidden",
+      minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: { xs: "center", md: "flex-end" },
+      // The form's centre at about two thirds across: the middle of the light side.
+      px: 3, py: 6, pr: { md: "18vw" },
+      bgcolor: "#f4f6f9",
+      // The illustrated background only for the narrow, centred layout; beside
+      // the split its dolphin repeated the logo's.
+      backgroundImage: { xs: "url('/login.png')", md: "none" }, backgroundSize: "cover", backgroundPosition: "center", backgroundRepeat: "no-repeat",
     }}>
-      <Box sx={{ width: "100%", maxWidth: 400 }}>
+      <WaveSplit />
+      <Box sx={{ position: "relative", width: "100%", maxWidth: { xs: 400, md: 440 }, mt: { md: "8vh" } }}>
         {/* The one screen every user meets before they are anyone, so it is the
             one that has to say whose software this is. Above the portal name,
             not beside it: the product is the constant, the portal is the door.
@@ -98,7 +165,7 @@ export function LoginShell({ title, children }: LoginShellProps) {
           component="img"
           src="/Dolphin_logo_blue.png"
           alt="Dolphin Hospital Management System"
-          sx={{ width: 248, height: "auto", display: "block", mx: "auto", mb: 3.5 }}
+          sx={{ width: 248, height: "auto", display: { xs: "block", md: "none" }, mx: "auto", mb: 3.5 }}
         />
 
         {/* The portal name is a LABEL, not a headline: its whole job is to say
@@ -114,7 +181,7 @@ export function LoginShell({ title, children }: LoginShellProps) {
               bgcolor: alpha(BRAND.action, 0.09),
               border: "1px solid", borderColor: alpha(BRAND.action, 0.18),
               color: BRAND.action,
-              fontSize: "0.75rem", fontWeight: 700, letterSpacing: "1.1px",
+              fontSize: { xs: "0.75rem", md: "0.8rem" }, fontWeight: 700, letterSpacing: "1.1px",
               textTransform: "uppercase", lineHeight: 1.4, whiteSpace: "nowrap",
             }}
           >
@@ -125,6 +192,12 @@ export function LoginShell({ title, children }: LoginShellProps) {
         {children}
 
       </Box>
+      <Typography variant="caption" sx={{
+        display: { xs: "none", md: "block" }, position: "absolute", bottom: 20, right: "18vw", width: 440,
+        textAlign: "center", color: "text.secondary",
+      }}>
+        © {new Date().getFullYear()} UserEx Consulting Pvt Ltd
+      </Typography>
     </Box>
   );
 }
