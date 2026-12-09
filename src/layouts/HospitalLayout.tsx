@@ -33,7 +33,7 @@ export default function HospitalLayout() {
 
   const { user } = useHospitalAuth();
   const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down("md"));
+  const isMobile = useMediaQuery(theme.breakpoints.down("lg"));
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -199,7 +199,7 @@ export default function HospitalLayout() {
       {/* ── Sidebar ─────────────────────────────────────── */}
       <Box
         component="nav"
-        sx={{ width: { md: drawerWidth }, flexShrink: { md: 0 } }}
+        sx={{ width: { lg: drawerWidth }, flexShrink: { lg: 0 } }}
       >
         <Drawer
           variant="temporary"
@@ -207,7 +207,7 @@ export default function HospitalLayout() {
           onClose={handleDrawerToggle}
           ModalProps={{ keepMounted: true }}
           sx={{
-            display: { xs: "block", md: "none" },
+            display: { xs: "block", lg: "none" },
             "& .MuiDrawer-paper": {
               boxSizing: "border-box",
               width: drawerWidth,
@@ -220,7 +220,7 @@ export default function HospitalLayout() {
         <Drawer
           variant="permanent"
           sx={{
-            display: { xs: "none", md: "block" },
+            display: { xs: "none", lg: "block" },
             "& .MuiDrawer-paper": floatingSidebarPaper(drawerWidth)
           }}
           open
@@ -239,7 +239,7 @@ export default function HospitalLayout() {
           // sideways instead of the table scrolling inside its own card.
           minWidth: 0,
           p: 3,
-          width: { md: `calc(100% - ${drawerWidth}px)` },
+          width: { lg: `calc(100% - ${drawerWidth}px)` },
           minHeight: "100vh",
           display: "flex",
           flexDirection: "column",

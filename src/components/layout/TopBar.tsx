@@ -22,7 +22,7 @@ import { useOfflineState } from "@/offline/offlineState";
 /** Room under the fixed bar, at the top of a panel's content (and its offline banner, while shown). */
 export function TopBarSpacer() {
   const banner = useOfflineState().online ? 0 : OFFLINE_BANNER_HEIGHT;
-  return <Box aria-hidden sx={{ height: { xs: TOP_BAR_HEIGHT + banner, md: TOP_BAR_HEIGHT + FLOAT_GAP + banner }, flexShrink: 0 }} />;
+  return <Box aria-hidden sx={{ height: { xs: TOP_BAR_HEIGHT + banner, lg: TOP_BAR_HEIGHT + FLOAT_GAP + banner }, flexShrink: 0 }} />;
 }
 
 interface TopBarProps {
@@ -81,19 +81,19 @@ export default function TopBar({ drawerWidth, onMenu, announcements }: TopBarPro
         // breakpoint resets the colour to the text colour.
         borderStyle: "solid",
         borderColor: "divider",
-        borderWidth: { xs: "0 0 1px 0", md: "1px" },
+        borderWidth: { xs: "0 0 1px 0", lg: "1px" },
         // A desktop: a rounded card floating over the page, lined up with the
         // content's own edges (its 24px padding) and as soft as the sidebar.
-        top: { md: FLOAT_GAP },
-        left: { md: drawerWidth + 24 },
-        right: { md: 24 },
-        width: { md: "auto" },
-        borderRadius: { md: CARD_RADIUS },
-        boxShadow: { md: CARD_SHADOW },
+        top: { lg: FLOAT_GAP },
+        left: { lg: drawerWidth + 24 },
+        right: { lg: 24 },
+        width: { lg: "auto" },
+        borderRadius: { lg: CARD_RADIUS },
+        boxShadow: { lg: CARD_SHADOW },
       }}
     >
       <Toolbar sx={{ minHeight: `${TOP_BAR_HEIGHT}px !important`, gap: { xs: 1, md: 1.5 }, px: { xs: 1.5, md: 3 } }}>
-        <IconButton edge="start" onClick={onMenu} aria-label="Open the menu" sx={{ display: { md: "none" } }}>
+        <IconButton edge="start" onClick={onMenu} aria-label="Open the menu" sx={{ display: { lg: "none" } }}>
           <MenuIcon />
         </IconButton>
 

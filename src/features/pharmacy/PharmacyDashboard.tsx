@@ -199,6 +199,7 @@ export default function PharmacyDashboard() {
                     {/* Was a column of order-ID fragments (6D5CFAB3, 0FDA7C50).
                         Nobody recognises a sale by its id - they recognise the
                         patient and what was dispensed. */}
+                    <Box sx={{ overflowX: "auto" }}>
                     <Table>
                       <TableHead>
                         <TableRow>
@@ -224,6 +225,7 @@ export default function PharmacyDashboard() {
                         ))}
                       </TableBody>
                     </Table>
+                    </Box>
                   </Paper>
                 </Grid>
               </Grid>

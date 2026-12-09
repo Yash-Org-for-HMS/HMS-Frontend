@@ -57,7 +57,7 @@ export default function AdminLayout() {
 
   const { user, logout } = useAuth();
   const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down("md"));
+  const isMobile = useMediaQuery(theme.breakpoints.down("lg"));
   const navigate = useNavigate();
   const location = useLocation();
   const { t } = useTranslation();
@@ -235,9 +235,9 @@ export default function AdminLayout() {
         position="fixed"
         elevation={0}
         sx={{
-          display: { xs: "block", md: "none" },
-          width: { md: `calc(100% - ${drawerWidth}px)` },
-          ml: { md: `${drawerWidth}px` },
+          display: { xs: "block", lg: "none" },
+          width: { lg: `calc(100% - ${drawerWidth}px)` },
+          ml: { lg: `${drawerWidth}px` },
           bgcolor: "background.paper",
           backdropFilter: "blur(12px)",
           borderBottom: "1px solid", borderColor: "divider",
@@ -248,12 +248,12 @@ export default function AdminLayout() {
             color="inherit"
             edge="start"
             onClick={handleDrawerToggle}
-            sx={{ mr: 2, display: { md: "none" } }}
+            sx={{ mr: 2, display: { lg: "none" } }}
           >
             <MenuIcon />
           </IconButton>
           
-          <Box sx={{ display: { xs: "none", md: "block" } }} />
+          <Box sx={{ display: { xs: "none", lg: "block" } }} />
 
           
         </Toolbar>
@@ -262,7 +262,7 @@ export default function AdminLayout() {
       {/* ── Sidebar ─────────────────────────────────────── */}
       <Box
         component="nav"
-        sx={{ width: { md: drawerWidth }, flexShrink: { md: 0 } }}
+        sx={{ width: { lg: drawerWidth }, flexShrink: { lg: 0 } }}
       >
         <Drawer
           variant="temporary"
@@ -270,7 +270,7 @@ export default function AdminLayout() {
           onClose={handleDrawerToggle}
           ModalProps={{ keepMounted: true }}
           sx={{
-            display: { xs: "block", md: "none" },
+            display: { xs: "block", lg: "none" },
             "& .MuiDrawer-paper": {
               boxSizing: "border-box",
               width: drawerWidth,
@@ -283,7 +283,7 @@ export default function AdminLayout() {
         <Drawer
           variant="permanent"
           sx={{
-            display: { xs: "none", md: "block" },
+            display: { xs: "none", lg: "block" },
             "& .MuiDrawer-paper": {
               boxSizing: "border-box",
               width: drawerWidth,
@@ -309,13 +309,13 @@ export default function AdminLayout() {
           // sideways instead of the table scrolling inside its own card.
           minWidth: 0,
           p: 3,
-          width: { md: `calc(100% - ${drawerWidth}px)` },
+          width: { lg: `calc(100% - ${drawerWidth}px)` },
           minHeight: "100vh",
           display: "flex",
           flexDirection: "column",
         }}
       >
-        <Toolbar sx={{ display: { xs: "block", md: "none" } }} /> {/* Spacer for fixed AppBar */}
+        <Toolbar sx={{ display: { xs: "block", lg: "none" } }} /> {/* Spacer for fixed AppBar */}
         <Outlet />
       </Box>
     </Box>

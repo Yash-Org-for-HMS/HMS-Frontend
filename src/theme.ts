@@ -277,6 +277,17 @@ const themeOptions: ThemeOptions = {
         }
       },
     },
+    // A laptop at 125% zoom is ~610px tall: MUI's 32px margins plus a tall form
+    // left the Save row half off screen. Tighter on short screens only.
+    MuiDialog: {
+      styleOverrides: {
+        paper: {
+          "@media (max-height: 760px)": {
+            "&:not(.MuiDialog-paperFullScreen)": { margin: 16, maxHeight: "calc(100% - 32px)" },
+          },
+        },
+      },
+    },
     MuiOutlinedInput: {
       styleOverrides: {
         // Focus ring follows the active (per-panel) primary accent.

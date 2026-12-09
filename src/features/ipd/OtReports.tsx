@@ -203,6 +203,7 @@ function Utilisation({ d }: { d: Any }) {
 
       <Card title="By theatre">
         {t.length === 0 ? <Empty what="theatres" /> : (
+          <Box sx={{ overflowX: "auto" }}>
           <Table size="small">
             <TableHead>
               <TableRow>
@@ -243,6 +244,7 @@ function Utilisation({ d }: { d: Any }) {
               ))}
             </TableBody>
           </Table>
+          </Box>
         )}
         <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mt: 2 }}>
           "Ran to plan" is actual time against booked time. Over 100% means lists routinely run late.
@@ -265,6 +267,7 @@ function Turnaround({ d }: { d: Any }) {
       </Grid>
       <Card title="By theatre">
         {t.length === 0 ? <Empty what="back-to-back cases" /> : (
+          <Box sx={{ overflowX: "auto" }}>
           <Table size="small">
             <TableHead><TableRow>
               <TableCell>Theatre</TableCell><TableCell align="right">Gaps</TableCell>
@@ -284,10 +287,12 @@ function Turnaround({ d }: { d: Any }) {
               ))}
             </TableBody>
           </Table>
+          </Box>
         )}
       </Card>
       <Card title="The longest gaps - the ones worth asking about">
         {longest.length === 0 ? <Empty what="gaps" /> : (
+          <Box sx={{ overflowX: "auto" }}>
           <Table size="small">
             <TableHead><TableRow>
               <TableCell>Theatre</TableCell><TableCell>Day</TableCell><TableCell>After</TableCell><TableCell>Before</TableCell><TableCell align="right">Gap</TableCell>
@@ -304,6 +309,7 @@ function Turnaround({ d }: { d: Any }) {
               ))}
             </TableBody>
           </Table>
+          </Box>
         )}
       </Card>
     </>
@@ -387,6 +393,7 @@ function Cancellations({ d }: { d: Any }) {
       </Card>
       <Card title="The cases">
         {cases.length === 0 ? <Empty what="cancellations" /> : (
+          <Box sx={{ overflowX: "auto" }}>
           <Table size="small">
             <TableHead><TableRow><TableCell>Procedure</TableCell><TableCell>Was booked for</TableCell><TableCell>Reason</TableCell></TableRow></TableHead>
             <TableBody>
@@ -399,6 +406,7 @@ function Cancellations({ d }: { d: Any }) {
               ))}
             </TableBody>
           </Table>
+          </Box>
         )}
         {casePage.pager}
       </Card>
@@ -433,6 +441,7 @@ function Complications({ d }: { d: Any }) {
 
       <Card title="Complications recorded">
         {list.length === 0 ? <Empty what="complications" /> : (
+          <Box sx={{ overflowX: "auto" }}>
           <Table size="small">
             <TableHead><TableRow><TableCell>Patient</TableCell><TableCell>Procedure</TableCell><TableCell>When</TableCell><TableCell>What happened</TableCell></TableRow></TableHead>
             <TableBody>
@@ -446,12 +455,14 @@ function Complications({ d }: { d: Any }) {
               ))}
             </TableBody>
           </Table>
+          </Box>
         )}
         {listPage.pager}
       </Card>
 
       <Card title="Unplanned returns to theatre">
         {returns.length === 0 ? <Empty what="returns" /> : (
+          <Box sx={{ overflowX: "auto" }}>
           <Table size="small">
             <TableHead><TableRow><TableCell>Patient</TableCell><TableCell>First operation</TableCell><TableCell>Came back for</TableCell><TableCell align="right">Days later</TableCell></TableRow></TableHead>
             <TableBody>
@@ -465,6 +476,7 @@ function Complications({ d }: { d: Any }) {
               ))}
             </TableBody>
           </Table>
+          </Box>
         )}
         {returnPage.pager}
       </Card>
@@ -511,6 +523,7 @@ function Revenue({ d }: { d: Any }) {
 
       <Card title="Fees by doctor">
         {byDoctor.length === 0 ? <Empty what="attributed fees" /> : (
+          <Box sx={{ overflowX: "auto" }}>
           <Table size="small">
             <TableHead><TableRow><TableCell>Doctor</TableCell><TableCell align="right">Earned</TableCell></TableRow></TableHead>
             <TableBody>
@@ -522,6 +535,7 @@ function Revenue({ d }: { d: Any }) {
               ))}
             </TableBody>
           </Table>
+          </Box>
         )}
         <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mt: 2 }}>
           Only fees recorded against a named doctor appear here. An unattributed fee is revenue, but not anybody's earnings.

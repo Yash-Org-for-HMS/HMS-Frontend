@@ -51,12 +51,15 @@ export default function DischargeDialog({ open, onClose, onDone, admissionId }: 
 
   // An open insurance/scheme claim for this admission (if any) - its approved
   // amount tells us how much of this bill the payer covers vs the patient.
-  const { data: claims = [] } = useQuery({
+  const { data: claims = [], isFetched: claimsLoaded } = useQuery({
     queryKey: ["ipd-admission-claim", admissionId],
     queryFn: async () => (await axiosInstance.get("/claims", { params: { admissionId } })).data.data as AdmissionClaimRef[],
     enabled: open,
   });
   const claim = claims[0];
+  // An insured stay with no claim has nobody to send the bill to: the server
+  // refuses it, so say so here and point at the two ways out.
+  const insuredNoClaim = claimsLoaded && !claim && (detail?.payerType === "INSURANCE" || detail?.payerType === "GOVT_SCHEME");
   const claimApproved = claim ? Number(claim.preAuthApprovedAmount || 0) : 0;
 
   // Active room classes (Schedule of Charges) - options for the pricing override.
@@ -349,6 +352,15 @@ export default function DischargeDialog({ open, onClose, onDone, admissionId }: 
           {/* A theatre case puts nothing on this bill until it is finished and
               its charges are added on the case's Bill tab. Said here, before
               the bill is made, not found afterwards. */}
+          {insuredNoClaim && (
+            <Alert severity="error" sx={{ borderRadius: 2 }}>
+              <Typography variant="body2" sx={{ fontWeight: 700, mb: 0.5 }}>This stay is marked insured but has no claim</Typography>
+              <Typography variant="body2">
+                Create the claim first, or change the payer to Cash (self-pay) with a reason from the admission's menu. Then discharge.
+              </Typography>
+            </Alert>
+          )}
+
           {theatreWarnings.length > 0 && (
             <Alert severity="warning" sx={{ borderRadius: 2 }}>
               <Typography variant="body2" sx={{ fontWeight: 700, mb: 0.5 }}>
@@ -535,7 +547,7 @@ export default function DischargeDialog({ open, onClose, onDone, admissionId }: 
         {/* A leftover advance has to be dealt with explicitly: refund or hold,
             and a hold carries its reason. */}
         <Button variant="contained" onClick={submit}
-          disabled={saving || !detail || unpriced.length > 0 || extrasInvalid || (depositRefundable > 0 && (!advanceAction || (advanceAction === "HOLD" && holdReason.trim().length < 3)))}
+          disabled={saving || !detail || insuredNoClaim || unpriced.length > 0 || extrasInvalid || (depositRefundable > 0 && (!advanceAction || (advanceAction === "HOLD" && holdReason.trim().length < 3)))}
           startIcon={saving ? <HeartbeatLoader size={22} /> : <LogoutRounded />}
           sx={{ bgcolor: SEMANTIC.danger, "&:hover": { bgcolor: SEMANTIC.dangerDark } }}>
           Discharge & Bill

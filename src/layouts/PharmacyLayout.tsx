@@ -33,7 +33,7 @@ export default function PharmacyLayout() {
 
   
   const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down("md"));
+  const isMobile = useMediaQuery(theme.breakpoints.down("lg"));
   const navigate = useNavigate();
   const location = useLocation();
   const { isModuleEnabled } = useEnabledModules();
@@ -100,11 +100,11 @@ export default function PharmacyLayout() {
     <Box sx={{ display: "flex", minHeight: "100vh", bgcolor: "background.default" }}>
       <TopBar drawerWidth={drawerWidth} onMenu={handleDrawerToggle} announcements={{ count: announcementsUnread, onOpen: () => navigate("/pharmacy/announcements") }} />
 
-      <Box component="nav" sx={{ width: { md: drawerWidth }, flexShrink: { md: 0 } }}>
-        <Drawer variant="temporary" open={mobileOpen} onClose={handleDrawerToggle} ModalProps={{ keepMounted: true }} sx={{ display: { xs: "block", md: "none" }, "& .MuiDrawer-paper": { boxSizing: "border-box", width: drawerWidth, borderRight: "none" } }}>
+      <Box component="nav" sx={{ width: { lg: drawerWidth }, flexShrink: { lg: 0 } }}>
+        <Drawer variant="temporary" open={mobileOpen} onClose={handleDrawerToggle} ModalProps={{ keepMounted: true }} sx={{ display: { xs: "block", lg: "none" }, "& .MuiDrawer-paper": { boxSizing: "border-box", width: drawerWidth, borderRight: "none" } }}>
           {drawerContent}
         </Drawer>
-        <Drawer variant="permanent" sx={{ display: { xs: "none", md: "block" }, "& .MuiDrawer-paper": floatingSidebarPaper(drawerWidth) }} open>
+        <Drawer variant="permanent" sx={{ display: { xs: "none", lg: "block" }, "& .MuiDrawer-paper": floatingSidebarPaper(drawerWidth) }} open>
           {drawerContent}
         </Drawer>
       </Box>
@@ -113,7 +113,7 @@ export default function PharmacyLayout() {
           // A flex item defaults to min-width:auto, so it refuses to shrink
           // below its content: one wide table made the whole page scroll
           // sideways instead of the table scrolling inside its own card.
-          minWidth: 0, p: 3, width: { md: `calc(100% - ${drawerWidth}px)` }, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+          minWidth: 0, p: 3, width: { lg: `calc(100% - ${drawerWidth}px)` }, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
         <TopBarSpacer />
         <TrialBanner />
         <ModuleGate module="Pharmacy"><Outlet /></ModuleGate>

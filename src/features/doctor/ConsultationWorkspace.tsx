@@ -323,7 +323,9 @@ export default function ConsultationWorkspace() {
   const v = context?.vitals;
 
   return (
-    <Box sx={{ height: "calc(100vh - 100px)", display: "flex", flexDirection: "column", gap: 2 }}>
+    <Box sx={{ height: "calc(100vh - 100px)",
+      // On a short screen (laptop + zoom) the page scrolls rather than squeezing the note area to nothing.
+      minHeight: 560, display: "flex", flexDirection: "column", gap: 2 }}>
       {/* Top Bar */}
       <Paper elevation={0} sx={{ p: 2, borderRadius: 3, border: "1px solid", borderColor: "divider", display: "flex", justifyContent: "space-between", alignItems: "center", flexShrink: 0 }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>

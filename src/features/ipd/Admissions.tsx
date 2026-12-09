@@ -499,7 +499,7 @@ export default function Admissions({ readOnly = false }: { readOnly?: boolean } 
 
       {payerFor && (
         <PayerDialog current={payerFor.payerType ?? "CASH"} onClose={() => setPayerFor(null)}
-          onSave={(payerType) => { const r = payerFor; setPayerFor(null); act(r, "payer-type", "Payer type changed", { payerType }); }} />
+          onSave={(payerType, reason) => { const r = payerFor; setPayerFor(null); act(r, "payer-type", "Payer type changed", { payerType, ...(reason ? { reason } : {}) }); }} />
       )}
       {admitOpen && <AdmitDialog open={admitOpen} onClose={() => setAdmitOpen(false)} onAdmitted={() => { setAdmitOpen(false); refetch(); }} />}
       {transferFor && <TransferDialog open admission={transferFor} onClose={() => setTransferFor(null)} onDone={() => { setTransferFor(null); refetch(); }} />}
@@ -544,8 +544,11 @@ export default function Admissions({ readOnly = false }: { readOnly?: boolean } 
 const PAYER_LABEL: Record<string, string> = { CASH: "Cash", INSURANCE: "Insurance", CORPORATE: "Corporate", GOVT_SCHEME: "Govt scheme" };
 
 /** Which bed tariff prices the stay. Every day of it is priced with this at discharge. */
-function PayerDialog({ current, onClose, onSave }: { current: string; onClose: () => void; onSave: (payerType: string) => void }) {
+function PayerDialog({ current, onClose, onSave }: { current: string; onClose: () => void; onSave: (payerType: string, reason?: string) => void }) {
   const [v, setV] = useState(current);
+  const [reason, setReason] = useState("");
+  // Making an insured stay self-pay changes who pays the bill - the server asks why.
+  const needsReason = v === "CASH" && (current === "INSURANCE" || current === "GOVT_SCHEME");
   return (
     <Dialog open onClose={onClose} maxWidth="xs" fullWidth>
       <DialogTitle>Who pays for this stay?</DialogTitle>
@@ -557,10 +560,14 @@ function PayerDialog({ current, onClose, onSave }: { current: string; onClose: (
           <MenuItem value="CORPORATE">Corporate</MenuItem>
           <MenuItem value="GOVT_SCHEME">Government scheme</MenuItem>
         </TextField>
+        {needsReason && (
+          <TextField fullWidth required label="Reason for self-pay" value={reason} onChange={(e) => setReason(e.target.value)}
+            sx={{ mt: 2 }} inputProps={{ maxLength: 300 }} placeholder="e.g. policy not active, patient chose to pay" />
+        )}
       </DialogContent>
       <DialogActions sx={{ p: 2 }}>
         <Button onClick={onClose} color="inherit">Cancel</Button>
-        <Button variant="contained" disabled={v === current} onClick={() => onSave(v)}>Save</Button>
+        <Button variant="contained" disabled={v === current || (needsReason && !reason.trim())} onClick={() => onSave(v, needsReason ? reason.trim() : undefined)}>Save</Button>
       </DialogActions>
     </Dialog>
   );

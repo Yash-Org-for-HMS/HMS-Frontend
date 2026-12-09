@@ -177,6 +177,7 @@ export default function DepartmentsList() {
                   <Typography variant="body2" sx={{ color: "text.secondary" }}>· {g.rows.length}</Typography>
                 </Box>
                 <Collapse in={open} unmountOnExit>
+                  <Box sx={{ overflowX: "auto" }}>
                   <Table size="small">
                     <TableBody>
                       {g.rows.map((dept) => (
@@ -231,6 +232,7 @@ export default function DepartmentsList() {
                       ))}
                     </TableBody>
                   </Table>
+                  </Box>
                 </Collapse>
               </Paper>
             );

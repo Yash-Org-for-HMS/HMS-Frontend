@@ -121,6 +121,7 @@ export default function LabOrderForm({ consultationId, patientId, onRequireSave,
 
         {items.length > 0 && (
           <Box sx={{ mt: 3 }}>
+            <Box sx={{ overflowX: "auto" }}>
             <Table size="small">
               <TableHead sx={{ bgcolor: "background.default" }}>
                 <TableRow>
@@ -149,6 +150,7 @@ export default function LabOrderForm({ consultationId, patientId, onRequireSave,
                 </TableRow>
               </TableBody>
             </Table>
+            </Box>
             <Box sx={{ display: "flex", justifyContent: "flex-end", mt: 2 }}>
               <Button 
                 variant="contained" 
@@ -187,6 +189,7 @@ export default function LabOrderForm({ consultationId, patientId, onRequireSave,
                     Priority: {priorities.find(p => p.value === order.priorityId)?.label || "Unknown"}
                   </Typography>
                 </Box>
+                <Box sx={{ overflowX: "auto" }}>
                 <Table size="small">
                   <TableBody>
                     {order.reports?.map((report: any, rIdx: number) => (
@@ -207,6 +210,7 @@ export default function LabOrderForm({ consultationId, patientId, onRequireSave,
                     ))}
                   </TableBody>
                 </Table>
+                </Box>
               </Paper>
             ))}
           </Box>

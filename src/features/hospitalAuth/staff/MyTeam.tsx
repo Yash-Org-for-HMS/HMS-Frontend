@@ -150,6 +150,7 @@ export default function MyTeam() {
             Nobody in the team matches the search or the card chosen above.
           </Typography>
         ) : (
+          <Box sx={{ overflowX: "auto" }}>
           <Table size="small">
             <TableHead>
               <TableRow>
@@ -206,6 +207,7 @@ export default function MyTeam() {
               ))}
             </TableBody>
           </Table>
+          </Box>
         )}
       </Paper>
     </Box>

@@ -793,7 +793,7 @@ export default function PrescriptionWriter({ consultationId, patientId, patientA
       )}
 
       {items.length > 0 && (
-        <Paper variant="outlined" sx={{ borderRadius: 2, overflow: "hidden" }}>
+        <Paper variant="outlined" sx={{ borderRadius: 2, overflowX: "auto" }}>
           <Table size="small">
             <TableHead sx={{ bgcolor: "background.default" }}>
               <TableRow>
