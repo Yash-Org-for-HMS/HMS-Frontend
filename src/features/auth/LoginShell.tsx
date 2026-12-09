@@ -92,7 +92,7 @@ const WAVE = "M0,750 L175,461 C225,368 255,250 292,237 C323,229 348,355 385,361 
  * How long the line takes to draw itself, and how long it waits first: at
  * 0.9s with no wait it was over before the page had settled and nobody saw it.
  */
-const DRAW_MS = 2400;
+const DRAW_MS = 3600;
 const DRAW_DELAY_MS = 400;
 
 /**
@@ -133,6 +133,13 @@ function WaveSplit() {
     </Box>
   );
 }
+
+// Stamped at build time (vite.config.ts `define`); tests and tools that skip
+// that config see "dev".
+const APP_VERSION = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "dev";
+const APP_BUILT_AT = typeof __APP_BUILT_AT__ !== "undefined" && __APP_BUILT_AT__
+  ? new Date(__APP_BUILT_AT__).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })
+  : "";
 
 /**
  * Page frame: the soft background, the mark and the portal badge. On a desktop
@@ -197,6 +204,14 @@ export function LoginShell({ title, children }: LoginShellProps) {
         textAlign: "center", color: "text.secondary",
       }}>
         © {new Date().getFullYear()} UserEx Consulting Pvt Ltd
+      </Typography>
+      {/* Which build is this? Commit + build time, stamped by vite.config.ts.
+          Every deploy rebuilds the screens, so the time moves on each deploy. */}
+      <Typography component="div" title="Screens version and build time" sx={{
+        position: "absolute", bottom: 6, right: 10, fontSize: 10, lineHeight: 1.2,
+        color: "text.disabled", fontVariantNumeric: "tabular-nums", userSelect: "all",
+      }}>
+        v {APP_VERSION}{APP_BUILT_AT && ` · ${APP_BUILT_AT}`}
       </Typography>
     </Box>
   );

@@ -4,6 +4,17 @@ import { fileURLToPath, URL } from "node:url";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync, writeFileSync, existsSync } from "node:fs";
 import { join, relative } from "node:path";
+import { execSync } from "node:child_process";
+
+/** Short commit of this checkout, "+" when tracked files differ; "dev" without git. */
+function buildVersion(): string {
+  try {
+    const git = (args: string) => execSync(`git ${args}`, { stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
+    return git("rev-parse --short HEAD") + (git("status --porcelain --untracked-files=no") ? "+" : "");
+  } catch {
+    return "dev";
+  }
+}
 
 /**
  * The offline app (public/sw.js): after a build, write the build's files and an
@@ -63,6 +74,11 @@ export default defineConfig(async () => {
 
   return {
   plugins,
+  // Shown tiny on the login pages, to tell at a glance which build is live.
+  define: {
+    __APP_VERSION__: JSON.stringify(buildVersion()),
+    __APP_BUILT_AT__: JSON.stringify(new Date().toISOString()),
+  },
   // `@` -> src, so cross-cutting imports read `@/components/...` instead of
   // climbing `../../../`. Must mirror tsconfig.app.json's paths mapping.
   resolve: {

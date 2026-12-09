@@ -1,10 +1,10 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Box, Paper, Typography, Button, Chip, Dialog, DialogTitle, DialogContent, DialogActions, Alert, TextField,
+  Box, Paper, Typography, Button, Chip, Dialog, DialogTitle, DialogContent, DialogActions, Alert,
   Table, TableHead, TableRow, TableCell, TableBody, RadioGroup, FormControlLabel, Radio, FormLabel,
 } from "@mui/material";
-import { UploadFileRounded, PublishRounded } from "@mui/icons-material";
+import { PublishRounded } from "@mui/icons-material";
 import { axiosInstance } from "@/api/axios";
 import { useToast } from "@/providers/ToastContext";
 import { getApiErrorMessage } from "@/utils/apiError";
@@ -39,16 +39,15 @@ const mb = (b: number) => `${(b / 1024 ** 2).toFixed(1)} MB`;
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "-");
 
 /**
- * Releases for hospital servers (hospital server mode, Phase 4). Upload a
- * release made by make-release.sh, publish it to test servers first, then to
+ * Releases for hospital servers (hospital server mode, Phase 4). dolphin-deploy
+ * builds, stores and publishes them from the cloud box (no upload here); this
+ * page lists them and can publish one again - to test servers first, then to
  * every server not on hold. Each server downloads it, checks it, prepares it
  * by day and installs at 03:00 (or now), going back by itself if it fails.
  */
 export default function ReleasesTab() {
   const toast = useToast();
   const qc = useQueryClient();
-  const fileRef = useRef<HTMLInputElement>(null);
-  const [notes, setNotes] = useState("");
   const [publishing, setPublishing] = useState<Release | null>(null);
   const [scope, setScope] = useState<"TEST" | "ALL">("TEST");
   const [mode, setMode] = useState<"NIGHT" | "NOW">("NIGHT");
@@ -58,22 +57,6 @@ export default function ReleasesTab() {
     queryKey: ["server-releases", "servers"],
     queryFn: async () => (await axiosInstance.get("/server-releases/servers")).data.data as ServerRow[],
     refetchInterval: 30_000,
-  });
-
-  const upload = useMutation({
-    mutationFn: async (file: File) => {
-      const fd = new FormData();
-      fd.append("file", file);
-      fd.append("notes", notes);
-      return (await axiosInstance.post("/server-releases", fd, { timeout: 10 * 60_000 })).data.data as Release;
-    },
-    onSuccess: (r) => {
-      toast.success(`Uploaded ${r.name}`);
-      setNotes("");
-      if (fileRef.current) fileRef.current.value = "";
-      qc.invalidateQueries({ queryKey: ["server-releases"] });
-    },
-    onError: (e: unknown) => toast.error(getApiErrorMessage(e, "Couldn't upload the release")),
   });
 
   const publish = useMutation({
@@ -98,29 +81,21 @@ export default function ReleasesTab() {
       </Typography>
 
 
-      <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 3 }}>
-        <Typography sx={{ fontWeight: 600, mb: 1.5 }}>Upload a release</Typography>
-        <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap", alignItems: "center" }}>
-          <TextField id="release-notes" size="small" label="What changed (optional)" value={notes} onChange={(e) => setNotes(e.target.value)} sx={{ minWidth: 280, flex: 1 }} inputProps={{ maxLength: 500 }} />
-          <input ref={fileRef} id="release-file" type="file" accept=".gz,application/gzip" hidden onChange={(e) => e.target.files?.[0] && upload.mutate(e.target.files[0])} />
-          <Button variant="contained" startIcon={<UploadFileRounded />} disabled={upload.isPending} onClick={() => fileRef.current?.click()} sx={{ textTransform: "none" }}>
-            {upload.isPending ? "Uploading..." : "Choose release file"}
-          </Button>
-        </Box>
-        <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mt: 1 }}>
-          Made by deploy/server/make-release.sh. A name ending in "-dirty" holds uncommitted changes and can go to test servers only.
-        </Typography>
-      </Paper>
+      <Alert severity="info" sx={{ borderRadius: 3 }}>
+        New releases come from the cloud update itself: after <b>dolphin-deploy</b> updates the cloud, it asks whether to send
+        the same version to hospital servers (test / all / no). To send the live version later, run <b>dolphin-release</b> on
+        the cloud server. No file to build or upload.
+      </Alert>
 
       <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 3 }}>
         <Typography sx={{ fontWeight: 600, mb: 1 }}>Releases</Typography>
         {!releases.data?.length ? (
-          <Typography variant="body2" sx={{ color: "text.secondary" }}>None uploaded yet.</Typography>
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>None yet. The first one appears after a deploy that sends to hospital servers.</Typography>
         ) : (
           <Box sx={{ overflowX: "auto" }}>
             <Table size="small">
               <TableHead>
-                <TableRow><TableCell>Release</TableCell><TableCell>Size</TableCell><TableCell>Uploaded</TableCell><TableCell>Notes</TableCell><TableCell /></TableRow>
+                <TableRow><TableCell>Release</TableCell><TableCell>Size</TableCell><TableCell>Made</TableCell><TableCell>Notes</TableCell><TableCell /></TableRow>
               </TableHead>
               <TableBody>
                 {releases.data.map((r) => (
