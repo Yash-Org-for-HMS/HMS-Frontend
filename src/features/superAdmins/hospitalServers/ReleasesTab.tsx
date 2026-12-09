@@ -87,7 +87,7 @@ export default function ReleasesTab() {
         the cloud server. No file to build or upload.
       </Alert>
 
-      <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 3 }}>
+      <Paper elevation={2} sx={{ p: 2.5, borderRadius: 3, border: "1px solid", borderColor: "divider" }}>
         <Typography sx={{ fontWeight: 600, mb: 1 }}>Releases</Typography>
         {!releases.data?.length ? (
           <Typography variant="body2" sx={{ color: "text.secondary" }}>None yet. The first one appears after a deploy that sends to hospital servers.</Typography>
@@ -119,7 +119,7 @@ export default function ReleasesTab() {
         )}
       </Paper>
 
-      <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 3 }}>
+      <Paper elevation={2} sx={{ p: 2.5, borderRadius: 3, border: "1px solid", borderColor: "divider" }}>
         <Typography sx={{ fontWeight: 600, mb: 1 }}>Where each server's update stands</Typography>
         {!rows.length ? (
           <Typography variant="body2" sx={{ color: "text.secondary" }}>No hospital server is connected yet (see the "Add a server" tab).</Typography>

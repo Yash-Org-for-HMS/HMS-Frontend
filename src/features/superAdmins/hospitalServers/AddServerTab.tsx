@@ -72,7 +72,7 @@ export default function AddServerTab() {
 
   return (
     <Box sx={{ display: "grid", gap: 2.5, maxWidth: 900 }}>
-      <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 3 }}>
+      <Paper elevation={2} sx={{ p: 2.5, borderRadius: 3, border: "1px solid", borderColor: "divider" }}>
         <Typography sx={{ fontWeight: 600, mb: 1.5 }}>1. Make the server's key</Typography>
         <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap", alignItems: "center" }}>
           <Autocomplete
@@ -102,7 +102,7 @@ export default function AddServerTab() {
         )}
       </Paper>
 
-      <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 3, display: "grid", gap: 2 }}>
+      <Paper elevation={2} sx={{ p: 2.5, borderRadius: 3, border: "1px solid", borderColor: "divider", display: "grid", gap: 2 }}>
         <Typography sx={{ fontWeight: 600 }}>2. Then, step by step{made ? ` for ${made.hospital.hospitalName}` : ""}</Typography>
         <Step n={1} title={`Address: point ${domain} at the cloud`}>
           <Typography variant="body2" sx={{ color: "text.secondary" }}>One A record in the domain's DNS settings, the same as web.dolphinhms.com.</Typography>

@@ -88,7 +88,7 @@ export default function OverviewTab() {
 
       <ServerAlertsCard />
 
-      <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 3 }}>
+      <Paper elevation={2} sx={{ p: 2.5, borderRadius: 3, border: "1px solid", borderColor: "divider" }}>
         <Typography sx={{ fontWeight: 600, mb: 1 }}>All servers</Typography>
         {!rows.length ? (
           <Typography variant="body2" sx={{ color: "text.secondary" }}>
