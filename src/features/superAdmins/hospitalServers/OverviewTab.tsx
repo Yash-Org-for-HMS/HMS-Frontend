@@ -22,6 +22,7 @@ export default function OverviewTab() {
   const qc = useQueryClient();
   const [menu, setMenu] = useState<{ el: HTMLElement; s: ServerRow } | null>(null);
   const [revoking, setRevoking] = useState<ServerRow | null>(null);
+  const [resetting, setResetting] = useState<ServerRow | null>(null);
   const [licence, setLicence] = useState<{ hospital: string; licence: string; validUntil: string } | null>(null);
 
   const q = useQuery({
@@ -48,6 +49,16 @@ export default function OverviewTab() {
       refresh();
     },
     onError: (e: unknown) => toast.error(getApiErrorMessage(e, "Couldn't revoke the key")),
+  });
+  const resetMachine = useMutation({
+    mutationFn: async (s: ServerRow) =>
+      (await axiosInstance.put(`/hospitals/${s.hospital.hospitalId}/servers/${s.hospitalServerId}`, { resetMachine: true })).data.data,
+    onSuccess: () => {
+      toast.success("Machine reset - the next licence goes to whichever machine asks with this key");
+      setResetting(null);
+      refresh();
+    },
+    onError: (e: unknown) => toast.error(getApiErrorMessage(e, "Couldn't reset the machine")),
   });
   const issue = useMutation({
     mutationFn: async (s: ServerRow) => ({ hospital: s.hospital.hospitalName, ...((await axiosInstance.post(`/hospitals/${s.hospital.hospitalId}/licence`)).data.data as { licence: string; validUntil: string }) }),
@@ -159,6 +170,9 @@ export default function OverviewTab() {
           <MenuItem key="lic" onClick={() => { issue.mutate(menu.s); setMenu(null); }}>
             <ListItemText primary="Issue licence by hand" secondary="Normally it renews itself every day" />
           </MenuItem>,
+          <MenuItem key="machine" onClick={() => { setResetting(menu.s); setMenu(null); }}>
+            <ListItemText primary="Reset machine" secondary="After new hardware: tie the licence to the new machine" />
+          </MenuItem>,
           <MenuItem key="open" onClick={() => { navigate(`/hospitals/${menu.s.hospital.hospitalId}`); setMenu(null); }}>
             <ListItemText primary="Open hospital" secondary="Move to or from its own server is there" />
           </MenuItem>,
@@ -167,6 +181,23 @@ export default function OverviewTab() {
           </MenuItem>,
         ]}
       </Menu>
+
+      {resetting && (
+        <Dialog open onClose={() => setResetting(null)} maxWidth="xs" fullWidth>
+          <DialogTitle sx={{ fontWeight: 700 }}>Reset the machine for {resetting.hospital.hospitalName} - {resetting.name}?</DialogTitle>
+          <DialogContent>
+            <Typography variant="body2">
+              Only when the hospital's server hardware was replaced or reinstalled by us. The next machine that asks for a
+              licence with this key gets it, and its licences are tied to that machine from then on. If nobody changed the
+              hardware, the server may have been copied: revoke the key instead.
+            </Typography>
+          </DialogContent>
+          <DialogActions sx={{ px: 3, pb: 2 }}>
+            <Button onClick={() => setResetting(null)} sx={{ textTransform: "none" }}>Cancel</Button>
+            <Button variant="contained" disabled={resetMachine.isPending} onClick={() => resetMachine.mutate(resetting)} sx={{ textTransform: "none", fontWeight: 600 }}>Reset machine</Button>
+          </DialogActions>
+        </Dialog>
+      )}
 
       {revoking && (
         <Dialog open onClose={() => setRevoking(null)} maxWidth="xs" fullWidth>

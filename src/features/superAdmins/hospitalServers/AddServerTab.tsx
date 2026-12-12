@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Box, Paper, Typography, TextField, Button, Autocomplete, Alert } from "@mui/material";
-import { KeyRounded } from "@mui/icons-material";
+import { KeyRounded, DownloadRounded } from "@mui/icons-material";
 import { axiosInstance } from "@/api/axios";
 import { useToast } from "@/providers/ToastContext";
 import { getApiErrorMessage } from "@/utils/apiError";
@@ -39,7 +39,8 @@ export default function AddServerTab() {
   const qc = useQueryClient();
   const [hospital, setHospital] = useState<HospitalOption | null>(null);
   const [name, setName] = useState("Main server");
-  const [made, setMade] = useState<{ key: string; hospital: HospitalOption } | null>(null);
+  const [made, setMade] = useState<{ key: string; hospitalServerId: string; hospital: HospitalOption } | null>(null);
+  const [kitBusy, setKitBusy] = useState(false);
 
   const { data: hospitals = [] } = useQuery({
     queryKey: ["hospital-server-options"],
@@ -47,9 +48,9 @@ export default function AddServerTab() {
   });
 
   const make = useMutation({
-    mutationFn: async () => (await axiosInstance.post(`/hospitals/${hospital!.hospitalId}/servers`, { name })).data.data as { key: string },
+    mutationFn: async () => (await axiosInstance.post(`/hospitals/${hospital!.hospitalId}/servers`, { name })).data.data as { key: string; hospitalServerId: string },
     onSuccess: (d) => {
-      setMade({ key: d.key, hospital: hospital! });
+      setMade({ key: d.key, hospitalServerId: d.hospitalServerId, hospital: hospital! });
       qc.invalidateQueries({ queryKey: ["server-releases"] });
       qc.invalidateQueries({ queryKey: ["hospital-servers"] });
     },
@@ -65,10 +66,39 @@ export default function AddServerTab() {
     }
   };
 
+  // The kit: newest release + its signature + public key + link bundle + setup.sh (never the key).
+  const downloadKit = async () => {
+    if (!made) return;
+    setKitBusy(true);
+    try {
+      const res = await axiosInstance.get(`/hospitals/${made.hospital.hospitalId}/servers/${made.hospitalServerId}/setup-kit`, { responseType: "blob" });
+      const url = URL.createObjectURL(res.data as Blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `dolphin-setup-${made.hospital.hospitalCode}.tar.gz`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success("Setup kit downloaded - it holds secrets, delete it after the setup");
+    } catch (e: unknown) {
+      // A refused download arrives as a Blob: read the server's words out of it.
+      const data = (e as { response?: { data?: unknown } })?.response?.data;
+      let message = getApiErrorMessage(e, "Couldn't make the setup kit");
+      if (data instanceof Blob) {
+        try {
+          message = (JSON.parse(await data.text()) as { message?: string }).message || message;
+        } catch {
+          /* keep the general words */
+        }
+      }
+      toast.error(message);
+    } finally {
+      setKitBusy(false);
+    }
+  };
   const code = made?.hospital.hospitalCode ?? "CODE";
   const domain = `${code.toLowerCase()}.dolphinhms.com`;
   const cloudCmd = `sudo bash deploy/cloud/add-hospital.sh --code ${code} --domain ${domain} --tunnel-ip 10.77.0.N --hub-endpoint web.dolphinhms.com:51820 --letsencrypt`;
-  const serverCmd = `sudo bash server-kit/install.sh --release <release.tar.gz> --hospital-id ${made?.hospital.hospitalId ?? "<hospital id>"} --domain ${domain} --licence-public-key licence-public.pem --link-bundle link-bundle-${code}.tar.gz --link-url https://web.dolphinhms.com/api --link-key ${made ? "<the key above>" : "<key>"} [--data-disks /dev/sdb,/dev/sdc]`;
+  const serverCmd = `tar -xzf dolphin-setup-${code}.tar.gz && sudo bash dolphin-setup-${code}/setup.sh --link-key ${made ? "<the key above>" : "<key>"} [--data-disks /dev/sdb,/dev/sdc]`;
 
   return (
     <Box sx={{ display: "grid", gap: 2.5, maxWidth: 900 }}>
@@ -108,10 +138,19 @@ export default function AddServerTab() {
           <Typography variant="body2" sx={{ color: "text.secondary" }}>One A record in the domain's DNS settings, the same as web.dolphinhms.com.</Typography>
         </Step>
         <Step n={2} title="On the cloud: connect the hospital (tunnel, outside address, certificate)">
-          <Typography variant="body2" sx={{ color: "text.secondary" }}>Pick an unused tunnel number N (2 to 254). It prints the link bundle to give to the server.</Typography>
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>Pick an unused tunnel number N (2 to 254). It makes the link bundle, which the setup kit in step 3 then includes.</Typography>
           <Cmd text={cloudCmd} onCopy={(t) => copy(t, "Command")} />
         </Step>
-        <Step n={3} title="On the hospital server: install with the bundle and the key">
+        <Step n={3} title="On the hospital server: install from the setup kit and the key">
+          <Typography variant="body2" sx={{ color: "text.secondary" }}>
+            The kit is one file: the newest release (sealed), the public key, the link bundle from step 2 and a ready setup
+            script. Carry it on a USB drive. It holds secrets: delete it after the setup.
+          </Typography>
+          <Box sx={{ mt: 1 }}>
+            <Button variant="outlined" size="small" startIcon={<DownloadRounded />} disabled={!made || kitBusy} onClick={downloadKit} sx={{ textTransform: "none" }}>
+              {kitBusy ? "Making the kit..." : "Download setup kit"}
+            </Button>
+          </Box>
           <Cmd text={serverCmd} onCopy={(t) => copy(t, "Command")} />
           <Typography variant="body2" sx={{ color: "text.secondary", mt: 0.5 }}>Within 5 minutes it appears on the Overview tab, and its real certificate arrives by itself.</Typography>
         </Step>
