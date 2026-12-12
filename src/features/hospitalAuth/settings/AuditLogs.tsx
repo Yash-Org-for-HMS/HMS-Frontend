@@ -1,56 +1,24 @@
 import { useState, useEffect, useMemo } from "react";
 import { formatDateTime } from "@/utils/format";
-import { SEMANTIC, BRAND, NEUTRAL } from "@/styles/accents";
-import { alpha } from "@mui/material/styles";
+import { SEMANTIC } from "@/styles/accents";
 import { useQuery } from "@tanstack/react-query";
 import {
   Box, Typography, Paper, Grid, MenuItem, TextField, Button, Table, TableBody,
-  TableCell, TableContainer, TableHead, TableRow, Chip, Dialog, DialogTitle,
-  DialogContent, DialogActions, IconButton, Tooltip, Pagination, Alert,
+  TableCell, TableContainer, TableHead, TableRow, Dialog, DialogTitle,
+  DialogContent, DialogActions, Pagination,
 } from "@mui/material";
-import { InfoRounded, SearchRounded, RefreshRounded, DownloadRounded, LockRounded } from "@mui/icons-material";
+import { SearchRounded, RefreshRounded, DownloadRounded, LockRounded } from "@mui/icons-material";
 import { axiosInstance } from "@/api/axios";
 import Mascot from "@/components/Mascot";
 import ErrorState from "@/components/ErrorState";
 import PageHeader from "@/components/layout/PageHeader";
 import { ListSkeleton } from "@/components/TableRowsSkeleton";
-import { useTableSort } from "@/components/table/useTableSort";
-import SortableHeadCell from "@/components/table/SortableHeadCell";
 import { apiErrorText, getApiErrorMessage } from "@/utils/apiError";
 import { useToast } from "@/providers/ToastContext";
+import AuditLogDays from "@/components/auditLog/AuditLogDays";
+import { AUDIT_PAGE_SIZES, labelOf, type AuditLogEntry } from "@/components/auditLog/auditLogFormat";
 
 const EMPTY_FILTERS = { moduleName: "", actionType: "", userId: "", branchId: "", startDate: "", endDate: "" };
-
-/** Plain-language labels - an admin should not have to decode SCREAMING_CASE. */
-const ACTION_LABEL: Record<string, string> = {
-  CREATE: "Created",
-  UPDATE: "Updated",
-  DELETE: "Deleted",
-  STATUS_CHANGE: "Status changed",
-  LOGIN: "Signed in",
-  LOGOUT: "Signed out",
-  LOGIN_FAILED: "Failed sign-in",
-  PASSWORD_CHANGE: "Password changed",
-};
-
-/**
- * Colour by what the action means, not by how it is spelled. The old version
- * knew only CREATE/UPDATE/DELETE, so every sign-in and every failed sign-in
- * rendered in the same flat grey as an unrecognised value.
- */
-const ACTION_TONE: Record<string, string> = {
-  CREATE: SEMANTIC.success,
-  UPDATE: SEMANTIC.info,
-  DELETE: SEMANTIC.danger,
-  STATUS_CHANGE: SEMANTIC.warning,
-  LOGIN: NEUTRAL.muted,
-  LOGOUT: NEUTRAL.muted,
-  LOGIN_FAILED: SEMANTIC.danger,
-  PASSWORD_CHANGE: SEMANTIC.warning,
-};
-
-const toneOf = (action: string) => ACTION_TONE[action] ?? NEUTRAL.muted;
-const labelOf = (action: string) => ACTION_LABEL[action] ?? action;
 
 const pretty = (v: unknown): string => {
   if (v == null) return "-";
@@ -107,6 +75,7 @@ export default function AuditLogs() {
   const [appliedFilters, setAppliedFilters] = useState(EMPTY_FILTERS);
   const [selectedLog, setSelectedLog] = useState<any | null>(null);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(AUDIT_PAGE_SIZES[0]);
   const [exporting, setExporting] = useState(false);
 
   useEffect(() => { setPage(1); }, [appliedFilters]);
@@ -118,11 +87,11 @@ export default function AuditLogs() {
   }, [appliedFilters]);
 
   const { data: resp, isLoading, isError, error, refetch, isFetching } = useQuery({
-    queryKey: ["hospital-audit-logs", appliedFilters, page],
+    queryKey: ["hospital-audit-logs", appliedFilters, page, pageSize],
     queryFn: async () => {
       const params = new URLSearchParams(queryString);
       params.append("page", String(page));
-      params.append("limit", "20");
+      params.append("limit", String(pageSize));
       return (await axiosInstance.get(`/hospital/audit-logs?${params.toString()}`)).data;
     },
   });
@@ -136,18 +105,14 @@ export default function AuditLogs() {
     staleTime: 60_000,
   });
 
-  const logs: any[] = resp?.data ?? [];
+  const logs = useMemo<AuditLogEntry[]>(() => resp?.data ?? [], [resp]);
   const totalPages: number = resp?.pagination?.totalPages ?? 1;
   const total: number = resp?.pagination?.total ?? 0;
   // "No results" and "nothing has happened yet" are different things to be told.
   const hasFilters = Object.values(appliedFilters).some((v) => Boolean(v));
 
-  const { sorted, orderBy, order, onSort } = useTableSort(logs, {
-    timestamp: (l) => (l.createdAt ? new Date(l.createdAt) : null),
-    user: (l) => (l.user ? `${l.user.firstName} ${l.user.lastName}` : l.userId),
-    module: (l) => l.moduleName,
-    action: (l) => l.actionType,
-  });
+  const firstShown = total === 0 ? 0 : (page - 1) * pageSize + 1;
+  const lastShown = Math.min(page * pageSize, total);
 
   const handleFilterChange = (e: React.ChangeEvent<HTMLInputElement>) =>
     setFilters({ ...filters, [e.target.name]: e.target.value });
@@ -203,16 +168,15 @@ export default function AuditLogs() {
       />
 
       {/* Say plainly what this page is, and what it deliberately cannot do. */}
-      <Alert
-        severity="info" icon={<LockRounded fontSize="inherit" />}
-        sx={{ mb: 2.5, borderRadius: 2 }}
-      >
-        This record is <strong>read-only</strong>. Entries are written automatically when something
-        changes and cannot be edited or deleted from anywhere in the application - including here.
-      </Alert>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, mb: 1.5, color: "text.secondary" }}>
+        <LockRounded sx={{ fontSize: 16 }} />
+        <Typography variant="caption">
+          Read-only: entries are written automatically and cannot be edited or deleted anywhere in Dolphin.
+        </Typography>
+      </Box>
 
       <Paper component="form" onSubmit={handleSearch} elevation={0}
-        sx={{ p: 2.5, mb: 2.5, bgcolor: "background.paper", border: "1px solid", borderColor: "divider", borderRadius: 3 }}>
+        sx={{ p: 2, mb: 2, bgcolor: "background.paper", border: "1px solid", borderColor: "divider", borderRadius: 3 }}>
         <Grid container spacing={2} alignItems="flex-end">
           <Grid size={{ xs: 12, sm: 6, md: 2 }}>
             <TextField select label="Module" name="moduleName" value={filters.moduleName} onChange={handleFilterChange} {...selectProps}>
@@ -256,82 +220,37 @@ export default function AuditLogs() {
       </Paper>
 
       <Paper elevation={0} sx={{ bgcolor: "background.paper", border: "1px solid", borderColor: "divider", borderRadius: 3, overflow: "hidden" }}>
-        <Box sx={{ px: 2.5, py: 1.5, display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: "1px solid", borderColor: "divider" }}>
+        <Box sx={{ px: 2.5, py: 1, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 2, flexWrap: "wrap", borderBottom: "1px solid", borderColor: "divider" }}>
           <Typography variant="body2" sx={{ color: "text.secondary" }}>
-            {total === 0 ? "No entries" : `${total.toLocaleString()} entr${total === 1 ? "y" : "ies"}${hasFilters ? " matching these filters" : ""}`}
+            {total === 0
+              ? "No entries"
+              : `${firstShown.toLocaleString()}-${lastShown.toLocaleString()} of ${total.toLocaleString()} entr${total === 1 ? "y" : "ies"}${hasFilters ? " matching these filters" : ""}`}
           </Typography>
-          <Button size="small" startIcon={<RefreshRounded />} onClick={() => refetch()} disabled={isFetching} sx={{ textTransform: "none" }}>
-            Refresh
-          </Button>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+            <TextField select size="small" label="Per page" value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }} sx={{ width: 110 }}>
+              {AUDIT_PAGE_SIZES.map((n) => <MenuItem key={n} value={n}>{n}</MenuItem>)}
+            </TextField>
+            <Button size="small" startIcon={<RefreshRounded />} onClick={() => refetch()} disabled={isFetching} sx={{ textTransform: "none" }}>
+              Refresh
+            </Button>
+          </Box>
         </Box>
 
         {isLoading ? (
           <Box sx={{ p: 3 }}><ListSkeleton rows={8} /></Box>
         ) : isError ? (
           <Box sx={{ p: 3 }}><ErrorState message={apiErrorText(error)} onRetry={() => refetch()} /></Box>
+        ) : logs.length === 0 ? (
+          <Box sx={{ py: 5 }}>
+            <Mascot pose="no-matches" subtitle={hasFilters ? "No activity matches these filters." : "No activity recorded yet."} size={120} />
+          </Box>
         ) : (
-          <TableContainer>
-            <Table>
-              <TableHead>
-                <TableRow>
-                  <SortableHeadCell sortKey="timestamp" label="When" orderBy={orderBy} order={order} onSort={onSort} />
-                  <SortableHeadCell sortKey="user" label="Who" orderBy={orderBy} order={order} onSort={onSort} />
-                  <SortableHeadCell sortKey="module" label="Where" orderBy={orderBy} order={order} onSort={onSort} />
-                  <SortableHeadCell sortKey="action" label="What" orderBy={orderBy} order={order} onSort={onSort} />
-                  <TableCell sx={{ color: "text.secondary", fontWeight: 700, fontSize: "0.75rem", textTransform: "uppercase" }}>From</TableCell>
-                  <TableCell align="right" sx={{ color: "text.secondary", fontWeight: 700, fontSize: "0.75rem", textTransform: "uppercase" }}>Details</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {sorted.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={6} sx={{ py: 5, border: 0 }}>
-                      <Mascot pose="no-matches" subtitle={hasFilters ? "No activity matches these filters." : "No activity recorded yet."} size={120} />
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  sorted.map((log: any) => {
-                    const tone = toneOf(log.actionType);
-                    return (
-                      <TableRow key={log.auditLogId} hover>
-                        <TableCell sx={{ borderColor: "divider", color: "text.secondary", whiteSpace: "nowrap" }}>
-                          {formatDateTime(log.createdAt)}
-                        </TableCell>
-                        <TableCell sx={{ borderColor: "divider", color: "text.primary", fontWeight: 600 }}>
-                          {log.user ? `${log.user.firstName} ${log.user.lastName}` : log.userId}
-                        </TableCell>
-                        <TableCell sx={{ borderColor: "divider" }}>
-                          <Typography variant="body2" sx={{ color: "text.primary", fontWeight: 600 }}>{log.moduleName}</Typography>
-                          <Typography variant="caption" sx={{ color: "text.secondary" }}>{log.tableName}</Typography>
-                        </TableCell>
-                        <TableCell sx={{ borderColor: "divider" }}>
-                          <Chip
-                            label={labelOf(log.actionType)} size="small"
-                            sx={{ bgcolor: alpha(tone, 0.12), color: tone, fontWeight: 700, borderRadius: 1.5 }}
-                          />
-                        </TableCell>
-                        <TableCell sx={{ borderColor: "divider", color: "text.secondary", fontFamily: "monospace", fontSize: "0.75rem" }}>
-                          {log.ipAddress || "-"}
-                        </TableCell>
-                        <TableCell align="right" sx={{ borderColor: "divider" }}>
-                          <Tooltip title="What changed">
-                            <IconButton size="small" onClick={() => setSelectedLog(log)} sx={{ color: BRAND.action }}>
-                              <InfoRounded fontSize="small" />
-                            </IconButton>
-                          </Tooltip>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })
-                )}
-              </TableBody>
-            </Table>
-          </TableContainer>
+          <AuditLogDays entries={logs} paged={totalPages > 1} onOpen={setSelectedLog} />
         )}
       </Paper>
 
       {totalPages > 1 && (
-        <Box sx={{ display: "flex", justifyContent: "center", mt: 2.5 }}>
+        <Box sx={{ display: "flex", justifyContent: "center", mt: 2 }}>
           <Pagination count={totalPages} page={page} onChange={(_, v) => setPage(v)} color="primary" shape="rounded" />
         </Box>
       )}
