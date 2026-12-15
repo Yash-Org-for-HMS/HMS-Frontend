@@ -14,7 +14,11 @@ import { axiosInstance } from "@/api/axios";
 import { useToast } from "@/providers/ToastContext";
 import { getApiErrorMessage } from "@/utils/apiError";
 import ServerAlertsCard from "../ServerAlertsCard";
-import { ago, day, ONLINE_MS, UPDATE_LABEL, type ServerRow } from "./types";
+import { ago, day, when, ONLINE_MS, UPDATE_LABEL, type ServerRow } from "./types";
+
+/** One download of the hospital's data is allowed and not used yet. */
+const downloadOpen = (s: ServerRow, now: number) =>
+  !!s.dataDownloadAllowedUntil && !s.dataDownloadedAt && new Date(s.dataDownloadAllowedUntil).getTime() > now;
 
 export default function OverviewTab() {
   const navigate = useNavigate();
@@ -23,6 +27,7 @@ export default function OverviewTab() {
   const [menu, setMenu] = useState<{ el: HTMLElement; s: ServerRow } | null>(null);
   const [revoking, setRevoking] = useState<ServerRow | null>(null);
   const [resetting, setResetting] = useState<ServerRow | null>(null);
+  const [allowing, setAllowing] = useState<ServerRow | null>(null);
   const [licence, setLicence] = useState<{ hospital: string; licence: string; validUntil: string } | null>(null);
 
   const q = useQuery({
@@ -59,6 +64,16 @@ export default function OverviewTab() {
       refresh();
     },
     onError: (e: unknown) => toast.error(getApiErrorMessage(e, "Couldn't reset the machine")),
+  });
+  const dataDownload = useMutation({
+    mutationFn: async (v: { s: ServerRow; allow: boolean }) =>
+      (await axiosInstance.put(`/hospitals/${v.s.hospital.hospitalId}/servers/${v.s.hospitalServerId}`, { allowDataDownload: v.allow })).data.data,
+    onSuccess: (_d, v) => {
+      toast.success(v.allow ? "Allowed - that server can download the hospital's data once, within 24 hours" : "Data download cancelled");
+      setAllowing(null);
+      refresh();
+    },
+    onError: (e: unknown) => toast.error(getApiErrorMessage(e, "Couldn't change the data download")),
   });
   const issue = useMutation({
     mutationFn: async (s: ServerRow) => ({ hospital: s.hospital.hospitalName, ...((await axiosInstance.post(`/hospitals/${s.hospital.hospitalId}/licence`)).data.data as { licence: string; validUntil: string }) }),
@@ -132,6 +147,12 @@ export default function OverviewTab() {
                         {s.name}
                         {s.isTest && <Chip size="small" label="Test" sx={{ ml: 1 }} />}
                         {s.holdUpdates && <Chip size="small" label="On hold" color="warning" variant="outlined" sx={{ ml: 1 }} />}
+                        {downloadOpen(s, now) && (
+                          <Tooltip title={`Its setup page may download the hospital's data once, until ${when(s.dataDownloadAllowedUntil)}`}>
+                            <Chip size="small" label="Data download allowed" color="warning" sx={{ ml: 1 }} />
+                          </Tooltip>
+                        )}
+                        {s.dataDownloadedAt && <Tooltip title={`Hospital data downloaded ${when(s.dataDownloadedAt)}`}><Chip size="small" variant="outlined" label="Data downloaded" sx={{ ml: 1 }} /></Tooltip>}
                       </TableCell>
                       <TableCell sx={{ whiteSpace: "nowrap" }}>
                         <Chip size="small" variant="outlined" color={!s.lastSeenAt ? "default" : live ? "success" : "warning"} label={s.lastSeenAt ? ago(s.lastSeenAt, now) : "never"} />
@@ -173,6 +194,15 @@ export default function OverviewTab() {
           <MenuItem key="machine" onClick={() => { setResetting(menu.s); setMenu(null); }}>
             <ListItemText primary="Reset machine" secondary="After new hardware: tie the licence to the new machine" />
           </MenuItem>,
+          !menu.s.branchId && (downloadOpen(menu.s, now) ? (
+            <MenuItem key="data" onClick={() => { dataDownload.mutate({ s: menu.s, allow: false }); setMenu(null); }}>
+              <ListItemText primary="Cancel data download" secondary="Its setup page can no longer download the hospital's data" />
+            </MenuItem>
+          ) : (
+            <MenuItem key="data" onClick={() => { setAllowing(menu.s); setMenu(null); }}>
+              <ListItemText primary="Allow data download" secondary="Setting up the server: once, within 24 hours" />
+            </MenuItem>
+          )),
           <MenuItem key="open" onClick={() => { navigate(`/hospitals/${menu.s.hospital.hospitalId}`); setMenu(null); }}>
             <ListItemText primary="Open hospital" secondary="Move to or from its own server is there" />
           </MenuItem>,
@@ -195,6 +225,23 @@ export default function OverviewTab() {
           <DialogActions sx={{ px: 3, pb: 2 }}>
             <Button onClick={() => setResetting(null)} sx={{ textTransform: "none" }}>Cancel</Button>
             <Button variant="contained" disabled={resetMachine.isPending} onClick={() => resetMachine.mutate(resetting)} sx={{ textTransform: "none", fontWeight: 600 }}>Reset machine</Button>
+          </DialogActions>
+        </Dialog>
+      )}
+
+      {allowing && (
+        <Dialog open onClose={() => setAllowing(null)} maxWidth="xs" fullWidth>
+          <DialogTitle sx={{ fontWeight: 700 }}>Allow {allowing.hospital.hospitalName} - {allowing.name} to download the hospital's data?</DialogTitle>
+          <DialogContent>
+            <Typography variant="body2">
+              Only while that server is being set up, with the hospital. Its setup page can then download all of the
+              hospital's data - patients, bills and staff logins - once, within the next 24 hours. After that, or if
+              you cancel, it is refused again.
+            </Typography>
+          </DialogContent>
+          <DialogActions sx={{ px: 3, pb: 2 }}>
+            <Button onClick={() => setAllowing(null)} sx={{ textTransform: "none" }}>Cancel</Button>
+            <Button variant="contained" color="warning" disabled={dataDownload.isPending} onClick={() => dataDownload.mutate({ s: allowing, allow: true })} sx={{ textTransform: "none", fontWeight: 600 }}>Allow for 24 hours</Button>
           </DialogActions>
         </Dialog>
       )}

@@ -22,6 +22,11 @@ export type ServerRow = {
   updateState: string | null;
   updateMessage: string | null;
   updateAt: string | null;
+  /** The branch this server serves; null = the whole hospital. */
+  branchId: string | null;
+  /** Setup page "from Dolphin cloud": one download of the hospital's data allowed until then. */
+  dataDownloadAllowedUntil: string | null;
+  dataDownloadedAt: string | null;
   hospital: { hospitalId: string; hospitalName: string; hospitalCode: string };
   targetRelease: { serverReleaseId: string; name: string } | null;
   alerts: ServerAlert[];
