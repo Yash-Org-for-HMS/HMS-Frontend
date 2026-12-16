@@ -27,6 +27,9 @@ export type ServerRow = {
   /** Setup page "from Dolphin cloud": one download of the hospital's data allowed until then. */
   dataDownloadAllowedUntil: string | null;
   dataDownloadedAt: string | null;
+  /** Offline server: the PC code its licence files are tied to, and the last file's end date. */
+  offlineMachineCode: string | null;
+  offlineLicenceUntil: string | null;
   hospital: { hospitalId: string; hospitalName: string; hospitalCode: string };
   targetRelease: { serverReleaseId: string; name: string } | null;
   alerts: ServerAlert[];

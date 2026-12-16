@@ -29,6 +29,8 @@ export default function OverviewTab() {
   const [resetting, setResetting] = useState<ServerRow | null>(null);
   const [allowing, setAllowing] = useState<ServerRow | null>(null);
   const [licence, setLicence] = useState<{ hospital: string; licence: string; validUntil: string } | null>(null);
+  const [offline, setOffline] = useState<ServerRow | null>(null);
+  const [pcCode, setPcCode] = useState("");
 
   const q = useQuery({
     queryKey: ["server-releases", "servers"],
@@ -80,6 +82,24 @@ export default function OverviewTab() {
     onSuccess: (d) => setLicence(d),
     onError: (e: unknown) => toast.error(getApiErrorMessage(e, "Couldn't issue a licence")),
   });
+  const offlineLicence = useMutation({
+    mutationFn: async (v: { s: ServerRow; machineCode: string }) =>
+      (await axiosInstance.post(`/hospitals/${v.s.hospital.hospitalId}/servers/${v.s.hospitalServerId}/offline-licence`, { machineCode: v.machineCode }))
+        .data.data as { fileName: string; licence: string; validUntil: string },
+    onSuccess: (d) => {
+      const url = URL.createObjectURL(new Blob([d.licence + "\n"], { type: "text/plain" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = d.fileName;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success(`Licence file downloaded - valid until ${day(d.validUntil)}. Copy it to a USB stick for the hospital.`);
+      setOffline(null);
+      refresh();
+    },
+    onError: (e: unknown) => toast.error(getApiErrorMessage(e, "Couldn't make the licence file")),
+  });
+  const codeOk = /^[0-9A-F]{16}$/.test(pcCode.replace(/[\s-]/g, "").toUpperCase());
 
   const rows = q.data ?? [];
   const now = q.dataUpdatedAt;
@@ -152,6 +172,11 @@ export default function OverviewTab() {
                             <Chip size="small" label="Data download allowed" color="warning" sx={{ ml: 1 }} />
                           </Tooltip>
                         )}
+                        {s.offlineLicenceUntil && (
+                          <Tooltip title={`Offline server, PC code ${s.offlineMachineCode ?? "-"}. Its licence file runs until ${day(s.offlineLicenceUntil)}`}>
+                            <Chip size="small" variant="outlined" color="info" label={`Offline licence until ${day(s.offlineLicenceUntil)}`} sx={{ ml: 1 }} />
+                          </Tooltip>
+                        )}
                         {s.dataDownloadedAt && <Tooltip title={`Hospital data downloaded ${when(s.dataDownloadedAt)}`}><Chip size="small" variant="outlined" label="Data downloaded" sx={{ ml: 1 }} /></Tooltip>}
                       </TableCell>
                       <TableCell sx={{ whiteSpace: "nowrap" }}>
@@ -194,6 +219,11 @@ export default function OverviewTab() {
           <MenuItem key="machine" onClick={() => { setResetting(menu.s); setMenu(null); }}>
             <ListItemText primary="Reset machine" secondary="After new hardware: tie the licence to the new machine" />
           </MenuItem>,
+          !menu.s.branchId && (
+            <MenuItem key="offline" onClick={() => { setOffline(menu.s); setPcCode(menu.s.offlineMachineCode ?? ""); setMenu(null); }}>
+              <ListItemText primary="Offline licence..." secondary="A server with no internet: a licence file for one year, for its PC code" />
+            </MenuItem>
+          ),
           !menu.s.branchId && (downloadOpen(menu.s, now) ? (
             <MenuItem key="data" onClick={() => { dataDownload.mutate({ s: menu.s, allow: false }); setMenu(null); }}>
               <ListItemText primary="Cancel data download" secondary="Its setup page can no longer download the hospital's data" />
@@ -225,6 +255,32 @@ export default function OverviewTab() {
           <DialogActions sx={{ px: 3, pb: 2 }}>
             <Button onClick={() => setResetting(null)} sx={{ textTransform: "none" }}>Cancel</Button>
             <Button variant="contained" disabled={resetMachine.isPending} onClick={() => resetMachine.mutate(resetting)} sx={{ textTransform: "none", fontWeight: 600 }}>Reset machine</Button>
+          </DialogActions>
+        </Dialog>
+      )}
+
+      {offline && (
+        <Dialog open onClose={() => setOffline(null)} maxWidth="xs" fullWidth>
+          <DialogTitle sx={{ fontWeight: 700 }}>Offline licence for {offline.hospital.hospitalName} - {offline.name}</DialogTitle>
+          <DialogContent sx={{ display: "grid", gap: 1.5, pt: "8px !important" }}>
+            <Typography variant="body2">
+              For a server with no internet. Type the PC code its setup page shows (16 letters and numbers). The licence
+              file works on that PC only, for one year. Put it on a USB stick: the setup page loads it, and later the
+              server picks up a renewal by itself when the stick is plugged in.
+            </Typography>
+            {offline.offlineMachineCode && (
+              <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                This server is tied to PC code {offline.offlineMachineCode}. Another PC needs "Reset machine" first.
+              </Typography>
+            )}
+            <TextField label="PC code" value={pcCode} onChange={(e) => setPcCode(e.target.value)} placeholder="A1B2-C3D4-E5F6-7788"
+              autoFocus fullWidth size="small" error={!!pcCode && !codeOk} helperText={pcCode && !codeOk ? "16 letters (A-F) and numbers" : " "}
+              slotProps={{ htmlInput: { maxLength: 24, style: { fontFamily: "monospace", textTransform: "uppercase" } } }} />
+          </DialogContent>
+          <DialogActions sx={{ px: 3, pb: 2 }}>
+            <Button onClick={() => setOffline(null)} sx={{ textTransform: "none" }}>Cancel</Button>
+            <Button variant="contained" disabled={!codeOk || offlineLicence.isPending} onClick={() => offlineLicence.mutate({ s: offline, machineCode: pcCode })}
+              sx={{ textTransform: "none", fontWeight: 600 }}>Download licence file</Button>
           </DialogActions>
         </Dialog>
       )}
