@@ -30,6 +30,12 @@ export type ServerRow = {
   /** Offline server: the PC code its licence files are tied to, and the last file's end date. */
   offlineMachineCode: string | null;
   offlineLicenceUntil: string | null;
+  /** Updater desk: the key's first characters (null = none), when it was made, the desk's last relay. */
+  updaterKeyHint: string | null;
+  updaterKeyAt: string | null;
+  updaterSeenAt: string | null;
+  /** False when the last report came through the updater desk (the server has no internet). */
+  internet: boolean | null;
   hospital: { hospitalId: string; hospitalName: string; hospitalCode: string };
   targetRelease: { serverReleaseId: string; name: string } | null;
   alerts: ServerAlert[];

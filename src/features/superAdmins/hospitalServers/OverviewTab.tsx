@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Box, Grid, Paper, Typography, Chip, IconButton, Menu, MenuItem, ListItemText, Dialog, DialogTitle, DialogContent,
   DialogActions, Button, TextField, Table, TableHead, TableRow, TableCell, TableBody, Tooltip,
+  RadioGroup, FormControlLabel, Radio,
 } from "@mui/material";
 import {
   DnsRounded, WifiRounded, ReportProblemRounded, ErrorRounded, SystemUpdateAltRounded, MoreVertRounded,
@@ -31,6 +32,9 @@ export default function OverviewTab() {
   const [licence, setLicence] = useState<{ hospital: string; licence: string; validUntil: string } | null>(null);
   const [offline, setOffline] = useState<ServerRow | null>(null);
   const [pcCode, setPcCode] = useState("");
+  const [offlineDays, setOfflineDays] = useState<30 | 365>(365);
+  const [updater, setUpdater] = useState<ServerRow | null>(null);
+  const [updaterKey, setUpdaterKey] = useState<string | null>(null);
 
   const q = useQuery({
     queryKey: ["server-releases", "servers"],
@@ -83,8 +87,8 @@ export default function OverviewTab() {
     onError: (e: unknown) => toast.error(getApiErrorMessage(e, "Couldn't issue a licence")),
   });
   const offlineLicence = useMutation({
-    mutationFn: async (v: { s: ServerRow; machineCode: string }) =>
-      (await axiosInstance.post(`/hospitals/${v.s.hospital.hospitalId}/servers/${v.s.hospitalServerId}/offline-licence`, { machineCode: v.machineCode }))
+    mutationFn: async (v: { s: ServerRow; machineCode: string; validDays: 30 | 365 }) =>
+      (await axiosInstance.post(`/hospitals/${v.s.hospital.hospitalId}/servers/${v.s.hospitalServerId}/offline-licence`, { machineCode: v.machineCode, validDays: v.validDays }))
         .data.data as { fileName: string; licence: string; validUntil: string },
     onSuccess: (d) => {
       const url = URL.createObjectURL(new Blob([d.licence + "\n"], { type: "text/plain" }));
@@ -99,6 +103,23 @@ export default function OverviewTab() {
     },
     onError: (e: unknown) => toast.error(getApiErrorMessage(e, "Couldn't make the licence file")),
   });
+  const makeUpdaterKey = useMutation({
+    mutationFn: async (s: ServerRow) =>
+      (await axiosInstance.post(`/hospitals/${s.hospital.hospitalId}/servers/${s.hospitalServerId}/updater-key`)).data.data as { key: string },
+    onSuccess: (d) => { setUpdaterKey(d.key); refresh(); },
+    onError: (e: unknown) => toast.error(getApiErrorMessage(e, "Couldn't make the updater key")),
+  });
+  const cancelUpdaterKey = useMutation({
+    mutationFn: async (s: ServerRow) =>
+      (await axiosInstance.delete(`/hospitals/${s.hospital.hospitalId}/servers/${s.hospitalServerId}/updater-key`)).data.data,
+    onSuccess: () => {
+      toast.success("Updater key cancelled - that desk can no longer carry anything for the server");
+      setUpdater(null);
+      refresh();
+    },
+    onError: (e: unknown) => toast.error(getApiErrorMessage(e, "Couldn't cancel the updater key")),
+  });
+  const closeUpdater = () => { setUpdater(null); setUpdaterKey(null); };
   const codeOk = /^[0-9A-F]{16}$/.test(pcCode.replace(/[\s-]/g, "").toUpperCase());
 
   const rows = q.data ?? [];
@@ -177,6 +198,11 @@ export default function OverviewTab() {
                             <Chip size="small" variant="outlined" color="info" label={`Offline licence until ${day(s.offlineLicenceUntil)}`} sx={{ ml: 1 }} />
                           </Tooltip>
                         )}
+                        {s.updaterKeyHint && (
+                          <Tooltip title={`No internet on the server: an updater desk carries its updates, licence and reports. Desk last seen: ${s.updaterSeenAt ? ago(s.updaterSeenAt, now) : "never"}`}>
+                            <Chip size="small" variant="outlined" color="info" label="Updater desk" sx={{ ml: 1 }} />
+                          </Tooltip>
+                        )}
                         {s.dataDownloadedAt && <Tooltip title={`Hospital data downloaded ${when(s.dataDownloadedAt)}`}><Chip size="small" variant="outlined" label="Data downloaded" sx={{ ml: 1 }} /></Tooltip>}
                       </TableCell>
                       <TableCell sx={{ whiteSpace: "nowrap" }}>
@@ -220,8 +246,13 @@ export default function OverviewTab() {
             <ListItemText primary="Reset machine" secondary="After new hardware: tie the licence to the new machine" />
           </MenuItem>,
           !menu.s.branchId && (
-            <MenuItem key="offline" onClick={() => { setOffline(menu.s); setPcCode(menu.s.offlineMachineCode ?? ""); setMenu(null); }}>
-              <ListItemText primary="Offline licence..." secondary="A server with no internet: a licence file for one year, for its PC code" />
+            <MenuItem key="offline" onClick={() => { setOffline(menu.s); setPcCode(menu.s.offlineMachineCode ?? ""); setOfflineDays(menu.s.updaterKeyHint ? 30 : 365); setMenu(null); }}>
+              <ListItemText primary="Offline licence..." secondary="A server with no internet: a licence file for its PC code" />
+            </MenuItem>
+          ),
+          !menu.s.branchId && (
+            <MenuItem key="updater" onClick={() => { setUpdater(menu.s); setUpdaterKey(null); setMenu(null); }}>
+              <ListItemText primary="Updater key..." secondary="A server with no internet: one desk carries its updates and licence" />
             </MenuItem>
           ),
           !menu.s.branchId && (downloadOpen(menu.s, now) ? (
@@ -265,9 +296,12 @@ export default function OverviewTab() {
           <DialogContent sx={{ display: "grid", gap: 1.5, pt: "8px !important" }}>
             <Typography variant="body2">
               For a server with no internet. Type the PC code its setup page shows (16 letters and numbers). The licence
-              file works on that PC only, for one year. Put it on a USB stick: the setup page loads it, and later the
-              server picks up a renewal by itself when the stick is plugged in.
+              file works on that PC only. Put it on a USB stick: the setup page loads it.
             </Typography>
+            <RadioGroup value={offlineDays} onChange={(e) => setOfflineDays(Number(e.target.value) === 30 ? 30 : 365)}>
+              <FormControlLabel value={365} control={<Radio size="small" />} label="1 year - renewed by USB stick" />
+              <FormControlLabel value={30} control={<Radio size="small" />} label="30 days - an updater desk renews it every day" />
+            </RadioGroup>
             {offline.offlineMachineCode && (
               <Typography variant="body2" sx={{ color: "text.secondary" }}>
                 This server is tied to PC code {offline.offlineMachineCode}. Another PC needs "Reset machine" first.
@@ -279,8 +313,55 @@ export default function OverviewTab() {
           </DialogContent>
           <DialogActions sx={{ px: 3, pb: 2 }}>
             <Button onClick={() => setOffline(null)} sx={{ textTransform: "none" }}>Cancel</Button>
-            <Button variant="contained" disabled={!codeOk || offlineLicence.isPending} onClick={() => offlineLicence.mutate({ s: offline, machineCode: pcCode })}
+            <Button variant="contained" disabled={!codeOk || offlineLicence.isPending} onClick={() => offlineLicence.mutate({ s: offline, machineCode: pcCode, validDays: offlineDays })}
               sx={{ textTransform: "none", fontWeight: 600 }}>Download licence file</Button>
+          </DialogActions>
+        </Dialog>
+      )}
+
+      {updater && (
+        <Dialog open onClose={closeUpdater} maxWidth="xs" fullWidth>
+          <DialogTitle sx={{ fontWeight: 700 }}>Updater key for {updater.hospital.hospitalName} - {updater.name}</DialogTitle>
+          <DialogContent sx={{ display: "grid", gap: 1.5, pt: "8px !important" }}>
+            {updaterKey ? (
+              <>
+                <Typography variant="body2">
+                  Copy this key now: it is shown only once. Paste it into the Dolphin updater on the hospital's desk.
+                </Typography>
+                <TextField value={updaterKey} fullWidth size="small" slotProps={{ htmlInput: { readOnly: true, style: { fontFamily: "monospace" } } }}
+                  onFocus={(e) => e.target.select()} />
+                <Button variant="outlined" onClick={() => navigator.clipboard.writeText(updaterKey).then(() => toast.success("Key copied"), () => toast.error("Copy it by hand"))}
+                  sx={{ textTransform: "none", justifySelf: "start" }}>Copy key</Button>
+              </>
+            ) : (
+              <>
+                <Typography variant="body2">
+                  For a server with no internet. One desk on the hospital network fetches its updates and licence from us,
+                  hands them to the server, and passes its status report back. The key can do nothing else: no hospital
+                  data, and no licence for any other PC.
+                </Typography>
+                <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                  {updater.updaterKeyHint
+                    ? `Current key starts ${updater.updaterKeyHint}... Desk last seen: ${updater.updaterSeenAt ? ago(updater.updaterSeenAt, now) : "never"}. A new key stops the old one at once.`
+                    : "This server has no updater key yet."}
+                </Typography>
+              </>
+            )}
+          </DialogContent>
+          <DialogActions sx={{ px: 3, pb: 2 }}>
+            {updaterKey ? (
+              <Button variant="contained" onClick={closeUpdater} sx={{ textTransform: "none", fontWeight: 600 }}>Done</Button>
+            ) : (
+              <>
+                {updater.updaterKeyHint && (
+                  <Button color="error" disabled={cancelUpdaterKey.isPending} onClick={() => cancelUpdaterKey.mutate(updater)} sx={{ textTransform: "none", mr: "auto" }}>Cancel key</Button>
+                )}
+                <Button onClick={closeUpdater} sx={{ textTransform: "none" }}>Close</Button>
+                <Button variant="contained" disabled={makeUpdaterKey.isPending} onClick={() => makeUpdaterKey.mutate(updater)} sx={{ textTransform: "none", fontWeight: 600 }}>
+                  {updater.updaterKeyHint ? "Make a new key" : "Make key"}
+                </Button>
+              </>
+            )}
           </DialogActions>
         </Dialog>
       )}
