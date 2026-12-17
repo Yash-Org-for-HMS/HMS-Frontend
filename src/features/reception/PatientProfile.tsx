@@ -1,5 +1,6 @@
 import SmsButton from "@/components/messaging/SmsButton";
 import { useLastSent } from "@/components/messaging/useLastSent";
+import AbhaProfileRow from "./abha/AbhaProfileRow";
 import { SEMANTIC, BRAND } from "@/styles/accents";
 import { DETAIL_PAGE_WIDTH } from "@/components/layout/pageWidth";
 import { getApiErrorMessage } from "@/utils/apiError";
@@ -59,6 +60,9 @@ interface Patient extends PatientBase {
   referredByType: string | null;
   referredByName: string | null;
   createdAt: string;
+  abhaNumber?: string | null;
+  abhaAddress?: string | null;
+  abhaVerifiedAt?: string | null;
 }
 
 
@@ -282,6 +286,7 @@ export default function PatientProfile(
               <Chip icon={<BloodtypeRounded sx={{ fontSize: "14px !important" }} />} label={patient.bloodGroupLabel} size="small" sx={{ bgcolor: alpha(SEMANTIC.danger, 0.1), color: SEMANTIC.danger, fontWeight: 700 }} />
               {patient.age !== null && <Chip label={`${patient.age} yrs`} size="small" sx={{ bgcolor: alpha(SEMANTIC.success, 0.1), color: SEMANTIC.success, fontWeight: 600 }} />}
             </Box>
+            <AbhaProfileRow patient={patient} canEdit={canEdit} onChanged={() => refetch()} />
             <Stack direction="row" sx={{ flexWrap: "wrap", gap: { xs: 1, sm: 2.5 }, color: "text.secondary" }}>
               <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, minWidth: 0 }}>
                 <LocalPhoneRounded sx={{ fontSize: 16 }} /><Typography variant="body2" noWrap>{patient.phone}</Typography>

@@ -1,0 +1,87 @@
+import { axiosInstance } from "@/api/axios";
+
+/**
+ * Reception's ABHA desk (ABDM step 3). The browser only ever holds a flowId:
+ * ABDM's transaction ids and the patient's ABDM tokens stay on the server.
+ */
+
+export interface AbhaDetails {
+  abhaNumber: string | null;
+  abhaAddress: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  dateOfBirth: string | null;
+  yearOfBirth: number | null;
+  gender: "M" | "F" | "O" | null;
+  mobile: string | null;
+  address: string | null;
+  pincode: string | null;
+  district: string | null;
+  state: string | null;
+  kycVerified: boolean | null;
+}
+
+export interface ExistingPatient {
+  patientId: string;
+  uhidNumber: string;
+  name: string;
+}
+
+export interface AbhaStep {
+  flowId: string;
+  step: "AADHAAR_OTP" | "MOBILE_OTP" | "ADDRESS" | "NUMBER_OTP" | "NUMBER_OTP_AADHAAR" | "CHOOSE" | "DONE";
+  message?: string;
+  isNew?: boolean | null;
+  abha?: AbhaDetails;
+  suggestions?: string[];
+  accounts?: Array<{ abhaNumber: string; name: string | null; abhaAddress: string | null }>;
+  existingPatient?: ExistingPatient | null;
+}
+
+/** A finished create / verify flow, ready to be saved on a patient. */
+export interface AbhaDone {
+  flowId: string;
+  kind: "create" | "verify";
+  isNew: boolean | null;
+  abha: AbhaDetails;
+  existingPatient: ExistingPatient | null;
+}
+
+export interface AbhaTyped {
+  abhaNumber: string;
+  abhaAddress: string;
+}
+
+const post = async <T,>(path: string, body: unknown): Promise<T> => (await axiosInstance.post(`/reception/abha/${path}`, body)).data.data;
+
+export const abhaApi = {
+  status: async (): Promise<{ enabled: boolean; env: string | null; reason: string | null }> =>
+    (await axiosInstance.get("/reception/abha/status")).data.data,
+  consent: async (): Promise<{ code: string; version: string; text: string }> => (await axiosInstance.get("/reception/abha/consent")).data.data,
+  createStart: (aadhaar: string, consentVersion: string) => post<AbhaStep>("create/start", { aadhaar, consentAgreed: true, consentVersion }),
+  createOtp: (flowId: string, otp: string, mobile: string) => post<AbhaStep>("create/otp", { flowId, otp, mobile }),
+  createMobileOtp: (flowId: string, otp: string) => post<AbhaStep>("create/mobile-otp", { flowId, otp }),
+  createAddress: (flowId: string, abhaAddress: string) => post<AbhaStep>("create/address", { flowId, abhaAddress }),
+  verifyStart: (by: "abha-number" | "mobile", value: string, otpVia: "mobile" | "aadhaar") => post<AbhaStep>("verify/start", { by, value, otpVia }),
+  verifyOtp: (flowId: string, otp: string) => post<AbhaStep>("verify/otp", { flowId, otp }),
+  verifyChoose: (flowId: string, abhaNumber: string) => post<AbhaStep>("verify/choose", { flowId, abhaNumber }),
+  link: (flowId: string, patientId: string) => post<unknown>("link", { flowId, patientId }),
+  saveTyped: async (patientId: string, t: AbhaTyped) =>
+    (await axiosInstance.put(`/reception/patients/${patientId}/abha`, { abhaNumber: t.abhaNumber || undefined, abhaAddress: t.abhaAddress || undefined })).data.data,
+  remove: async (patientId: string) => (await axiosInstance.delete(`/reception/patients/${patientId}/abha`)).data.data,
+};
+
+/** An ABHA card QR (read by a USB scanner into a text box): its ABHA number, if any. */
+export function abhaNumberFromScan(text: string): string | null {
+  const t = text.trim();
+  try {
+    const j = JSON.parse(t);
+    const v = j?.hidn ?? j?.abhaNumber ?? j?.ABHANumber ?? j?.healthIdNumber;
+    if (typeof v === "string" && /^\d{2}-?\d{4}-?\d{4}-?\d{4}$/.test(v.trim())) return v.trim();
+  } catch {
+    /* not JSON: look for the number in the text */
+  }
+  const m = t.match(/\b\d{2}-\d{4}-\d{4}-\d{4}\b/) ?? t.match(/\b\d{14}\b/);
+  return m ? m[0] : null;
+}
+

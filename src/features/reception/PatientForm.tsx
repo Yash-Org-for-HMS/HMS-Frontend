@@ -41,6 +41,8 @@ import PageHeader from "@/components/layout/PageHeader";
 import { validate, hasErrors, required, isEmail, isPhone, type Errors } from "@/utils/validation";
 import { SEMANTIC } from "@/styles/accents";
 import PossibleMatches from "./PossibleMatches";
+import AbhaPanel, { type AbhaChoice } from "./abha/AbhaPanel";
+import { abhaApi } from "./abha/abhaApi";
 
 interface Gender {
   genderId: number;
@@ -128,6 +130,8 @@ export default function PatientForm({ isModal = false, onSuccess, onCancel }: Pa
     referredByExternalClinic: "",
   });
   const [errors, setErrors] = useState<Errors<typeof formData>>({});
+  // ABHA chosen on the new-patient form: saved on the patient right after registering.
+  const [abha, setAbha] = useState<AbhaChoice>(null);
   const formRef = useRef<HTMLFormElement>(null);
 
   // The allergy field is stored as one comma-separated string (the backend
@@ -172,6 +176,43 @@ export default function PatientForm({ isModal = false, onSuccess, onCancel }: Pa
       referredByExternalClinic: p.referredByExternalClinic || "",
     });
   }, [patientData]);
+
+  // An ABHA from ABDM fills the form with ABDM's details (the patient's own record there).
+  const chooseAbha = (c: AbhaChoice) => {
+    setAbha(c);
+    setDirty(true);
+    if (c?.kind !== "flow") return;
+    const a = c.done.abha;
+    const gender = a.gender ? genders.find((g) => g.genderCode === a.gender) : undefined;
+    const digits = (a.mobile ?? "").replace(/^\+?91(?=\d{10}$)/, "");
+    const mobile = /^\d{10}$/.test(digits) ? digits : null;
+    setFormData((prev) => ({
+      ...prev,
+      firstName: a.firstName ?? prev.firstName,
+      lastName: a.lastName ?? prev.lastName,
+      dateOfBirth: a.dateOfBirth ?? prev.dateOfBirth,
+      genderId: gender ? String(gender.genderId) : prev.genderId,
+      phone: mobile ?? prev.phone,
+      addressLine1: a.address ?? prev.addressLine1,
+      district: a.district ?? prev.district,
+      city: prev.city || a.district || "",
+      state: a.state ?? prev.state,
+      postalCode: a.pincode ?? prev.postalCode,
+    }));
+    setErrors({});
+  };
+
+  // After registering: the ABHA goes on the new patient. A failure here never undoes the registration.
+  const saveAbha = async (patientId: string) => {
+    if (!abha) return;
+    try {
+      if (abha.kind === "flow") await abhaApi.link(abha.done.flowId, patientId);
+      else await abhaApi.saveTyped(patientId, abha.typed);
+      toast.info(abha.kind === "flow" ? "ABHA saved and verified." : "ABHA saved as Not verified.");
+    } catch (e) {
+      toast.warning(getApiErrorMessage(e, "The patient is registered, but the ABHA was not saved - add it from the patient's profile."));
+    }
+  };
 
   const initialLoad = ddLoading || (isEditing && patientLoading);
   const isError = ddIsError || patientIsError;
@@ -234,6 +275,7 @@ export default function PatientForm({ isModal = false, onSuccess, onCancel }: Pa
           // top bar says so). There is no patient to open or book yet.
           setDirty(false);
           setLoading(false);
+          if (abha) toast.warning("No network: the ABHA was not saved. Add it from the patient's profile once registered.");
           if (!isModal) setTimeout(() => navigate("/reception/patients"), 800);
           return;
         }
@@ -241,6 +283,7 @@ export default function PatientForm({ isModal = false, onSuccess, onCancel }: Pa
         const mrn = res.data.data.uhidNumber;
         setDirty(false);
         toast.success(`Patient registered! UHID: ${mrn}`);
+        await saveAbha(patientId);
         // The patient is registered either way; the SMS reports its own outcome.
         if (sendWelcome && smsEnabled && formData.phone) {
           axiosInstance.post(`/reception/notifications/patients/${patientId}/registration`)
@@ -285,6 +328,21 @@ export default function PatientForm({ isModal = false, onSuccess, onCancel }: Pa
   const sectionContent: Record<string, React.ReactNode> = {
     personal: (
       <Grid container spacing={3}>
+        {!isEditing && (
+          <Grid size={{ xs: 12 }}>
+            <AbhaPanel
+              mobile={formData.phone}
+              value={abha}
+              onChange={chooseAbha}
+              onOpenExisting={(pid, uhid) => {
+                // The existing record is the patient: nothing typed here is kept.
+                setDirty(false);
+                if (isModal && onSuccess) setTimeout(() => onSuccess(pid, uhid), 0);
+                else setTimeout(() => navigate(`/reception/patients/${pid}`), 0);
+              }}
+            />
+          </Grid>
+        )}
         <Grid size={{ xs: 12, md: 6 }}>
           <TextField
             fullWidth label="First Name" name="firstName" value={formData.firstName}
