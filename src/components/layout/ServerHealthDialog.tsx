@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Dialog, DialogTitle, DialogContent, DialogActions, Button, Box, Typography, Alert, CircularProgress } from "@mui/material";
 import { axiosInstance } from "@/api/axios";
@@ -16,6 +17,7 @@ type Health = {
   mirror: { state: "healthy" | "degraded" | "rebuilding"; disks: string } | null;
   databaseBytes: number | null;
   serverUpSeconds: number;
+  updaterDesk?: { available: boolean; lastSeenAt: string | null; ip: string | null };
 };
 
 const gb = (b: number) => `${(b / 1024 ** 3).toFixed(1)} GB`;
@@ -49,6 +51,26 @@ export default function ServerHealthDialog({ onClose }: { onClose: () => void })
     refetchInterval: 60_000,
   });
   const h = q.data;
+  const [kitBusy, setKitBusy] = useState(false);
+  const [kitError, setKitError] = useState<string | null>(null);
+  // The updater desk's setup file holds the server's inbox code: fetched only on click, never kept.
+  const downloadKit = async () => {
+    setKitBusy(true);
+    setKitError(null);
+    try {
+      const r = await axiosInstance.get("/hospital/server-health/updater-desk-kit", { responseType: "blob" });
+      const url = URL.createObjectURL(r.data as Blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "Dolphin-Updater-Desk-Setup.cmd";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch (e) {
+      setKitError(getApiErrorMessage(e, "Couldn't get the updater desk setup"));
+    } finally {
+      setKitBusy(false);
+    }
+  };
   const status = (q.error as { response?: { status?: number } } | null)?.response?.status;
 
   let body;
@@ -96,6 +118,25 @@ export default function ServerHealthDialog({ onClose }: { onClose: () => void })
         <Row label="Database size" value={h.databaseBytes != null ? mb(h.databaseBytes) : "-"} />
         <Row label="Server running for" value={days(h.serverUpSeconds)} />
         <Row label="Dolphin version" value={h.release?.name ?? "-"} />
+        {h.updaterDesk?.available && (
+          <>
+            <Row
+              label="Updater desk"
+              value={h.updaterDesk.lastSeenAt ? `Last came by ${ago(h.updaterDesk.lastSeenAt, now)}${h.updaterDesk.ip ? ` (${h.updaterDesk.ip})` : ""}` : "Not set up yet - updates and licence renewals wait for it"}
+              tone={!h.updaterDesk.lastSeenAt || (now - new Date(h.updaterDesk.lastSeenAt).getTime()) / 3_600_000 > 48 ? "warn" : "ok"}
+            />
+            <Box sx={{ mt: 2 }}>
+              <Typography variant="body2" sx={{ color: "text.secondary", mb: 1 }}>
+                The updater desk is one PC here that has internet. It brings Dolphin's updates and licence to this server.
+                Run the setup on that PC as administrator; it asks for the updater key from Dolphin support. Delete the file after use.
+              </Typography>
+              <Button variant="outlined" size="small" onClick={downloadKit} disabled={kitBusy} sx={{ textTransform: "none" }}>
+                {kitBusy ? "Getting it..." : "Download updater desk setup"}
+              </Button>
+              {kitError && <Alert severity="error" sx={{ mt: 1 }}>{kitError}</Alert>}
+            </Box>
+          </>
+        )}
       </Box>
     );
   }
