@@ -86,6 +86,7 @@ export default function BranchesPage({ embedded = false }: { embedded?: boolean 
                     <Chip size="small" label={b.branchCode} variant="outlined" />
                     <Chip size="small" label={open ? "Open" : "Closed"}
                       sx={{ fontWeight: 700, bgcolor: open ? `${SEMANTIC.success}1f` : "action.hover", color: open ? SEMANTIC.success : "text.secondary" }} />
+                    {b.abdmEnabled && <Chip size="small" label="ABDM on" color="info" variant="outlined" />}
                   </Stack>
                 </Box>
                 <Button variant="outlined" startIcon={<EditRounded />} disabled={!open} onClick={() => setEditing(b)}>

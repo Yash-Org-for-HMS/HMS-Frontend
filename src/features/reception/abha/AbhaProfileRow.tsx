@@ -20,7 +20,7 @@ export default function AbhaProfileRow({ patient, canEdit, onChanged }: {
 }) {
   const toast = useToast();
   const navigate = useNavigate();
-  const { data: status } = useQuery({ queryKey: ["abha-status"], queryFn: abhaApi.status, staleTime: 5 * 60_000, enabled: canEdit });
+  const { data: status } = useQuery({ queryKey: ["abha-status"], queryFn: abhaApi.status, staleTime: 30_000, enabled: canEdit });
   const live = !!status?.enabled;
   const [menu, setMenu] = useState<HTMLElement | null>(null);
   const [mode, setMode] = useState<AbhaMode | null>(null);

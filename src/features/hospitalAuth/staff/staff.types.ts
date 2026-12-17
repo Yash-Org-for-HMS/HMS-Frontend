@@ -25,6 +25,8 @@ export interface StaffRow {
   staffCategoryCode: string;
   staffCategoryName: string;
   councilRegNo: string | null;
+  /** ABDM HPR ID (national professional registry). */
+  hprId?: string | null;
   status: string;
   /** Signed in to with loginId, or email when there is no login ID. */
   login: { userId: string; email: string | null; loginId: string | null; isActive: boolean; roleCode: string; roleName: string } | null;

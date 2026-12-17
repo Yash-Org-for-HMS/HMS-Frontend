@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import {
   Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField, Stack, Typography,
-  Grid, Box, Divider,
+  Grid, Box, Divider, FormControlLabel, Switch,
 } from "@mui/material";
 import { UploadRounded, DeleteOutlineRounded } from "@mui/icons-material";
 import { axiosInstance } from "@/api/axios";
@@ -36,6 +36,9 @@ export default function BranchDialog({ branch, hospital, onClose, onSaved }: Pro
   const [logoUrl, setLogoUrl] = useState(branch.logoUrl);
   // "" = the prefix taken from the branch code (shown as the placeholder).
   const [prefix, setPrefix] = useState(s?.documentPrefix ?? "");
+  // ABDM (Dec 2026): the branch's HFR ID and its ABDM switch (off by default).
+  const [hfrId, setHfrId] = useState(branch.hfrId ?? "");
+  const [abdmEnabled, setAbdmEnabled] = useState(!!branch.abdmEnabled);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -59,6 +62,8 @@ export default function BranchDialog({ branch, hospital, onClose, onSaved }: Pro
       const body: Record<string, unknown> = {};
       for (const k of DETAIL_KEYS) if ((branch[k] ?? "") !== details[k].trim()) body[k] = details[k].trim() || null;
       if ((branch.licensedBeds != null ? String(branch.licensedBeds) : "") !== licensedBeds.trim()) body.licensedBeds = licensedBeds.trim() || null;
+      if ((branch.hfrId ?? "") !== hfrId.trim()) body.hfrId = hfrId.trim() || null;
+      if (!!branch.abdmEnabled !== abdmEnabled) body.abdmEnabled = abdmEnabled;
       body.settings = { documentPrefix: prefix.trim() || null };
       await axiosInstance.patch(`/hospital/branches/${branch.branchId}`, body);
       toast.success(`${branch.branchName} saved`);
@@ -165,6 +170,23 @@ export default function BranchDialog({ branch, hospital, onClose, onSaved }: Pro
                 onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadLogo(f); e.target.value = ""; }} />
             </Box>
           </Stack>
+
+          <Divider />
+          {section("ABDM (national health ID)", "Switched on, reception can create and verify patients' ABHA health IDs at this branch.")}
+          <Grid container spacing={2} sx={{ alignItems: "center" }}>
+            <Grid size={{ xs: 12, md: 6 }}>
+              <TextField id="branch-hfrId" label="HFR ID" fullWidth size="small" value={hfrId} InputLabelProps={{ shrink: true }}
+                onChange={(e) => setHfrId(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 30))}
+                placeholder="IN2410000123"
+                helperText="This branch's number in the national facility registry. Needed later, for sharing records." />
+            </Grid>
+            <Grid size={{ xs: 12, md: 6 }}>
+              <FormControlLabel
+                control={<Switch checked={abdmEnabled} onChange={(e) => setAbdmEnabled(e.target.checked)} />}
+                label={abdmEnabled ? "ABDM on at this branch" : "ABDM off at this branch"}
+              />
+            </Grid>
+          </Grid>
         </Stack>
       </DialogContent>
       <DialogActions>

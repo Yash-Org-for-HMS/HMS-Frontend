@@ -31,6 +31,9 @@ export interface BranchRow {
   pharmacistRegNo: string | null;
   logoUrl: string | null;
   licensedBeds: number | null;
+  /** ABDM (Dec 2026): HFR ID and the ABDM switch. */
+  hfrId?: string | null;
+  abdmEnabled?: boolean;
   settings: BranchSettings | null;
   /** The prefix its bills are numbered with now (its own, or from its code). */
   documentPrefix: string;

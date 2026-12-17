@@ -18,6 +18,16 @@ export interface OverviewBranch {
   status?: string | null;
   subscriptionPlanId?: string | null;
   subscriptionPlan?: { planName?: string | null } | null;
+  /** ABDM (Dec 2026). */
+  hfrId?: string | null;
+  abdmEnabled?: boolean;
+}
+
+/** ABDM: Dolphin's connection (no secret) and whether any branch uses it. */
+export interface OverviewAbdm {
+  connection: { enabled: boolean; env: "sandbox" | "production" | null; clientIdHint: string | null; reason: string | null };
+  state: "off" | "sandbox" | "connected";
+  branches: { branchId: string; branchName: string; status: string; hfrId: string | null; abdmEnabled: boolean }[];
 }
 
 export interface OverviewUser {
@@ -119,6 +129,7 @@ export interface OverviewOnboarding {
 
 export interface HospitalOverviewData {
   hospitalId: string;
+  abdm?: OverviewAbdm;
   hospitalCode?: string | null;
   hospitalName?: string | null;
   legalBusinessName?: string | null;

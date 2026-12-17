@@ -38,6 +38,8 @@ interface Props {
 
 interface Form {
   firstName: string; lastName: string; gender: string; dateOfBirth: string; phone: string; email: string; councilRegNo: string;
+  /** ABDM HPR ID (national professional registry). */
+  hprId: string;
   staffCategoryCode: string; hospitalDesignationId: string; employmentTypeCode: string; branchId: string; employeeCode: string;
   /** The branches they also work at, beside the home facility. */
   alsoWorksAt: string[];
@@ -69,7 +71,7 @@ function initialForm(row: StaffRow | null, options: StaffOptions, startWithLogin
   const p = row?.posting;
   return {
     firstName: row?.firstName ?? "", lastName: row?.lastName ?? "", gender: row?.gender ?? "", dateOfBirth: day(row?.dateOfBirth),
-    phone: row?.phone ?? "", email: row?.email ?? "", councilRegNo: row?.councilRegNo ?? "",
+    phone: row?.phone ?? "", email: row?.email ?? "", councilRegNo: row?.councilRegNo ?? "", hprId: row?.hprId ?? "",
     staffCategoryCode: row?.staffCategoryCode ?? startCategory, hospitalDesignationId: row?.employment?.hospitalDesignationId ?? "",
     employmentTypeCode: row?.employment?.employmentTypeCode ?? "FULL_TIME",
     branchId: row?.employment?.branchId ?? (options.branches.length === 1 ? options.branches[0].branchId : ""),
@@ -215,6 +217,7 @@ export default function StaffDialog({ row, options, onClose, onSaved, canGiveLog
         firstName: f.firstName.trim(), lastName: f.lastName.trim(),
         gender: f.gender || null, dateOfBirth: f.dateOfBirth || null, phone: f.phone.trim() || null, email: f.email.trim() || null,
         councilRegNo: f.councilRegNo.trim() || null,
+        hprId: f.hprId.trim() || null,
         staffCategoryCode: f.staffCategoryCode, hospitalDesignationId: f.hospitalDesignationId || null,
         employmentTypeCode: f.employmentTypeCode, branchId: f.branchId || null, employeeCode: f.employeeCode.trim() || null,
         // Where else they work - sent only where there is somewhere else to work.
@@ -306,6 +309,14 @@ export default function StaffDialog({ row, options, onClose, onSaved, canGiveLog
               <Grid size={{ xs: 12, sm: 6 }}>
                 <TextField fullWidth label={registrationLabel(category?.councilRegistration) ?? "Registration no."}
                   value={f.councilRegNo} onChange={(e) => set("councilRegNo", e.target.value)} slotProps={{ htmlInput: { maxLength: 60 } }} />
+              </Grid>
+            )}
+            {/* ABDM: doctors and nurses carry their national HPR ID (needed for sharing records later). */}
+            {(["DOCTOR", "NURSE"].includes(f.staffCategoryCode) || f.hprId) && (
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextField fullWidth label="HPR ID (ABDM)" placeholder="71-1234-5678-9012 or name@hpr.abdm"
+                  value={f.hprId} onChange={(e) => set("hprId", e.target.value)} slotProps={{ htmlInput: { maxLength: 60 } }}
+                  helperText="National professional registry number. Optional." />
               </Grid>
             )}
           </Grid>

@@ -345,13 +345,26 @@ export default function HospitalOverview() {
 
       {/* ── Branches ── */}
       <Panel value={tab} index={1}>
+        {data.abdm && (
+          <Paper sx={{ ...cardSx, mb: 2, display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap" }}>
+            <Typography sx={{ fontWeight: 700 }}>ABDM</Typography>
+            <Chip size="small" sx={{ fontWeight: 700 }}
+              color={data.abdm.state === "connected" ? "success" : data.abdm.state === "sandbox" ? "warning" : "default"}
+              label={data.abdm.state === "connected" ? "Connected (live)" : data.abdm.state === "sandbox" ? "Sandbox (test)" : "Off"} />
+            <Typography variant="body2" sx={{ color: "text.secondary" }}>
+              {data.abdm.connection.enabled
+                ? `Dolphin connection: ${data.abdm.connection.env === "production" ? "live" : "sandbox"}, client ${data.abdm.connection.clientIdHint}. Each branch is switched on by the hospital admin.`
+                : `Dolphin connection not set up${data.abdm.connection.reason ? `: ${data.abdm.connection.reason}` : "."}`}
+            </Typography>
+          </Paper>
+        )}
         <Paper sx={{ ...cardSx, p: 0 }}>
           {data.branches?.length ? (
             <TableContainer>
               <Table size="small">
                 <TableHead>
                   <TableRow>
-                    {["Code", "Branch Name", "Location", "Plan", "Status"].map((h) => (
+                    {["Code", "Branch Name", "Location", "Plan", "Status", "HFR ID", "ABDM"].map((h) => (
                       <TableCell key={h} sx={{ fontWeight: 700, color: "text.secondary" }}>{h}</TableCell>
                     ))}
                   </TableRow>
@@ -364,6 +377,8 @@ export default function HospitalOverview() {
                       <TableCell>{[b.city, b.state, b.country].filter(Boolean).join(", ") || "-"}</TableCell>
                       <TableCell><Chip size="small" label={b.subscriptionPlan?.planName || "None"} sx={{ bgcolor: "rgba(139,92,246,0.1)", color: "#8b5cf6", fontWeight: 600 }} /></TableCell>
                       <TableCell><Chip size="small" label={b.status} color={b.status === "active" ? "success" : "default"} sx={{ fontWeight: 600, textTransform: "capitalize" }} /></TableCell>
+                      <TableCell sx={{ fontFamily: "monospace" }}>{b.hfrId || "-"}</TableCell>
+                      <TableCell>{b.abdmEnabled ? <Chip size="small" color="info" variant="outlined" label="On" /> : <Typography variant="body2" sx={{ color: "text.secondary" }}>Off</Typography>}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

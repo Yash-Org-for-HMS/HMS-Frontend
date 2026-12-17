@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Box, Button, Chip, Paper, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, Chip, Paper, Stack, Tooltip, Typography } from "@mui/material";
 import { AddCardRounded, QrCodeScannerRounded, VerifiedUserRounded, KeyboardRounded, CloseRounded } from "@mui/icons-material";
 import AbhaDialog, { type AbhaMode } from "./AbhaDialog";
 import AbhaTypeDialog from "./AbhaTypeDialog";
@@ -21,7 +21,7 @@ export default function AbhaPanel({ mobile, value, onChange, onOpenExisting }: {
   onChange: (c: AbhaChoice) => void;
   onOpenExisting: (patientId: string, uhidNumber: string) => void;
 }) {
-  const { data: status } = useQuery({ queryKey: ["abha-status"], queryFn: abhaApi.status, staleTime: 5 * 60_000 });
+  const { data: status } = useQuery({ queryKey: ["abha-status"], queryFn: abhaApi.status, staleTime: 30_000 });
   const [mode, setMode] = useState<AbhaMode | null>(null);
   const [typing, setTyping] = useState(false);
   const live = !!status?.enabled;
@@ -32,7 +32,11 @@ export default function AbhaPanel({ mobile, value, onChange, onOpenExisting }: {
     <Paper variant="outlined" sx={{ p: 2, borderRadius: 2, borderColor: "primary.main", borderWidth: 1.5 }}>
       <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", gap: 1, flexWrap: "wrap", mb: 1.25 }}>
         <Typography sx={{ fontWeight: 700 }}>ABHA health ID (optional)</Typography>
-        {status && !live && <Chip size="small" label="ABDM not switched on" />}
+        {status && !live && (
+          <Tooltip title={status.reason ?? ""}>
+            <Chip size="small" label="ABDM off here" />
+          </Tooltip>
+        )}
         {live && status?.env === "sandbox" && <Chip size="small" color="warning" label="ABDM sandbox (test)" />}
       </Stack>
 
