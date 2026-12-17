@@ -1,17 +1,18 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Alert, Box, Button, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
-  FormControlLabel, Paper, Radio, RadioGroup, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
+  FormControlLabel, IconButton, InputAdornment, Paper, Radio, RadioGroup, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from "@mui/material";
-import { CheckCircleRounded, PrintRounded } from "@mui/icons-material";
+import { BadgeRounded, CheckCircleRounded, DownloadRounded, PhoneAndroidRounded, PrintRounded, VisibilityOffRounded, VisibilityRounded } from "@mui/icons-material";
 import { getApiErrorMessage } from "@/utils/apiError";
-import { abhaApi, abhaNumberFromScan, printAbhaCard, type AbhaDetails, type AbhaDone, type AbhaStep } from "./abhaApi";
+import { abhaApi, abhaNumberFromScan, printAbhaCard, type AbhaDetails, type AbhaDone, type AbhaFindBy, type AbhaStep } from "./abhaApi";
 
 /**
  * One dialog for the three ways to get a patient's ABHA:
  *   create  - Aadhaar OTP (consent first), then mobile and address as ABDM asks
- *   verify  - find by ABHA number or mobile, confirm by OTP
+ *   verify  - find by ABHA number, ABHA address, Aadhaar or mobile, confirm by OTP
+ * A verified ABHA's mobile can be changed here too (ABDM test PROF_ABHA_601).
  *   scan    - read the ABHA card QR with the desk scanner, then verify by OTP
  * It ends with the ABHA's details; the caller saves it on a patient.
  */
@@ -21,7 +22,7 @@ export type AbhaMode = "create" | "verify" | "scan";
 type Stage =
   | "consent" | "aadhaarOtp" | "mobileOtp" | "address"
   | "find" | "otp" | "choose"
-  | "scan" | "done";
+  | "scan" | "done" | "newMobile" | "newMobileOtp";
 
 interface Props {
   open: boolean;
@@ -39,6 +40,75 @@ interface Props {
 }
 
 const otpOk = (s: string) => /^\d{6}$/.test(s);
+
+/** ABDM's ABHA address rules (CRT_ABHA_112), on the part before the @. */
+// Verhoeff check digit, as UIDAI uses for Aadhaar (the server checks the same).
+const VH_D = [
+  [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], [1, 2, 3, 4, 0, 6, 7, 8, 9, 5], [2, 3, 4, 0, 1, 7, 8, 9, 5, 6],
+  [3, 4, 0, 1, 2, 8, 9, 5, 6, 7], [4, 0, 1, 2, 3, 9, 5, 6, 7, 8], [5, 9, 8, 7, 6, 0, 4, 3, 2, 1],
+  [6, 5, 9, 8, 7, 1, 0, 4, 3, 2], [7, 6, 5, 9, 8, 2, 1, 0, 4, 3], [8, 7, 6, 5, 9, 3, 2, 1, 0, 4],
+  [9, 8, 7, 6, 5, 4, 3, 2, 1, 0],
+];
+const VH_P = [
+  [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], [1, 5, 7, 6, 2, 8, 3, 0, 9, 4], [5, 8, 0, 3, 7, 9, 6, 1, 4, 2],
+  [8, 9, 1, 6, 0, 4, 3, 5, 2, 7], [9, 4, 5, 3, 1, 2, 6, 8, 7, 0], [4, 2, 8, 6, 5, 7, 3, 9, 0, 1],
+  [2, 7, 9, 3, 8, 0, 6, 4, 1, 5], [7, 0, 4, 6, 9, 1, 3, 2, 5, 8],
+];
+function aadhaarLooksValid(a: string): boolean {
+  if (!/^[2-9]\d{11}$/.test(a)) return false;
+  let c = 0;
+  [...a].reverse().forEach((ch, i) => { c = VH_D[c][VH_P[i % 8][Number(ch)]]; });
+  return c === 0;
+}
+
+const ABHA_ADDRESS_RULES = "8 to 18 letters or digits. At most one dot (.) and one underscore (_), not at the start or end.";
+function abhaAddressOk(name: string): boolean {
+  return /^[a-z0-9][a-z0-9._]*[a-z0-9]$/.test(name) && name.length >= 8 && name.length <= 18
+    && (name.match(/\./g) ?? []).length <= 1 && (name.match(/_/g) ?? []).length <= 1;
+}
+
+/**
+ * Resend OTP (ABDM test CRT_ABHA_106): usable 60 seconds after an OTP went out,
+ * at most twice, with the count shown. Mounted fresh for each OTP step.
+ */
+function ResendOtp({ flowId, onSent, onError }: { flowId: string; onSent: (msg: string) => void; onError: (msg: string) => void }) {
+  const [sentAt, setSentAt] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
+  const [left, setLeft] = useState(2);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const wait = Math.max(0, Math.ceil((sentAt + 60_000 - now) / 1000));
+  const resend = async () => {
+    setBusy(true);
+    try {
+      const r = await abhaApi.resendOtp(flowId);
+      setLeft(r.resendsLeft);
+      setSentAt(Date.now());
+      setNow(Date.now());
+      onSent(r.message ?? "A new OTP was sent.");
+    } catch (e) {
+      const msg = getApiErrorMessage(e, "Could not resend the OTP. Please try again.");
+      if (/Maximum OTP resend/.test(msg)) setLeft(0);
+      onError(msg);
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (left <= 0) {
+    return <Typography variant="body2" sx={{ color: "error.main" }}>Maximum OTP resend attempts reached. Please try again after 30 mins.</Typography>;
+  }
+  return (
+    <Stack direction="row" sx={{ alignItems: "center", gap: 1.5 }}>
+      <Button size="small" variant="outlined" disabled={wait > 0 || busy} onClick={resend}>
+        {wait > 0 ? `Resend OTP in ${wait}s` : "Resend OTP"}
+      </Button>
+      <Typography variant="caption" sx={{ color: "text.secondary" }}>Resends left: {left} of 2</Typography>
+    </Stack>
+  );
+}
 
 function Details({ a }: { a: AbhaDetails }) {
   const g = a.gender === "M" ? "Male" : a.gender === "F" ? "Female" : a.gender === "O" ? "Other" : null;
@@ -84,19 +154,28 @@ function AbhaDialogBody({ mode, mobile = "", abhaNumber = "", onClose, onDone, o
   const [flow, setFlow] = useState<AbhaStep | null>(null);
   const [agreed, setAgreed] = useState(false);
   const [aadhaar, setAadhaar] = useState("");
+  const [showAadhaar, setShowAadhaar] = useState(false);
+  const [aadhaarTouched, setAadhaarTouched] = useState(false);
+  const [refusedAadhaar, setRefusedAadhaar] = useState("");
+  const [card, setCard] = useState<{ contentType: string; imageBase64: string } | null>(null);
   const [otp, setOtp] = useState("");
   const [mob, setMob] = useState(mobile.replace(/\D/g, "").slice(-10));
   const [address, setAddress] = useState("");
-  const [by, setBy] = useState<"abha-number" | "mobile">("abha-number");
+  const [by, setBy] = useState<AbhaFindBy>("abha-number");
+  /** ABHA address: the OTP types ABDM allows for the address typed (null until asked). */
+  const [addrMethods, setAddrMethods] = useState<Array<"mobile" | "aadhaar"> | null>(null);
+  const [newMobile, setNewMobile] = useState("");
+  const [mobileChanged, setMobileChanged] = useState(false);
   const [value, setValue] = useState(abhaNumber);
   const [otpVia, setOtpVia] = useState<"mobile" | "aadhaar">("mobile");
   const [picked, setPicked] = useState("");
   const [scanText, setScanText] = useState("");
 
   const { data: consent } = useQuery({ queryKey: ["abha-consent"], queryFn: abhaApi.consent, enabled: mode === "create", staleTime: Infinity });
+  const { data: status } = useQuery({ queryKey: ["abha-status"], queryFn: abhaApi.status, staleTime: 30_000 });
 
 
-  const run = async (fn: () => Promise<AbhaStep>) => {
+  const run = async (fn: () => Promise<AbhaStep>): Promise<boolean> => {
     setBusy(true);
     setError(null);
     try {
@@ -106,28 +185,40 @@ function AbhaDialogBody({ mode, mobile = "", abhaNumber = "", onClose, onDone, o
       setInfo(s.message ?? null);
       const next: Record<AbhaStep["step"], Stage> = {
         AADHAAR_OTP: "aadhaarOtp", MOBILE_OTP: mode === "create" ? "mobileOtp" : "otp", ADDRESS: "address",
-        NUMBER_OTP: "otp", NUMBER_OTP_AADHAAR: "otp", CHOOSE: "choose", DONE: "done",
+        NUMBER_OTP: "otp", NUMBER_OTP_AADHAAR: "otp", ADDRESS_OTP: "otp", ADDRESS_OTP_AADHAAR: "otp", AADHAAR_LOGIN_OTP: "otp",
+        UPDATE_MOBILE_OTP: "newMobileOtp", CHOOSE: "choose", DONE: "done",
       };
       setStage(next[s.step]);
       if (s.step === "ADDRESS" && s.suggestions?.[0]) setAddress(s.suggestions[0]);
+      return true;
     } catch (e) {
       setError(getApiErrorMessage(e, "ABDM could not complete this step. Please try again."));
+      return false;
     } finally {
       setBusy(false);
     }
   };
 
   const kind: "create" | "verify" = mode === "create" ? "create" : "verify";
+  // CRT_ABHA_104: 12 digits only; anything else says so.
+  const aadhaarDigits = aadhaar.replace(/\s/g, "");
+  const aadhaarValid = aadhaarLooksValid(aadhaarDigits);
+  const aadhaarError = aadhaar.length > 0 && (/[^\d\s]/.test(aadhaar) || aadhaarDigits.length >= 12 || aadhaarTouched) && !aadhaarValid;
+  // ABDM refused this exact number: no more sends until it is changed.
+  const aadhaarRefused = aadhaarValid && aadhaarDigits === refusedAadhaar;
   const flowId = flow?.flowId ?? "";
   // Another patient already holds this ABHA (this patient holding it is fine).
   const clash = flow?.existingPatient && flow.existingPatient.patientId !== forPatientId ? flow.existingPatient : null;
   const [printing, setPrinting] = useState(false);
 
-  const printCard = async () => {
+  /** CRT_ABHA_114: ABDM's card shown here, to download or print. */
+  const viewCard = async () => {
     setPrinting(true);
     setError(null);
     try {
-      if (!printAbhaCard(await abhaApi.card(flowId))) setError("ABDM sent the card in a form we cannot print.");
+      const c = await abhaApi.card(flowId);
+      if (!/^image\/(png|jpeg)$/.test(c.contentType) || !/^[A-Za-z0-9+/]+={0,2}$/.test(c.imageBase64)) setError("ABDM sent the card in a form we cannot show.");
+      else setCard(c);
     } catch (e) {
       setError(getApiErrorMessage(e, "Could not get the ABHA card from ABDM. Please try again."));
     } finally {
@@ -135,16 +226,76 @@ function AbhaDialogBody({ mode, mobile = "", abhaNumber = "", onClose, onDone, o
     }
   };
 
-  const startVerify = (byWhat: "abha-number" | "mobile", v: string) => run(() => abhaApi.verifyStart(byWhat, v, otpVia));
+  const startVerify = (byWhat: AbhaFindBy, v: string) => run(() => abhaApi.verifyStart(byWhat, v, otpVia));
+
+  // Find: what each way needs before Send OTP.
+  const findDigits = value.replace(/\D/g, "");
+  const findOk =
+    by === "mobile" ? /^\d{10}$/.test(findDigits.slice(-10))
+      : by === "aadhaar" ? aadhaarLooksValid(findDigits)
+        : by === "abha-address" ? /^[a-z0-9][a-z0-9._]{2,49}(@[a-z]{2,20})?$/.test(value.trim().toLowerCase())
+          : /^\d{14}$/.test(findDigits);
+  const loginAadhaarError = by === "aadhaar" && findDigits.length >= 12 && !aadhaarLooksValid(findDigits);
+  const loginAadhaarRefused = by === "aadhaar" && !!findDigits && findDigits === refusedAadhaar;
+  /** ABHA address: ask ABDM which OTP types it allows, then offer only those (VRFY_ABHA_102). */
+  const checkAddress = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const m = await abhaApi.addressMethods(value.trim().toLowerCase());
+      setAddrMethods(m.methods);
+      setOtpVia(m.methods[0] ?? "mobile");
+      setInfo(m.mobile ? `ABHA mobile: ${m.mobile}` : null);
+    } catch (e) {
+      setError(getApiErrorMessage(e, "ABDM could not find this ABHA address. Please check it."));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const backToAbha = async () => {
+    try {
+      await run(() => abhaApi.mobileCancel(flowId));
+    } finally {
+      setNewMobile("");
+    }
+  };
 
   const primary: Record<Stage, { label: string; ok: boolean; go: () => void }> = {
-    consent: { label: "Send OTP", ok: agreed && /^\d{12}$/.test(aadhaar.replace(/\s/g, "")) && !!consent, go: () => run(() => abhaApi.createStart(aadhaar.replace(/\s/g, ""), consent!.version)) },
+    consent: {
+      label: "Send OTP",
+      ok: agreed && aadhaarValid && !aadhaarRefused && !!consent,
+      go: async () => {
+        const sent = await run(() => abhaApi.createStart(aadhaarDigits, consent!.version));
+        if (!sent) setRefusedAadhaar(aadhaarDigits);
+      },
+    },
     aadhaarOtp: { label: "Create ABHA", ok: otpOk(otp) && /^\d{10}$/.test(mob), go: () => run(() => abhaApi.createOtp(flowId, otp, mob)) },
     mobileOtp: { label: "Confirm mobile", ok: otpOk(otp), go: () => run(() => abhaApi.createMobileOtp(flowId, otp)) },
-    address: { label: "Save ABHA address", ok: /^[a-z0-9][a-z0-9._]{3,31}$/i.test(address.replace(/@.*$/, "")), go: () => run(() => abhaApi.createAddress(flowId, address)) },
-    find: { label: "Send OTP", ok: by === "mobile" ? /^\d{10}$/.test(value.replace(/\D/g, "").slice(-10)) : /^\d{14}$/.test(value.replace(/\D/g, "")), go: () => startVerify(by, value) },
+    address: { label: "Save ABHA address", ok: abhaAddressOk(address.replace(/@.*$/, "")), go: () => run(() => abhaApi.createAddress(flowId, address)) },
+    find: by === "abha-address" && !addrMethods
+      ? { label: "Next", ok: findOk, go: checkAddress }
+      : by === "aadhaar"
+        ? {
+            label: "Send OTP",
+            ok: findOk && !loginAadhaarRefused,
+            go: async () => {
+              if (!(await startVerify("aadhaar", findDigits))) setRefusedAadhaar(findDigits);
+            },
+          }
+        : { label: "Send OTP", ok: findOk, go: () => startVerify(by, by === "abha-address" ? value.trim().toLowerCase() : value) },
     otp: { label: "Verify", ok: otpOk(otp), go: () => run(() => abhaApi.verifyOtp(flowId, otp)) },
     choose: { label: "Use this ABHA", ok: !!picked, go: () => run(() => abhaApi.verifyChoose(flowId, picked)) },
+    newMobile: { label: "Send OTP", ok: /^[6-9]\d{9}$/.test(newMobile), go: () => run(() => abhaApi.mobileStart(flowId, newMobile)) },
+    newMobileOtp: {
+      label: "Confirm new mobile",
+      ok: otpOk(otp),
+      go: async () => {
+        if (await run(() => abhaApi.mobileOtp(flowId, otp))) {
+          setMobileChanged(true);
+          setCard(null); // the old card may show the old mobile
+        }
+      },
+    },
     scan: { label: "Send OTP", ok: !!abhaNumberFromScan(scanText), go: () => startVerify("abha-number", abhaNumberFromScan(scanText)!) },
     done: clash && onOpenExisting
       ? { label: "Open that patient", ok: true, go: () => onOpenExisting(clash.patientId, clash.uhidNumber) }
@@ -154,6 +305,9 @@ function AbhaDialogBody({ mode, mobile = "", abhaNumber = "", onClose, onDone, o
         },
   };
   const p = primary[stage];
+  const resend = (
+    <ResendOtp key={`${flowId}-${stage}`} flowId={flowId} onSent={(m) => { setError(null); setInfo(m); }} onError={setError} />
+  );
   const otpField = (label: string) => (
     <TextField label={label} value={otp} autoFocus fullWidth onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
       slotProps={{ htmlInput: { inputMode: "numeric", autoComplete: "one-time-code" } }} />
@@ -167,7 +321,7 @@ function AbhaDialogBody({ mode, mobile = "", abhaNumber = "", onClose, onDone, o
       <DialogContent dividers>
         <Stack spacing={2}>
           {error && <Alert severity="error">{error}</Alert>}
-          {info && !error && stage !== "done" && <Alert severity="info">{info}</Alert>}
+          {info && !error && (stage !== "done" || mobileChanged) && <Alert severity={stage === "done" ? "success" : "info"}>{info}</Alert>}
 
           {stage === "consent" && (
             <>
@@ -180,21 +334,40 @@ function AbhaDialogBody({ mode, mobile = "", abhaNumber = "", onClose, onDone, o
               <FormControlLabel control={<Checkbox checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />}
                 label="The patient has read this and agrees" />
               <TextField label="Patient's Aadhaar number" value={aadhaar} disabled={!agreed} fullWidth autoComplete="off"
-                onChange={(e) => setAadhaar(e.target.value.replace(/[^\d\s]/g, "").slice(0, 14))}
-                helperText="12 digits. An OTP goes to the mobile linked with this Aadhaar."
-                slotProps={{ htmlInput: { inputMode: "numeric" } }} />
+                type={showAadhaar ? "text" : "password"}
+                onChange={(e) => setAadhaar(e.target.value.slice(0, 16))}
+                onBlur={() => setAadhaarTouched(true)}
+                error={aadhaarError || aadhaarRefused}
+                helperText={
+                  aadhaarError ? "Aadhaar Number is not valid"
+                    : aadhaarRefused ? "ABDM did not accept this Aadhaar. Check the number and change it to try again."
+                      : "12 digits. An OTP goes to the mobile linked with this Aadhaar."
+                }
+                slotProps={{
+                  htmlInput: { inputMode: "numeric" },
+                  input: {
+                    endAdornment: (
+                      <InputAdornment position="end">
+                        <IconButton size="small" aria-label={showAadhaar ? "Hide Aadhaar number" : "Show Aadhaar number"} onClick={() => setShowAadhaar((v) => !v)}>
+                          {showAadhaar ? <VisibilityOffRounded fontSize="small" /> : <VisibilityRounded fontSize="small" />}
+                        </IconButton>
+                      </InputAdornment>
+                    ),
+                  },
+                }} />
             </>
           )}
 
           {stage === "aadhaarOtp" && (
             <>
               {otpField("OTP from the Aadhaar mobile")}
+              {resend}
               <TextField label="Mobile number for the ABHA" value={mob} fullWidth onChange={(e) => setMob(e.target.value.replace(/\D/g, "").slice(0, 10))}
                 helperText="If this is not the Aadhaar mobile, ABDM sends one more OTP to it." slotProps={{ htmlInput: { inputMode: "numeric" } }} />
             </>
           )}
 
-          {stage === "mobileOtp" && otpField(`OTP sent to ${mob}`)}
+          {stage === "mobileOtp" && <>{otpField(`OTP sent to ${mob}`)}{resend}</>}
 
           {stage === "address" && (
             <>
@@ -207,20 +380,68 @@ function AbhaDialogBody({ mode, mobile = "", abhaNumber = "", onClose, onDone, o
                 </Box>
               )}
               <TextField label="ABHA address" value={address} fullWidth onChange={(e) => setAddress(e.target.value.trim().toLowerCase())}
-                helperText="4 to 32 letters, numbers, dots or underscores." />
+                error={!!address && !abhaAddressOk(address.replace(/@.*$/, ""))}
+                helperText={`Rules: ${ABHA_ADDRESS_RULES}`}
+                slotProps={{ input: { endAdornment: <InputAdornment position="end">@{status?.env === "production" ? "abdm" : "sbx"}</InputAdornment> } }} />
             </>
           )}
 
           {stage === "find" && (
             <>
-              <ToggleButtonGroup exclusive value={by} size="small" onChange={(_, v) => v && (setBy(v), setValue(v === "mobile" ? mob : abhaNumber))}>
-                <ToggleButton value="abha-number">By ABHA number</ToggleButton>
-                <ToggleButton value="mobile">By mobile</ToggleButton>
+              <ToggleButtonGroup exclusive value={by} size="small"
+                onChange={(_, v: AbhaFindBy | null) => {
+                  if (!v) return;
+                  setBy(v);
+                  setValue(v === "mobile" ? mob : v === "abha-number" ? abhaNumber : "");
+                  setAddrMethods(null);
+                  setOtpVia(v === "aadhaar" ? "aadhaar" : "mobile");
+                  setError(null);
+                  setInfo(null);
+                }}>
+                <ToggleButton value="abha-number">ABHA number</ToggleButton>
+                <ToggleButton value="abha-address">ABHA address</ToggleButton>
+                <ToggleButton value="aadhaar">Aadhaar</ToggleButton>
+                <ToggleButton value="mobile">Mobile</ToggleButton>
               </ToggleButtonGroup>
-              <TextField label={by === "mobile" ? "Mobile number" : "ABHA number"} value={value} autoFocus fullWidth
-                onChange={(e) => setValue(e.target.value.replace(/[^\d\s-]/g, "").slice(0, 17))}
-                helperText={by === "mobile" ? "ABDM lists the ABHAs on this mobile; the patient picks theirs." : "14 digits, like 91-1234-5678-9012."}
-                slotProps={{ htmlInput: { inputMode: "numeric" } }} />
+              {by === "abha-address" ? (
+                <TextField label="ABHA address" value={value} autoFocus fullWidth autoComplete="off"
+                  onChange={(e) => { setValue(e.target.value.trim().toLowerCase()); setAddrMethods(null); setInfo(null); }}
+                  helperText="Like sunita.rao@sbx. ABDM says which OTP the patient can use."
+                  slotProps={{ input: { endAdornment: value && !value.includes("@") ? <InputAdornment position="end">@{status?.env === "production" ? "abdm" : "sbx"}</InputAdornment> : undefined } }} />
+              ) : by === "aadhaar" ? (
+                <TextField label="Patient's Aadhaar number" value={value} autoFocus fullWidth autoComplete="off"
+                  type={showAadhaar ? "text" : "password"}
+                  onChange={(e) => setValue(e.target.value.replace(/[^\d\s]/g, "").slice(0, 14))}
+                  error={loginAadhaarError || loginAadhaarRefused}
+                  helperText={
+                    loginAadhaarError ? "Aadhaar Number is not valid"
+                      : loginAadhaarRefused ? "ABDM did not accept this Aadhaar. Check the number and change it to try again."
+                        : "An OTP goes to the mobile linked with this Aadhaar. The number is not saved."
+                  }
+                  slotProps={{
+                    htmlInput: { inputMode: "numeric" },
+                    input: {
+                      endAdornment: (
+                        <InputAdornment position="end">
+                          <IconButton size="small" aria-label={showAadhaar ? "Hide Aadhaar number" : "Show Aadhaar number"} onClick={() => setShowAadhaar((v) => !v)}>
+                            {showAadhaar ? <VisibilityOffRounded fontSize="small" /> : <VisibilityRounded fontSize="small" />}
+                          </IconButton>
+                        </InputAdornment>
+                      ),
+                    },
+                  }} />
+              ) : (
+                <TextField label={by === "mobile" ? "Mobile number" : "ABHA number"} value={value} autoFocus fullWidth
+                  onChange={(e) => setValue(e.target.value.replace(/[^\d\s-]/g, "").slice(0, 17))}
+                  helperText={by === "mobile" ? "ABDM lists the ABHAs on this mobile; the patient picks theirs." : "14 digits, like 91-1234-5678-9012."}
+                  slotProps={{ htmlInput: { inputMode: "numeric" } }} />
+              )}
+              {by === "abha-address" && addrMethods && (
+                <RadioGroup row value={otpVia} onChange={(e) => setOtpVia(e.target.value as "mobile" | "aadhaar")}>
+                  {addrMethods.includes("mobile") && <FormControlLabel value="mobile" control={<Radio size="small" />} label="OTP to the ABHA mobile" />}
+                  {addrMethods.includes("aadhaar") && <FormControlLabel value="aadhaar" control={<Radio size="small" />} label="OTP to the Aadhaar mobile" />}
+                </RadioGroup>
+              )}
               {by === "abha-number" && (
                 <RadioGroup row value={otpVia} onChange={(e) => setOtpVia(e.target.value as "mobile" | "aadhaar")}>
                   <FormControlLabel value="mobile" control={<Radio size="small" />} label="OTP to the ABHA mobile" />
@@ -243,7 +464,7 @@ function AbhaDialogBody({ mode, mobile = "", abhaNumber = "", onClose, onDone, o
             </>
           )}
 
-          {stage === "otp" && otpField("OTP sent to the patient")}
+          {stage === "otp" && <>{otpField("OTP sent to the patient")}{resend}</>}
 
           {stage === "choose" && (
             <RadioGroup value={picked} onChange={(e) => setPicked(e.target.value)}>
@@ -254,6 +475,15 @@ function AbhaDialogBody({ mode, mobile = "", abhaNumber = "", onClose, onDone, o
             </RadioGroup>
           )}
 
+          {stage === "newMobile" && (
+            <TextField label="New mobile number for the ABHA" value={newMobile} autoFocus fullWidth
+              onChange={(e) => setNewMobile(e.target.value.replace(/\D/g, "").slice(0, 10))}
+              helperText="ABDM sends an OTP to this new number. The patient tells you the OTP."
+              slotProps={{ htmlInput: { inputMode: "numeric" } }} />
+          )}
+
+          {stage === "newMobileOtp" && <>{otpField(`OTP sent to ${newMobile}`)}{resend}</>}
+
           {stage === "done" && flow?.abha && (
             <>
               {flow.isNew === false && mode === "create" && <Alert severity="info">This Aadhaar already had an ABHA. ABDM returned it, so no new one was made.</Alert>}
@@ -263,15 +493,35 @@ function AbhaDialogBody({ mode, mobile = "", abhaNumber = "", onClose, onDone, o
                 </Alert>
               )}
               <Details a={flow.abha} />
+              {card && (
+                <Paper variant="outlined" sx={{ p: 1.5, borderRadius: 2 }}>
+                  <Box component="img" alt="ABHA card" src={`data:${card.contentType};base64,${card.imageBase64}`} sx={{ width: "100%", height: "auto", display: "block" }} />
+                  <Stack direction="row" sx={{ gap: 1, mt: 1.25, justifyContent: "flex-end" }}>
+                    <Button size="small" startIcon={<DownloadRounded />} component="a" download={`ABHA-card-${(flow.abha.abhaNumber ?? "patient").replace(/\D/g, "")}.${card.contentType === "image/png" ? "png" : "jpg"}`}
+                      href={`data:${card.contentType};base64,${card.imageBase64}`}>Download</Button>
+                    <Button size="small" startIcon={<PrintRounded />} onClick={() => printAbhaCard(card)}>Print</Button>
+                  </Stack>
+                </Paper>
+              )}
             </>
           )}
         </Stack>
       </DialogContent>
       <DialogActions sx={{ px: 3, py: 1.5 }}>
         {stage === "done" && flow?.abha && (
-          <Button startIcon={printing ? <CircularProgress size={16} color="inherit" /> : <PrintRounded />} disabled={busy || printing} onClick={printCard} sx={{ mr: "auto" }}>
-            Print ABHA card
-          </Button>
+          <Stack direction="row" sx={{ mr: "auto", gap: 1 }}>
+            <Button startIcon={printing ? <CircularProgress size={16} color="inherit" /> : <BadgeRounded />} disabled={busy || printing || !!card} onClick={viewCard}>
+              ABHA card
+            </Button>
+            {flow.canChangeMobile && (
+              <Button startIcon={<PhoneAndroidRounded />} disabled={busy} onClick={() => { setError(null); setInfo(null); setMobileChanged(false); setStage("newMobile"); }}>
+                Change ABHA mobile
+              </Button>
+            )}
+          </Stack>
+        )}
+        {(stage === "newMobile" || stage === "newMobileOtp") && (
+          <Button onClick={backToAbha} disabled={busy} sx={{ mr: "auto" }}>Back</Button>
         )}
         <Button onClick={onClose} disabled={busy}>Cancel</Button>
         <Button variant="contained" onClick={p.go} disabled={!p.ok || busy} startIcon={busy ? <CircularProgress size={16} color="inherit" /> : undefined}>

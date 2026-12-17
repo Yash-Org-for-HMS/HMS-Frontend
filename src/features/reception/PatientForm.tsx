@@ -214,6 +214,19 @@ export default function PatientForm({ isModal = false, onSuccess, onCancel }: Pa
     }
   };
 
+  // ABDM CRT_ABHA_116: the patient was here before. A verified ABHA goes on that
+  // record instead of a new one (refused if it holds a different ABHA). A typed
+  // ABHA is not carried over - it can be added on the profile.
+  const linkAbhaToExisting = async (patientId: string) => {
+    if (abha?.kind !== "flow") return;
+    try {
+      await abhaApi.link(abha.done.flowId, patientId);
+      toast.info("ABHA saved and verified on this patient.");
+    } catch (e) {
+      toast.warning(getApiErrorMessage(e, "The ABHA was not saved on this patient - add it from the patient's profile."));
+    }
+  };
+
   const initialLoad = ddLoading || (isEditing && patientLoading);
   const isError = ddIsError || patientIsError;
   const error = ddError || patientError;
@@ -400,9 +413,10 @@ export default function PatientForm({ isModal = false, onSuccess, onCancel }: Pa
             <PossibleMatches
               phone={formData.phone} firstName={formData.firstName} dateOfBirth={formData.dateOfBirth}
               actionLabel={isModal && onSuccess ? "Use this patient" : "Open patient"}
-              onPick={(m) => {
+              onPick={async (m) => {
                 // Nothing typed here is kept: the existing record is the patient.
                 setDirty(false);
+                await linkAbhaToExisting(m.patientId);
                 if (isModal && onSuccess) setTimeout(() => onSuccess(m.patientId, m.uhidNumber), 0);
                 else setTimeout(() => navigate(`/reception/patients/${m.patientId}`), 0);
               }}

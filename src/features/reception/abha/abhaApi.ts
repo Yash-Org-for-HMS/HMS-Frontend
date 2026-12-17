@@ -30,14 +30,20 @@ export interface ExistingPatient {
 
 export interface AbhaStep {
   flowId: string;
-  step: "AADHAAR_OTP" | "MOBILE_OTP" | "ADDRESS" | "NUMBER_OTP" | "NUMBER_OTP_AADHAAR" | "CHOOSE" | "DONE";
+  step:
+    | "AADHAAR_OTP" | "MOBILE_OTP" | "ADDRESS" | "NUMBER_OTP" | "NUMBER_OTP_AADHAAR"
+    | "ADDRESS_OTP" | "ADDRESS_OTP_AADHAAR" | "AADHAAR_LOGIN_OTP" | "UPDATE_MOBILE_OTP" | "CHOOSE" | "DONE";
   message?: string;
   isNew?: boolean | null;
   abha?: AbhaDetails;
   suggestions?: string[];
   accounts?: Array<{ abhaNumber: string; name: string | null; abhaAddress: string | null }>;
   existingPatient?: ExistingPatient | null;
+  /** DONE: ABDM will take a change of this ABHA's mobile (not after ABHA-address login). */
+  canChangeMobile?: boolean;
 }
+
+export type AbhaFindBy = "abha-number" | "abha-address" | "aadhaar" | "mobile";
 
 /** A finished create / verify flow, ready to be saved on a patient. */
 export interface AbhaDone {
@@ -73,12 +79,21 @@ export const abhaApi = {
   createOtp: (flowId: string, otp: string, mobile: string) => post<AbhaStep>("create/otp", { flowId, otp, mobile }),
   createMobileOtp: (flowId: string, otp: string) => post<AbhaStep>("create/mobile-otp", { flowId, otp }),
   createAddress: (flowId: string, abhaAddress: string) => post<AbhaStep>("create/address", { flowId, abhaAddress }),
-  verifyStart: (by: "abha-number" | "mobile", value: string, otpVia: "mobile" | "aadhaar") => post<AbhaStep>("verify/start", { by, value, otpVia }),
+  verifyStart: (by: AbhaFindBy, value: string, otpVia: "mobile" | "aadhaar") => post<AbhaStep>("verify/start", { by, value, otpVia }),
+  /** The OTP types ABDM allows for an ABHA address, before any OTP is sent. */
+  addressMethods: (value: string) =>
+    post<{ abhaAddress: string; methods: Array<"mobile" | "aadhaar">; mobile: string | null }>("verify/address-methods", { value }),
+  /** Change the ABHA's mobile: an OTP goes to the new number. */
+  mobileStart: (flowId: string, mobile: string) => post<AbhaStep>("mobile/start", { flowId, mobile }),
+  mobileOtp: (flowId: string, otp: string) => post<AbhaStep>("mobile/otp", { flowId, otp }),
+  mobileCancel: (flowId: string) => post<AbhaStep>("mobile/cancel", { flowId }),
   verifyOtp: (flowId: string, otp: string) => post<AbhaStep>("verify/otp", { flowId, otp }),
   verifyChoose: (flowId: string, abhaNumber: string) => post<AbhaStep>("verify/choose", { flowId, abhaNumber }),
   link: (flowId: string, patientId: string) => post<unknown>("link", { flowId, patientId }),
   /** ABDM's ABHA card picture, while the flow is open. */
   card: (flowId: string) => post<{ contentType: string; imageBase64: string }>("card", { flowId }),
+  /** Send the same OTP again (after 60 s, at most twice per step). */
+  resendOtp: (flowId: string) => post<{ flowId: string; step: string; resendsLeft: number; message?: string }>("otp/resend", { flowId }),
   saveTyped: async (patientId: string, t: AbhaTyped) =>
     (await axiosInstance.put(`/reception/patients/${patientId}/abha`, { abhaNumber: t.abhaNumber || undefined, abhaAddress: t.abhaAddress || undefined })).data.data,
   remove: async (patientId: string) => (await axiosInstance.delete(`/reception/patients/${patientId}/abha`)).data.data,
