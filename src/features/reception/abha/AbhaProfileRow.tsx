@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Menu, MenuItem, Typography } from "@mui/material";
-import { VerifiedUserRounded, AddCardRounded } from "@mui/icons-material";
+import { VerifiedUserRounded, AddCardRounded, BadgeRounded } from "@mui/icons-material";
 import { useToast } from "@/providers/ToastContext";
 import { getApiErrorMessage } from "@/utils/apiError";
 import AbhaDialog, { type AbhaMode } from "./AbhaDialog";
@@ -62,6 +62,10 @@ export default function AbhaProfileRow({ patient, canEdit, onChanged }: {
           {canEdit && !verified && patient.abhaNumber && (
             <Button size="small" disabled={!live || busy} onClick={() => setMode("verify")}>Verify by OTP</Button>
           )}
+          {/* ABDM's card needs the patient's OTP each time: the verify step ends with "Print ABHA card". */}
+          {canEdit && verified && patient.abhaNumber && (
+            <Button size="small" startIcon={<BadgeRounded />} disabled={!live || busy} onClick={() => setMode("verify")}>ABHA card</Button>
+          )}
           {canEdit && <Button size="small" color="inherit" disabled={busy} onClick={() => setConfirmRemove(true)}>Remove</Button>}
         </>
       ) : (
@@ -81,6 +85,7 @@ export default function AbhaProfileRow({ patient, canEdit, onChanged }: {
         mode={mode ?? "verify"}
         mobile={patient.phone ?? ""}
         abhaNumber={patient.abhaNumber ?? ""}
+        forPatientId={patient.patientId}
         onClose={() => setMode(null)}
         onOpenExisting={(id) => { setMode(null); navigate(`/reception/patients/${id}`); }}
         onDone={async (d) => {

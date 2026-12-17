@@ -1,4 +1,5 @@
 import { axiosInstance } from "@/api/axios";
+import { printHtml } from "@/utils/printHtml";
 
 /**
  * Reception's ABHA desk (ABDM step 3). The browser only ever holds a flowId:
@@ -54,6 +55,16 @@ export interface AbhaTyped {
 
 const post = async <T,>(path: string, body: unknown): Promise<T> => (await axiosInstance.post(`/reception/abha/${path}`, body)).data.data;
 
+/** Prints ABDM's ABHA card picture. Only a PNG or JPEG of plain base64 is put in the page. */
+export function printAbhaCard(card: { contentType: string; imageBase64: string }): boolean {
+  if (!/^image\/(png|jpeg)$/.test(card.contentType) || !/^[A-Za-z0-9+/]+={0,2}$/.test(card.imageBase64)) return false;
+  printHtml(`<img alt="ABHA card" src="data:${card.contentType};base64,${card.imageBase64}" style="max-width:100%;height:auto" />`, {
+    title: "ABHA card",
+    extraCss: "@page{margin:10mm} body{margin:0;display:flex;justify-content:center;padding:12px}",
+  });
+  return true;
+}
+
 export const abhaApi = {
   status: async (): Promise<{ enabled: boolean; env: string | null; reason: string | null }> =>
     (await axiosInstance.get("/reception/abha/status")).data.data,
@@ -66,6 +77,8 @@ export const abhaApi = {
   verifyOtp: (flowId: string, otp: string) => post<AbhaStep>("verify/otp", { flowId, otp }),
   verifyChoose: (flowId: string, abhaNumber: string) => post<AbhaStep>("verify/choose", { flowId, abhaNumber }),
   link: (flowId: string, patientId: string) => post<unknown>("link", { flowId, patientId }),
+  /** ABDM's ABHA card picture, while the flow is open. */
+  card: (flowId: string) => post<{ contentType: string; imageBase64: string }>("card", { flowId }),
   saveTyped: async (patientId: string, t: AbhaTyped) =>
     (await axiosInstance.put(`/reception/patients/${patientId}/abha`, { abhaNumber: t.abhaNumber || undefined, abhaAddress: t.abhaAddress || undefined })).data.data,
   remove: async (patientId: string) => (await axiosInstance.delete(`/reception/patients/${patientId}/abha`)).data.data,

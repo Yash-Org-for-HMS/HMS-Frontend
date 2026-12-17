@@ -4,9 +4,9 @@ import {
   Alert, Box, Button, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
   FormControlLabel, Paper, Radio, RadioGroup, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from "@mui/material";
-import { CheckCircleRounded } from "@mui/icons-material";
+import { CheckCircleRounded, PrintRounded } from "@mui/icons-material";
 import { getApiErrorMessage } from "@/utils/apiError";
-import { abhaApi, abhaNumberFromScan, type AbhaDetails, type AbhaDone, type AbhaStep } from "./abhaApi";
+import { abhaApi, abhaNumberFromScan, printAbhaCard, type AbhaDetails, type AbhaDone, type AbhaStep } from "./abhaApi";
 
 /**
  * One dialog for the three ways to get a patient's ABHA:
@@ -34,6 +34,8 @@ interface Props {
   onDone: (d: AbhaDone) => void;
   /** When the ABHA is already on a patient: open that record instead. */
   onOpenExisting?: (patientId: string, uhidNumber: string) => void;
+  /** Opened from this patient's record: the ABHA being on this patient is not a clash. */
+  forPatientId?: string;
 }
 
 const otpOk = (s: string) => /^\d{6}$/.test(s);
@@ -74,7 +76,7 @@ export default function AbhaDialog(props: Props) {
   );
 }
 
-function AbhaDialogBody({ mode, mobile = "", abhaNumber = "", onClose, onDone, onOpenExisting }: Props) {
+function AbhaDialogBody({ mode, mobile = "", abhaNumber = "", onClose, onDone, onOpenExisting, forPatientId }: Props) {
   const [stage, setStage] = useState<Stage>(mode === "create" ? "consent" : mode === "scan" ? "scan" : "find");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -117,6 +119,21 @@ function AbhaDialogBody({ mode, mobile = "", abhaNumber = "", onClose, onDone, o
 
   const kind: "create" | "verify" = mode === "create" ? "create" : "verify";
   const flowId = flow?.flowId ?? "";
+  // Another patient already holds this ABHA (this patient holding it is fine).
+  const clash = flow?.existingPatient && flow.existingPatient.patientId !== forPatientId ? flow.existingPatient : null;
+  const [printing, setPrinting] = useState(false);
+
+  const printCard = async () => {
+    setPrinting(true);
+    setError(null);
+    try {
+      if (!printAbhaCard(await abhaApi.card(flowId))) setError("ABDM sent the card in a form we cannot print.");
+    } catch (e) {
+      setError(getApiErrorMessage(e, "Could not get the ABHA card from ABDM. Please try again."));
+    } finally {
+      setPrinting(false);
+    }
+  };
 
   const startVerify = (byWhat: "abha-number" | "mobile", v: string) => run(() => abhaApi.verifyStart(byWhat, v, otpVia));
 
@@ -129,10 +146,10 @@ function AbhaDialogBody({ mode, mobile = "", abhaNumber = "", onClose, onDone, o
     otp: { label: "Verify", ok: otpOk(otp), go: () => run(() => abhaApi.verifyOtp(flowId, otp)) },
     choose: { label: "Use this ABHA", ok: !!picked, go: () => run(() => abhaApi.verifyChoose(flowId, picked)) },
     scan: { label: "Send OTP", ok: !!abhaNumberFromScan(scanText), go: () => startVerify("abha-number", abhaNumberFromScan(scanText)!) },
-    done: flow?.existingPatient && onOpenExisting
-      ? { label: "Open that patient", ok: true, go: () => onOpenExisting(flow.existingPatient!.patientId, flow.existingPatient!.uhidNumber) }
+    done: clash && onOpenExisting
+      ? { label: "Open that patient", ok: true, go: () => onOpenExisting(clash.patientId, clash.uhidNumber) }
       : {
-          label: "Use these details", ok: !!flow?.abha,
+          label: forPatientId ? "Save on this patient" : "Use these details", ok: !!flow?.abha,
           go: () => onDone({ flowId, kind, isNew: flow?.isNew ?? null, abha: flow!.abha!, existingPatient: flow?.existingPatient ?? null }),
         },
   };
@@ -240,9 +257,9 @@ function AbhaDialogBody({ mode, mobile = "", abhaNumber = "", onClose, onDone, o
           {stage === "done" && flow?.abha && (
             <>
               {flow.isNew === false && mode === "create" && <Alert severity="info">This Aadhaar already had an ABHA. ABDM returned it, so no new one was made.</Alert>}
-              {flow.existingPatient && (
+              {clash && (
                 <Alert severity="warning">
-                  This ABHA is already on {flow.existingPatient.name} (UHID {flow.existingPatient.uhidNumber}). Open that record instead of making a new one.
+                  This ABHA is already on {clash.name} (UHID {clash.uhidNumber}). Open that record instead of making a new one.
                 </Alert>
               )}
               <Details a={flow.abha} />
@@ -251,6 +268,11 @@ function AbhaDialogBody({ mode, mobile = "", abhaNumber = "", onClose, onDone, o
         </Stack>
       </DialogContent>
       <DialogActions sx={{ px: 3, py: 1.5 }}>
+        {stage === "done" && flow?.abha && (
+          <Button startIcon={printing ? <CircularProgress size={16} color="inherit" /> : <PrintRounded />} disabled={busy || printing} onClick={printCard} sx={{ mr: "auto" }}>
+            Print ABHA card
+          </Button>
+        )}
         <Button onClick={onClose} disabled={busy}>Cancel</Button>
         <Button variant="contained" onClick={p.go} disabled={!p.ok || busy} startIcon={busy ? <CircularProgress size={16} color="inherit" /> : undefined}>
           {p.label}

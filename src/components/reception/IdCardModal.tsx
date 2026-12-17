@@ -18,6 +18,8 @@ export interface IdCardPatient {
   bloodGroupLabel?: string;
   phone?: string;
   age?: number | null;
+  abhaNumber?: string | null;
+  abhaAddress?: string | null;
 }
 
 interface IdCardModalProps {
@@ -107,6 +109,12 @@ export default function IdCardModal({ open, onClose, patient }: IdCardModalProps
                 </span>
               ))}
             </div>
+            {(patient.abhaNumber || patient.abhaAddress) && (
+              <div style={{ fontSize: "12px", color: NEUTRAL.textSecondary, marginTop: "-8px", marginBottom: "14px" }}>
+                <b style={{ color: NEUTRAL.textPrimary }}>ABHA:</b>{" "}
+                {[patient.abhaNumber, patient.abhaAddress].filter(Boolean).join(" - ")}
+              </div>
+            )}
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", borderTop: "1px dashed #cbd5e1", paddingTop: "12px" }}>
               <svg ref={barcodeRef} />
               <div style={{ fontFamily: "monospace", fontWeight: 700, fontSize: "13px", letterSpacing: "1px", marginTop: "2px" }}>{patient.uhidNumber}</div>

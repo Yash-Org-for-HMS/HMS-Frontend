@@ -49,7 +49,10 @@ export interface InvoiceForMeta {
   admissionId?: string | null;
   cashierName?: string | null;
   doctorName?: string | null;
-  patient?: (NonNullable<Named> & { uhidNumber?: string | null; phone?: string | null; dateOfBirth?: string | Date | null; genderLabel?: string | null }) | null;
+  patient?: (NonNullable<Named> & {
+    uhidNumber?: string | null; phone?: string | null; dateOfBirth?: string | Date | null; genderLabel?: string | null;
+    abhaNumber?: string | null; abhaAddress?: string | null;
+  }) | null;
   admission?: { consultantName?: string | null; admissionNumber?: string | null } | null;
   Payment?: { paymentMethod?: { methodName?: string | null } | null; gatewayProvider?: string | null }[] | null;
 }
@@ -60,6 +63,10 @@ export function invoiceMeta(inv: InvoiceForMeta, extra: { left?: BillMetaItem[];
     metaLeft: [
       { label: "Patient Name", value: personName(p) },
       { label: "UHID", value: p?.uhidNumber || "-" },
+      // Only when the patient has an ABHA; otherwise the bill is exactly as before.
+      ...(p?.abhaNumber || p?.abhaAddress
+        ? [{ label: "ABHA", value: [p.abhaNumber, p.abhaAddress].filter(Boolean).join(" - ") }]
+        : []),
       { label: "Age / Sex", value: ageSex(p) },
       { label: "Phone", value: p?.phone || "-" },
       { label: inv.admissionId ? "Consultant" : "Doctor", value: inv.doctorName || inv.admission?.consultantName || "-" },
