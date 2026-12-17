@@ -1,6 +1,5 @@
 import { useEnabledModules } from "@/hooks/useEnabledModules";
 import { useState, useEffect, useRef } from "react";
-import { FORM_PAGE_WIDTH } from "@/components/layout/pageWidth";
 import { getApiErrorMessage, apiErrorText } from "@/utils/apiError";
 import { useQuery } from "@tanstack/react-query";
 import { useUnsavedGuard } from "@/hooks/useUnsavedGuard";
@@ -13,19 +12,19 @@ import {
   Button,
   Grid,
   MenuItem,
-  Divider,
   InputAdornment,
   Chip,
   Autocomplete,
-  ToggleButtonGroup,
-  ToggleButton,
   Checkbox,
   FormControlLabel,
+  FormControl,
+  FormHelperText,
+  ToggleButtonGroup,
+  ToggleButton,
 } from "@mui/material";
 import {
   SaveRounded,
   PersonRounded,
-  LocalHospitalRounded,
   HomeRounded,
   ContactPhoneRounded,
   LockOpenRounded,
@@ -39,7 +38,6 @@ import ErrorState from "@/components/ErrorState";
 import { useToast } from "@/providers/ToastContext";
 import PageHeader from "@/components/layout/PageHeader";
 import { validate, hasErrors, required, isEmail, isPhone, type Errors } from "@/utils/validation";
-import { SEMANTIC } from "@/styles/accents";
 import PossibleMatches from "./PossibleMatches";
 import AbhaPanel, { type AbhaChoice } from "./abha/AbhaPanel";
 import { abhaApi } from "./abha/abhaApi";
@@ -58,13 +56,6 @@ interface InternalDoctor {
   doctorId: string;
   name: string;
 }
-
-const SECTIONS = [
-  { id: "personal", label: "Personal Info", icon: <PersonRounded fontSize="small" /> },
-  { id: "medical", label: "Medical", icon: <LocalHospitalRounded fontSize="small" /> },
-  { id: "address", label: "Address", icon: <HomeRounded fontSize="small" /> },
-  { id: "emergency", label: "Emergency Contact", icon: <ContactPhoneRounded fontSize="small" /> },
-];
 
 export interface PatientFormProps {
   isModal?: boolean;
@@ -325,467 +316,391 @@ export default function PatientForm({ isModal = false, onSuccess, onCancel }: Pa
     return <ErrorState title="Couldn't load patient form" message={apiErrorText(error)} onRetry={refetch} />;
   }
 
+  // Box widths follow what goes in them; the order follows how reception asks.
   const fieldSx = {
     "& .MuiOutlinedInput-root": {
       color: "text.primary",
-      bgcolor: "action.hover",
-      "& fieldset": { borderColor: "rgba(6, 182, 212, 0.15)" },
-      "&:hover fieldset": { borderColor: "rgba(6, 182, 212, 0.3)" },
+      bgcolor: "background.paper",
+      "& fieldset": { borderColor: "divider" },
+      "&:hover fieldset": { borderColor: "rgba(6, 182, 212, 0.45)" },
       "&.Mui-focused fieldset": { borderColor: "primary.main" },
     },
     "& .MuiInputLabel-root": { color: "text.secondary" },
     "& .MuiInputLabel-root.Mui-focused": { color: "primary.main" },
     "& .MuiSvgIcon-root": { color: "text.secondary" },
+    "& .MuiFormHelperText-root": { mx: 0.5 },
   };
 
-  const sectionContent: Record<string, React.ReactNode> = {
-    personal: (
-      <Grid container spacing={3}>
-        {!isEditing && (
-          <Grid size={{ xs: 12 }}>
-            <AbhaPanel
-              mobile={formData.phone}
-              value={abha}
-              onChange={chooseAbha}
-              onOpenExisting={(pid, uhid) => {
-                // The existing record is the patient: nothing typed here is kept.
-                setDirty(false);
-                if (isModal && onSuccess) setTimeout(() => onSuccess(pid, uhid), 0);
-                else setTimeout(() => navigate(`/reception/patients/${pid}`), 0);
-              }}
-            />
-          </Grid>
-        )}
-        <Grid size={{ xs: 12, md: 6 }}>
-          <TextField
-            fullWidth label="First Name" name="firstName" value={formData.firstName}
-            onChange={handleChange} required sx={fieldSx} autoFocus={!isEditing}
-            error={!!errors.firstName} helperText={errors.firstName}
-          />
-        </Grid>
-        <Grid size={{ xs: 12, md: 6 }}>
-          <TextField
-            fullWidth label="Last Name" name="lastName" value={formData.lastName}
-            onChange={handleChange} sx={fieldSx}
-          />
-        </Grid>
-        <Grid size={{ xs: 12, md: 6 }}>
-          <TextField
-            fullWidth label="Date of Birth" name="dateOfBirth" type="date"
-            value={formData.dateOfBirth} onChange={handleChange} required sx={fieldSx}
-            slotProps={{ inputLabel: { shrink: true } }}
-            error={!!errors.dateOfBirth} helperText={errors.dateOfBirth}
-          />
-        </Grid>
-        <Grid size={{ xs: 12, md: 6 }}>
-          <TextField
-            select fullWidth label="Gender" name="genderId" value={formData.genderId}
-            onChange={handleChange} required sx={fieldSx}
-            error={!!errors.genderId} helperText={errors.genderId}
-          >
-            {genders.map((g) => (
-              <MenuItem key={g.genderId} value={String(g.genderId)}>{g.genderLabel}</MenuItem>
-            ))}
-          </TextField>
-        </Grid>
-        <Grid size={{ xs: 12, md: 6 }}>
-          <TextField
-            fullWidth label="Phone Number" name="phone" value={formData.phone}
-            onChange={handleChange} required sx={fieldSx}
-            error={!!errors.phone} helperText={errors.phone}
-            inputProps={{ maxLength: 20 }}
-            InputProps={{
-              startAdornment: <InputAdornment position="start"><Typography sx={{ color: "text.secondary", fontSize: "0.875rem" }}>+91</Typography></InputAdornment>,
-            }}
-          />
-        </Grid>
-        <Grid size={{ xs: 12, md: 6 }}>
-          <TextField
-            fullWidth label="Email Address (Optional)" name="email" type="email" value={formData.email}
-            onChange={handleChange} sx={fieldSx}
-            error={!!errors.email}
-            helperText={errors.email}
-            FormHelperTextProps={{ style: { color: "text.secondary" } }}
-          />
-        </Grid>
-        {!isEditing && (
-          <Grid size={{ xs: 12 }}>
-            <PossibleMatches
-              phone={formData.phone} firstName={formData.firstName} dateOfBirth={formData.dateOfBirth}
-              actionLabel={isModal && onSuccess ? "Use this patient" : "Open patient"}
-              onPick={async (m) => {
-                // Nothing typed here is kept: the existing record is the patient.
-                setDirty(false);
-                await linkAbhaToExisting(m.patientId);
-                if (isModal && onSuccess) setTimeout(() => onSuccess(m.patientId, m.uhidNumber), 0);
-                else setTimeout(() => navigate(`/reception/patients/${m.patientId}`), 0);
-              }}
-            />
-          </Grid>
-        )}
-      </Grid>
-    ),
+  const card = (icon: React.ReactNode, title: string, sub: string | null, body: React.ReactNode, id?: string) => (
+    <Paper id={id} elevation={0} sx={{ p: { xs: 2, md: 2.5 }, borderRadius: 3, border: "1px solid", borderColor: "divider", bgcolor: "background.paper" }}>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, mb: 2 }}>
+        <Box sx={{ width: 32, height: 32, borderRadius: 1.5, display: "grid", placeItems: "center", bgcolor: "rgba(6,182,212,0.1)", color: "primary.main", "& svg": { fontSize: 18 } }}>{icon}</Box>
+        <Box>
+          <Typography sx={{ fontWeight: 700, fontSize: 15, lineHeight: 1.2 }}>{title}</Typography>
+          {sub && <Typography variant="caption" sx={{ color: "text.secondary" }}>{sub}</Typography>}
+        </Box>
+      </Box>
+      {body}
+    </Paper>
+  );
 
-    medical: (
-      <Grid container spacing={3}>
-        <Grid size={{ xs: 12, md: 6 }}>
-          <TextField
-            select fullWidth label="Blood Group" name="bloodGroupId" value={formData.bloodGroupId}
-            onChange={handleChange} sx={fieldSx}
-            helperText="Leave as Not known if the patient does not know it"
-            slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
-          >
-            {/* Optional: many patients do not know their blood group. */}
-            <MenuItem value="">Not known</MenuItem>
-            {bloodGroups.map((b) => (
-              <MenuItem key={b.bloodGroupId} value={String(b.bloodGroupId)}>
-                {b.groupLabel} ({b.groupCode})
-              </MenuItem>
-            ))}
-          </TextField>
-        </Grid>
-        <Grid size={{ xs: 12 }}>
-          <Typography variant="body2" sx={{ color: "text.secondary", fontWeight: 600, mb: 1 }}>
-            Referred By (Optional)
-          </Typography>
-          <ToggleButtonGroup
-            exclusive
-            size="small"
-            value={formData.referredByType || null}
-            onChange={(_, val) => setFormData((prev) => ({
-              ...prev,
-              referredByType: val || "",
-              // Clear the other mode's inputs when switching.
-              ...(val === "INTERNAL" ? { referredByExternalName: "", referredByExternalSpecialty: "", referredByExternalClinic: "" } : {}),
-              ...(val === "EXTERNAL" ? { referredByInternalDoctorId: "" } : {}),
-              ...(!val ? { referredByInternalDoctorId: "", referredByExternalName: "", referredByExternalSpecialty: "", referredByExternalClinic: "" } : {}),
-            }))}
-            sx={{
-              mb: formData.referredByType ? 2 : 0,
-              "& .MuiToggleButton-root": { textTransform: "none", px: 2, borderColor: "divider" },
-              "& .Mui-selected": { bgcolor: "rgba(6,182,212,0.12) !important", color: "#0891b2 !important" },
-            }}
-          >
-            <ToggleButton value="INTERNAL">Internal Doctor</ToggleButton>
-            <ToggleButton value="EXTERNAL">External / Outside</ToggleButton>
-          </ToggleButtonGroup>
+  const setReferral = (val: string) => setFormData((prev) => ({
+    ...prev,
+    referredByType: val,
+    // Clear the other mode's inputs when switching.
+    ...(val === "INTERNAL" ? { referredByExternalName: "", referredByExternalSpecialty: "", referredByExternalClinic: "" } : {}),
+    ...(val === "EXTERNAL" ? { referredByInternalDoctorId: "" } : {}),
+    ...(!val ? { referredByInternalDoctorId: "", referredByExternalName: "", referredByExternalSpecialty: "", referredByExternalClinic: "" } : {}),
+  }));
 
-          {formData.referredByType === "INTERNAL" && (
-            <TextField
-              select fullWidth label="Select Doctor" name="referredByInternalDoctorId"
-              value={formData.referredByInternalDoctorId} onChange={handleChange} sx={fieldSx}
-              helperText="One of your hospital's doctors who referred this patient."
-            >
-              <MenuItem value=""><em>None</em></MenuItem>
-              {internalDoctors.map((d) => (
-                <MenuItem key={d.doctorId} value={d.doctorId}>{d.name}</MenuItem>
-              ))}
-            </TextField>
-          )}
+  // Age beside the date of birth, so reception can check it with the patient.
+  const ageText = (() => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(formData.dateOfBirth || "");
+    if (!m) return "";
+    const dob = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    const now = new Date();
+    if (Number.isNaN(dob.getTime()) || dob > now) return "";
+    let months = (now.getFullYear() - dob.getFullYear()) * 12 + (now.getMonth() - dob.getMonth());
+    if (now.getDate() < dob.getDate()) months -= 1;
+    if (months >= 12) return `${Math.floor(months / 12)} yrs`;
+    if (months >= 1) return `${months} mo`;
+    return `${Math.max(0, Math.floor((now.getTime() - dob.getTime()) / 86_400_000))} days`;
+  })();
 
-          {formData.referredByType === "EXTERNAL" && (
-            <Grid container spacing={2}>
-              <Grid size={{ xs: 12, md: 6 }}>
-                <TextField
-                  fullWidth label="Doctor Name" name="referredByExternalName"
-                  value={formData.referredByExternalName} onChange={handleChange} sx={fieldSx}
-                  placeholder="e.g. Dr. Yash Patel"
-                  helperText="Name of the outside doctor who referred this patient."
-                />
-              </Grid>
-              <Grid size={{ xs: 12, md: 6 }}>
-                <TextField
-                  fullWidth label="Specialty (Optional)" name="referredByExternalSpecialty"
-                  value={formData.referredByExternalSpecialty} onChange={handleChange} sx={fieldSx}
-                  placeholder="e.g. Cardiology"
-                />
-              </Grid>
-              <Grid size={{ xs: 12 }}>
-                <TextField
-                  fullWidth label="Clinic / Hospital (Optional)" name="referredByExternalClinic"
-                  value={formData.referredByExternalClinic} onChange={handleChange} sx={fieldSx}
-                />
-              </Grid>
-            </Grid>
-          )}
-        </Grid>
-        <Grid size={{ xs: 12 }}>
-          {/* Picking from the list is what makes an allergy checkable when a
-              medicine is prescribed - those entries are stored against the
-              hospital's salt vocabulary. Anything typed freehand is still
-              accepted and shown to clinicians, but is deliberately never
-              matched, because guessing at free text is what got the previous
-              allergy warnings withdrawn. */}
-          <Autocomplete
-            multiple
-            freeSolo
-            options={allergenOptions}
-            value={allergyList}
-            onChange={(_e, v) => setFormData((p: any) => ({ ...p, allergies: (v as string[]).join(", ") }))}
-            renderTags={(value: readonly string[], getTagProps) =>
-              value.map((option, index) => {
-                const known = allergenOptions.some((o) => o.toLowerCase() === option.toLowerCase());
-                return (
-                  <Chip
-                    variant={known ? "filled" : "outlined"}
-                    color={known ? "primary" : "default"}
-                    label={option}
-                    size="small"
-                    {...getTagProps({ index })}
-                    key={option}
-                  />
-                );
-              })
-            }
-            renderInput={(params) => (
-              <TextField
-                {...params}
-                label="Known Allergies"
-                placeholder="Start typing a drug salt, or add your own"
-                sx={fieldSx}
-                helperText="Filled chips are matched against the medicine catalogue and will warn on prescribing. Outlined ones are recorded for reference only."
-              />
-            )}
-          />
-        </Grid>
-      </Grid>
-    ),
 
-    address: (
-      <Grid container spacing={3}>
-        <Grid size={{ xs: 12 }}>
-          <TextField
-            fullWidth label="Address Line 1" name="addressLine1" value={formData.addressLine1}
-            onChange={handleChange} sx={fieldSx} placeholder="House/Flat No., Building, Street"
-          />
-        </Grid>
-        <Grid size={{ xs: 12 }}>
-          <TextField
-            fullWidth label="Address Line 2" name="addressLine2" value={formData.addressLine2}
-            onChange={handleChange} sx={fieldSx} placeholder="Area, Landmark (optional)"
-          />
-        </Grid>
-        <GeoAddressPicker
-          required={["city"]}
-          errors={{ city: errors.city }}
-          value={{ stateName: formData.state, districtName: formData.district, city: formData.city, pincode: formData.postalCode }}
-          onChange={(patch) => setFormData((prev) => ({
-            ...prev,
-            ...(patch.stateName !== undefined ? { state: patch.stateName } : {}),
-            ...(patch.districtName !== undefined ? { district: patch.districtName } : {}),
-            ...(patch.city !== undefined ? { city: patch.city } : {}),
-            ...(patch.pincode !== undefined ? { postalCode: patch.pincode } : {}),
-          }))}
+  const patientCard = card(<PersonRounded />, "Patient", null, (
+    <Grid container spacing={2}>
+      <Grid size={{ xs: 12, sm: 6 }}>
+        <TextField
+          fullWidth size="small" label="First Name" name="firstName" value={formData.firstName}
+          onChange={handleChange} required sx={fieldSx} autoFocus={!isEditing}
+          error={!!errors.firstName} helperText={errors.firstName}
         />
       </Grid>
-    ),
-
-    emergency: (
-      <Grid container spacing={3}>
-        <Grid size={{ xs: 12 }}>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 2, p: 1.5, borderRadius: 1.5, bgcolor: "rgba(245,158,11,0.05)", border: "1px solid rgba(245,158,11,0.12)" }}>
-            <ContactPhoneRounded sx={{ color: SEMANTIC.warning, fontSize: 18 }} />
-            <Typography variant="body2" sx={{ color: "text.secondary" }}>
-              Emergency contact to notify in case of a medical emergency.
-            </Typography>
-          </Box>
-        </Grid>
-        <Grid size={{ xs: 12, md: 4 }}>
-          <TextField
-            fullWidth label="Contact Name" name="emergencyContactName"
-            value={formData.emergencyContactName} onChange={handleChange} sx={fieldSx}
-          />
-        </Grid>
-        <Grid size={{ xs: 12, md: 4 }}>
-          <TextField
-            fullWidth label="Contact Phone" name="emergencyContactPhone"
-            value={formData.emergencyContactPhone} onChange={handleChange} sx={fieldSx}
-            error={!!errors.emergencyContactPhone} helperText={errors.emergencyContactPhone}
-          />
-        </Grid>
-        <Grid size={{ xs: 12, md: 4 }}>
-          <TextField
-            select fullWidth label="Relationship" name="emergencyContactRelation"
-            value={formData.emergencyContactRelation} onChange={handleChange} sx={fieldSx}
+      <Grid size={{ xs: 12, sm: 6 }}>
+        <TextField
+          fullWidth size="small" label="Last Name" name="lastName" value={formData.lastName}
+          onChange={handleChange} sx={fieldSx}
+        />
+      </Grid>
+      <Grid size={{ xs: 12, sm: 4 }}>
+        <TextField
+          fullWidth size="small" label="Date of Birth" name="dateOfBirth" type="date"
+          value={formData.dateOfBirth} onChange={handleChange} required sx={fieldSx}
+          slotProps={{
+            inputLabel: { shrink: true },
+            input: { endAdornment: ageText ? <InputAdornment position="end"><Chip size="small" label={ageText} sx={{ fontWeight: 700, height: 22 }} /></InputAdornment> : undefined },
+          }}
+          error={!!errors.dateOfBirth} helperText={errors.dateOfBirth}
+        />
+      </Grid>
+      <Grid size={{ xs: 12, sm: 5 }}>
+        <FormControl error={!!errors.genderId} fullWidth sx={{ position: "relative" }}>
+          <Typography component="span" sx={{ position: "absolute", top: -8, left: 10, px: 0.5, zIndex: 1, fontSize: 12, lineHeight: 1.3, bgcolor: "background.paper", color: errors.genderId ? "error.main" : "text.secondary" }}>
+            Gender *
+          </Typography>
+          <ToggleButtonGroup
+            exclusive fullWidth size="small" value={formData.genderId || null}
+            aria-label="Gender"
+            onChange={(_, v: string | null) => v && handleChange({ target: { name: "genderId", value: v } } as React.ChangeEvent<HTMLInputElement>)}
+            sx={{
+              height: 40,
+              "& .MuiToggleButton-root": { textTransform: "none", fontSize: 14, fontWeight: 600, color: "text.secondary", borderColor: errors.genderId ? "error.main" : "divider" },
+              "& .Mui-selected": { bgcolor: "rgba(6,182,212,0.12) !important", color: "primary.main !important", borderColor: "primary.main !important" },
+            }}
           >
-            {["Spouse", "Parent", "Child", "Sibling", "Friend", "Guardian", "Other"].map((r) => (
-              <MenuItem key={r} value={r}>{r}</MenuItem>
+            {genders.map((g) => <ToggleButton key={g.genderId} value={String(g.genderId)}>{g.genderLabel}</ToggleButton>)}
+          </ToggleButtonGroup>
+          {errors.genderId && <FormHelperText sx={{ mx: 0.5 }}>{errors.genderId}</FormHelperText>}
+        </FormControl>
+      </Grid>
+      <Grid size={{ xs: 12, sm: 3 }}>
+        <TextField
+          select fullWidth size="small" label="Blood Group" name="bloodGroupId" value={formData.bloodGroupId}
+          onChange={handleChange} sx={fieldSx}
+          slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
+        >
+          {/* Optional: many patients do not know their blood group. */}
+          <MenuItem value="">Not known</MenuItem>
+          {bloodGroups.map((b) => (
+            <MenuItem key={b.bloodGroupId} value={String(b.bloodGroupId)}>
+              {b.groupLabel} ({b.groupCode})
+            </MenuItem>
+          ))}
+        </TextField>
+      </Grid>
+      <Grid size={{ xs: 12, sm: 6 }}>
+        <TextField
+          fullWidth size="small" label="Mobile Number" name="phone" value={formData.phone}
+          onChange={handleChange} required sx={fieldSx}
+          error={!!errors.phone} helperText={errors.phone}
+          inputProps={{ maxLength: 20, inputMode: "tel" }}
+          InputProps={{
+            startAdornment: <InputAdornment position="start"><Typography sx={{ color: "text.secondary", fontSize: "0.875rem" }}>+91</Typography></InputAdornment>,
+          }}
+        />
+      </Grid>
+      <Grid size={{ xs: 12, sm: 6 }}>
+        <TextField
+          fullWidth size="small" label="Email (optional)" name="email" type="email" value={formData.email}
+          onChange={handleChange} sx={fieldSx}
+          error={!!errors.email} helperText={errors.email}
+        />
+      </Grid>
+      {!isEditing && (
+        <Grid size={{ xs: 12 }}>
+          <PossibleMatches
+            phone={formData.phone} firstName={formData.firstName} dateOfBirth={formData.dateOfBirth}
+            actionLabel={isModal && onSuccess ? "Use this patient" : "Open patient"}
+            onPick={async (m) => {
+              // Nothing typed here is kept: the existing record is the patient.
+              setDirty(false);
+              await linkAbhaToExisting(m.patientId);
+              if (isModal && onSuccess) setTimeout(() => onSuccess(m.patientId, m.uhidNumber), 0);
+              else setTimeout(() => navigate(`/reception/patients/${m.patientId}`), 0);
+            }}
+          />
+        </Grid>
+      )}
+    </Grid>
+  ), "section-personal");
+
+  const addressCard = card(<HomeRounded />, "Address", "Type the pincode first: it fills city, district and state.", (
+    <Grid container spacing={2} sx={fieldSx}>
+      <GeoAddressPicker
+        compact
+        pinFirst
+        spans={{ pincode: 3, city: 5, district: 4, state: 4 }}
+        required={["city"]}
+        errors={{ city: errors.city }}
+        value={{ stateName: formData.state, districtName: formData.district, city: formData.city, pincode: formData.postalCode }}
+        onChange={(patch) => setFormData((prev) => ({
+          ...prev,
+          ...(patch.stateName !== undefined ? { state: patch.stateName } : {}),
+          ...(patch.districtName !== undefined ? { district: patch.districtName } : {}),
+          ...(patch.city !== undefined ? { city: patch.city } : {}),
+          ...(patch.pincode !== undefined ? { postalCode: patch.pincode } : {}),
+        }))}
+      />
+      <Grid size={{ xs: 12, md: 8 }}>
+        <TextField
+          fullWidth size="small" label="House / Flat, Building, Street" name="addressLine1" value={formData.addressLine1}
+          onChange={handleChange}
+        />
+      </Grid>
+      <Grid size={{ xs: 12 }}>
+        <TextField
+          fullWidth size="small" label="Area, Landmark (optional)" name="addressLine2" value={formData.addressLine2}
+          onChange={handleChange}
+        />
+      </Grid>
+    </Grid>
+  ), "section-address");
+
+  const optionalCard = card(<ContactPhoneRounded />, "Optional details", "Referral, allergies and emergency contact.", (
+    <Grid container spacing={2}>
+      <Grid size={{ xs: 12, sm: 4 }}>
+        <TextField
+          select fullWidth size="small" label="Referred by" value={formData.referredByType || ""}
+          onChange={(e) => setReferral(e.target.value)} sx={fieldSx}
+          slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
+        >
+          <MenuItem value="">Not referred</MenuItem>
+          <MenuItem value="INTERNAL">Our doctor</MenuItem>
+          <MenuItem value="EXTERNAL">Outside doctor</MenuItem>
+        </TextField>
+      </Grid>
+      <Grid size={{ xs: 12, sm: 8 }}>
+        {/* Picking from the list is what makes an allergy checkable when a
+            medicine is prescribed - those entries are stored against the
+            hospital's salt vocabulary. Anything typed freehand is still
+            accepted and shown to clinicians, but is deliberately never
+            matched, because guessing at free text is what got the previous
+            allergy warnings withdrawn. */}
+        <Autocomplete
+          multiple
+          freeSolo
+          size="small"
+          options={allergenOptions}
+          value={allergyList}
+          onChange={(_e, v) => setFormData((p: any) => ({ ...p, allergies: (v as string[]).join(", ") }))}
+          renderTags={(value: readonly string[], getTagProps) =>
+            value.map((option, index) => {
+              const known = allergenOptions.some((o) => o.toLowerCase() === option.toLowerCase());
+              return (
+                <Chip
+                  variant={known ? "filled" : "outlined"}
+                  color={known ? "primary" : "default"}
+                  label={option}
+                  size="small"
+                  {...getTagProps({ index })}
+                  key={option}
+                />
+              );
+            })
+          }
+          renderInput={(params) => (
+            <TextField
+              {...params}
+              label="Known allergies"
+              placeholder={allergyList.length ? "" : "Type a drug salt, or add your own"}
+              sx={fieldSx}
+              helperText="Filled chips are checked against medicines."
+            />
+          )}
+        />
+      </Grid>
+      {formData.referredByType === "INTERNAL" ? (
+        <Grid size={{ xs: 12, sm: 6 }}>
+          <TextField
+            select fullWidth size="small" label="Referring doctor" name="referredByInternalDoctorId"
+            value={formData.referredByInternalDoctorId} onChange={handleChange} sx={fieldSx}
+          >
+            <MenuItem value=""><em>None</em></MenuItem>
+            {internalDoctors.map((d) => (
+              <MenuItem key={d.doctorId} value={d.doctorId}>{d.name}</MenuItem>
             ))}
           </TextField>
         </Grid>
+      ) : formData.referredByType === "EXTERNAL" ? (
+        <>
+          <Grid size={{ xs: 12, sm: 5 }}>
+            <TextField
+              fullWidth size="small" label="Outside doctor's name" name="referredByExternalName"
+              value={formData.referredByExternalName} onChange={handleChange} sx={fieldSx}
+              placeholder="e.g. Dr. Yash Patel"
+            />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 3 }}>
+            <TextField
+              fullWidth size="small" label="Specialty (optional)" name="referredByExternalSpecialty"
+              value={formData.referredByExternalSpecialty} onChange={handleChange} sx={fieldSx}
+              placeholder="e.g. Cardiology"
+            />
+          </Grid>
+          <Grid size={{ xs: 12, sm: 4 }}>
+            <TextField
+              fullWidth size="small" label="Clinic / Hospital (optional)" name="referredByExternalClinic"
+              value={formData.referredByExternalClinic} onChange={handleChange} sx={fieldSx}
+            />
+          </Grid>
+        </>
+      ) : null}
+
+
+      <Grid size={{ xs: 12 }}>
+        <Typography variant="caption" sx={{ fontWeight: 700, color: "text.secondary", letterSpacing: 0.4, textTransform: "uppercase" }}>
+          Emergency contact
+        </Typography>
       </Grid>
-    ),
-  };
+      <Grid size={{ xs: 12, sm: 5 }} sx={{ mt: -1 }}>
+        <TextField
+          fullWidth size="small" label="Contact name" name="emergencyContactName"
+          value={formData.emergencyContactName} onChange={handleChange} sx={fieldSx}
+        />
+      </Grid>
+      <Grid size={{ xs: 12, sm: 4 }} sx={{ mt: -1 }}>
+        <TextField
+          fullWidth size="small" label="Contact phone" name="emergencyContactPhone"
+          value={formData.emergencyContactPhone} onChange={handleChange} sx={fieldSx}
+          error={!!errors.emergencyContactPhone} helperText={errors.emergencyContactPhone}
+        />
+      </Grid>
+      <Grid size={{ xs: 12, sm: 3 }} sx={{ mt: -1 }}>
+        <TextField
+          select fullWidth size="small" label="Relationship" name="emergencyContactRelation"
+          value={formData.emergencyContactRelation} onChange={handleChange} sx={fieldSx}
+        >
+          {["Spouse", "Parent", "Child", "Sibling", "Friend", "Guardian", "Other"].map((r) => (
+            <MenuItem key={r} value={r}>{r}</MenuItem>
+          ))}
+        </TextField>
+      </Grid>
+    </Grid>
+  ), "section-emergency");
+
+  // ABHA comes first: a verified ABHA fills the patient and address cards below it.
+  const abhaCard = !isEditing ? (
+    <Paper elevation={0} sx={{ p: { xs: 2, md: 2.5 }, borderRadius: 3, border: "1px solid", borderColor: "divider", bgcolor: "background.paper" }}>
+      <AbhaPanel
+        mobile={formData.phone}
+        value={abha}
+        onChange={chooseAbha}
+        onOpenExisting={(pid, uhid) => {
+          // The existing record is the patient: nothing typed here is kept.
+          setDirty(false);
+          if (isModal && onSuccess) setTimeout(() => onSuccess(pid, uhid), 0);
+          else setTimeout(() => navigate(`/reception/patients/${pid}`), 0);
+        }}
+      />
+    </Paper>
+  ) : null;
+
+  // One slim action bar under the form; it stays at the bottom of the screen while the form scrolls.
+  const actionBar = (
+    <Paper
+      elevation={0}
+      sx={{
+        position: "sticky", bottom: 12, zIndex: 2, mt: 2,
+        px: 2, py: 1.25, borderRadius: 3, border: "1px solid", borderColor: "divider", bgcolor: "background.paper",
+        boxShadow: "0 4px 16px rgba(15,23,42,0.08)",
+        display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap",
+      }}
+    >
+      {!isEditing && smsEnabled ? (
+        <FormControlLabel
+          sx={{ m: 0, "& .MuiFormControlLabel-label": { fontSize: 13 } }}
+          control={<Checkbox size="small" checked={sendWelcome && !!formData.phone} disabled={!formData.phone} onChange={(e) => setSendWelcome(e.target.checked)} sx={{ p: 0.5, mr: 0.5 }} />}
+          label={formData.phone ? `Send welcome SMS to ${formData.phone}` : "Send welcome SMS (add a mobile number)"}
+        />
+      ) : null}
+      {!isEditing && (
+        <Typography variant="caption" sx={{ color: "text.secondary", display: "flex", alignItems: "center", gap: 0.5 }}>
+          <LockOpenRounded sx={{ fontSize: 14 }} /> The UHID is made when you register.
+        </Typography>
+      )}
+      <Box sx={{ flex: 1 }} />
+      {(isModal ? onCancel : true) && (
+        <Button size="small" variant="text" onClick={isModal && onCancel ? onCancel : () => navigate("/reception/patients")} sx={{ color: "text.secondary", textTransform: "none", px: 1.5 }}>
+          Cancel
+        </Button>
+      )}
+      <Button
+        type="submit"
+        size="small"
+        variant="contained"
+        disableElevation
+        disabled={loading}
+        startIcon={loading ? <HeartbeatLoader size={16} /> : <SaveRounded sx={{ fontSize: 18 }} />}
+        sx={{ fontWeight: 700, textTransform: "none", borderRadius: 2, px: 2, py: 0.75 }}
+      >
+        {loading ? "Saving..." : isEditing ? "Save Changes" : "Register Patient"}
+      </Button>
+    </Paper>
+  );
 
   return (
-    <Box sx={{ maxWidth: FORM_PAGE_WIDTH, mx: "auto", width: "100%" }}>
+    <Box sx={{ maxWidth: 960, mx: "auto", width: "100%" }}>
       {/* Header */}
       {!isModal && (
         <Button
           startIcon={<ArrowBackRounded />}
           onClick={() => navigate("/reception/patients")}
-          sx={{ color: "text.secondary", textTransform: "none", mb: 1, pl: 0 }}
+          sx={{ color: "text.secondary", textTransform: "none", mb: 0.5, pl: 0 }}
         >
           Back to Patients
         </Button>
       )}
-      <PageHeader
-        title={isEditing ? "Edit Patient" : "Register Patient"}
-        subtitle={isEditing
-          ? "Update patient registration details"
-          : "Fill in the patient information to register them in the system"}
-        actions={!isEditing ? (
-          <Chip
-            icon={<LockOpenRounded sx={{ fontSize: "16px !important" }} />}
-            label="UHID will be auto-generated"
-            sx={{
-              bgcolor: "rgba(6, 182, 212, 0.08)",
-              color: "primary.main",
-              border: "1px solid", borderColor: "divider",
-              fontWeight: 600,
-            }}
-          />
-        ) : undefined}
-      />
+      {!isModal && <PageHeader title={isEditing ? "Edit Patient" : "Register Patient"} />}
 
       <Box component="form" ref={formRef} onSubmit={handleSubmit} noValidate sx={{ "& .MuiFormControl-root": { scrollMarginTop: "90px" } }}>
-        <Grid container spacing={3}>
-          {/* ── Section Nav (Left) ── */}
-          {!isModal && (
-            <Grid size={{ xs: 12, md: 3 }}>
-              <Paper
-                elevation={0}
-                sx={{
-                  borderRadius: 3,
-                  border: "1px solid", borderColor: "divider",
-                  bgcolor: "background.paper",
-                  overflow: "hidden",
-                  position: "sticky",
-                  top: 90,
-                }}
-              >
-                <Box sx={{ p: 2 }}>
-                  <Typography variant="caption" sx={{ color: "#334155", fontWeight: 700, letterSpacing: 1, textTransform: "uppercase" }}>
-                    Quick Navigation
-                  </Typography>
-                </Box>
-                <Divider sx={{ borderColor: "rgba(6,182,212,0.08)" }} />
-                {SECTIONS.map((section) => {
-                  return (
-                    <Box
-                      key={section.id}
-                      onClick={() => {
-                        document.getElementById(`section-${section.id}`)?.scrollIntoView({ behavior: "smooth" });
-                      }}
-                      sx={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 1.5,
-                        px: 2.5,
-                        py: 1.8,
-                        cursor: "pointer",
-                        borderLeft: "3px solid transparent",
-                        transition: "all 0.15s ease",
-                        "&:hover": { bgcolor: "rgba(6, 182, 212, 0.06)", borderLeft: "3px solid #06b6d4" },
-                      }}
-                    >
-                      <Box sx={{ color: "#334155" }}>{section.icon}</Box>
-                      <Typography
-                        variant="body2"
-                        sx={{ color: "text.secondary", fontWeight: 500 }}
-                      >
-                        {section.label}
-                      </Typography>
-                    </Box>
-                  );
-                })}
-              </Paper>
-            </Grid>
-          )}
-
-          {/* ── Form Content (Right) ── */}
-          <Grid size={{ xs: 12, md: isModal ? 12 : 9 }}>
-            <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
-              {SECTIONS.map((section) => (
-                <Paper
-                  key={section.id}
-                  id={`section-${section.id}`}
-                  elevation={0}
-                  sx={{
-                    p: 4,
-                    borderRadius: 3,
-                    border: "1px solid", borderColor: "divider",
-                    bgcolor: "background.paper",
-                  }}
-                >
-                  <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 3 }}>
-                    <Box sx={{ color: "primary.main" }}>
-                      {section.icon}
-                    </Box>
-                    <Typography variant="h6" sx={{ color: "text.primary", fontWeight: 700 }}>
-                      {section.label}
-                    </Typography>
-                  </Box>
-                  <Divider sx={{ borderColor: "rgba(6, 182, 212, 0.08)", mb: 3 }} />
-                  {sectionContent[section.id]}
-                </Paper>
-              ))}
-            </Box>
-
-            {/* Submit row - sticky so the Register button is always reachable */}
-            <Box
-              sx={{
-                display: "flex",
-                justifyContent: "flex-end",
-                alignItems: "center",
-                mt: 3,
-                p: 2,
-                borderRadius: 2,
-                bgcolor: "background.paper",
-                border: "1px solid", borderColor: "divider",
-                gap: 2,
-                position: "sticky",
-                bottom: 0,
-                zIndex: 3,
-                boxShadow: "0 -4px 12px rgba(15, 23, 42, 0.08)",
-              }}
-            >
-              {!isEditing && smsEnabled && (
-                <FormControlLabel
-                  sx={{ mr: "auto" }}
-                  control={<Checkbox checked={sendWelcome && !!formData.phone} disabled={!formData.phone} onChange={(e) => setSendWelcome(e.target.checked)} />}
-                  label={formData.phone ? `Send welcome SMS to ${formData.phone}` : "Send welcome SMS (add a phone number)"}
-                />
-              )}
-              {isModal && onCancel && (
-                <Button
-                  variant="outlined"
-                  onClick={onCancel}
-                  sx={{ color: "text.secondary", borderColor: "divider", textTransform: "none", px: 3, py: 1.1 }}
-                >
-                  Cancel
-                </Button>
-              )}
-              <Button
-                type="submit"
-                variant="contained"
-                disabled={loading}
-                startIcon={loading ? <HeartbeatLoader size={22} /> : <SaveRounded />}
-                sx={{
-                  fontWeight: 700,
-                  px: 4,
-                  py: 1.3,
-                  textTransform: "none",
-                  borderRadius: 2,
-                  "&:hover": {
-                  },
-                }}
-              >
-                {loading ? "Saving..." : isEditing ? "Save Changes" : "Register Patient"}
-              </Button>
-            </Box>
-          </Grid>
-        </Grid>
+        <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+          {abhaCard}
+          {patientCard}
+          {addressCard}
+          {optionalCard}
+        </Box>
+        {actionBar}
       </Box>
     </Box>
   );

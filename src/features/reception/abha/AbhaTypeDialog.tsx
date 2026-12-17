@@ -34,14 +34,14 @@ function AbhaTypeBody({ onClose, onSave, error, busy = false }: Props) {
 
   return (
     <>
-      <DialogTitle sx={{ fontWeight: 800 }}>Type ABHA</DialogTitle>
-      <DialogContent dividers>
-        <Stack spacing={2}>
+      <DialogTitle sx={{ fontWeight: 800, fontSize: 18, py: 1.5 }}>Type ABHA</DialogTitle>
+      <DialogContent dividers sx={{ py: 2, "& .MuiFormHelperText-root": { fontSize: 12, mx: 0.5 } }}>
+        <Stack spacing={1.75}>
           <Alert severity="info">Saved as Not verified. Verify it by OTP when ABDM is available.</Alert>
           {error && <Alert severity="error">{error}</Alert>}
-          <TextField label="ABHA number" value={num} autoFocus fullWidth onChange={(e) => setNum(e.target.value.replace(/[^\d\s-]/g, "").slice(0, 17))}
+          <TextField size="small" label="ABHA number" value={num} autoFocus fullWidth onChange={(e) => setNum(e.target.value.replace(/[^\d\s-]/g, "").slice(0, 17))}
             error={!numOk} helperText={numOk ? "14 digits, like 91-1234-5678-9012" : "An ABHA number has 14 digits"} slotProps={{ htmlInput: { inputMode: "numeric" } }} />
-          <TextField label="ABHA address (optional)" value={addr} fullWidth onChange={(e) => setAddr(e.target.value.trim())}
+          <TextField size="small" label="ABHA address (optional)" value={addr} fullWidth onChange={(e) => setAddr(e.target.value.trim())}
             error={!addrOk} helperText={addrOk ? "Like name@abdm" : "An ABHA address looks like name@abdm"} />
         </Stack>
       </DialogContent>

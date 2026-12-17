@@ -1,10 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  Alert, Box, Button, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
-  FormControlLabel, IconButton, InputAdornment, Paper, Radio, RadioGroup, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
+  Alert, Box, Button, ButtonBase, Checkbox, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle,
+  FormControlLabel, IconButton, InputAdornment, Paper, Radio, RadioGroup, Stack, Step, StepLabel, Stepper, TextField, Typography,
 } from "@mui/material";
-import { BadgeRounded, CheckCircleRounded, DownloadRounded, PhoneAndroidRounded, PrintRounded, VisibilityOffRounded, VisibilityRounded } from "@mui/icons-material";
+import {
+  AddCardRounded, AlternateEmailRounded, BadgeRounded, CheckCircleRounded, CloseRounded, DownloadRounded, FingerprintRounded,
+  NumbersRounded, PhoneAndroidRounded, PrintRounded, QrCodeScannerRounded, VerifiedUserRounded, VisibilityOffRounded, VisibilityRounded,
+} from "@mui/icons-material";
 import { getApiErrorMessage } from "@/utils/apiError";
 import { abhaApi, abhaNumberFromScan, printAbhaCard, type AbhaDetails, type AbhaDone, type AbhaFindBy, type AbhaStep } from "./abhaApi";
 
@@ -110,29 +113,114 @@ function ResendOtp({ flowId, onSent, onError }: { flowId: string; onSent: (msg: 
   );
 }
 
-function Details({ a }: { a: AbhaDetails }) {
+/** The 6-digit OTP as six boxes: typing moves on, Backspace moves back, a pasted OTP fills them all. */
+function OtpBoxes({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
+  const refs = useRef<Array<HTMLInputElement | null>>([]);
+  const focus = (i: number) => refs.current[Math.max(0, Math.min(5, i))]?.focus();
+  useEffect(() => { focus(0); }, []);
+  const put = (i: number, digits: string) => {
+    const at = Math.min(i, value.length);
+    const next = (value.slice(0, at) + digits + value.slice(at + digits.length)).replace(/\D/g, "").slice(0, 6);
+    onChange(next);
+    focus(at + digits.length);
+  };
+  return (
+    <Box>
+      <Typography variant="body2" sx={{ color: "text.secondary", mb: 1 }}>{label}</Typography>
+      <Box sx={{ display: "flex", gap: 1 }} role="group" aria-label="OTP">
+        {Array.from({ length: 6 }, (_, i) => (
+          <Box
+            key={i}
+            component="input"
+            ref={(el: HTMLInputElement | null) => { refs.current[i] = el; }}
+            value={value[i] ?? ""}
+            inputMode="numeric"
+            autoComplete={i === 0 ? "one-time-code" : "off"}
+            aria-label={`OTP digit ${i + 1}`}
+            onFocus={() => { if (i > value.length) focus(value.length); }}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+              const d = e.target.value.replace(/\D/g, "");
+              if (d) put(i, d.slice(-1));
+            }}
+            onPaste={(e: React.ClipboardEvent<HTMLInputElement>) => {
+              const d = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6);
+              if (d) { e.preventDefault(); onChange(d); focus(d.length); }
+            }}
+            onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => {
+              if (e.key === "Backspace") {
+                e.preventDefault();
+                const at = value[i] ? i : i - 1;
+                if (at >= 0) { onChange(value.slice(0, at) + value.slice(at + 1)); focus(at); }
+              } else if (e.key === "ArrowLeft") focus(i - 1);
+              else if (e.key === "ArrowRight") focus(i + 1);
+            }}
+            sx={{
+              width: 46, height: 52, textAlign: "center", fontSize: 22, fontWeight: 700, fontFamily: "inherit",
+              border: "1px solid", borderColor: value[i] ? "primary.main" : "divider", borderRadius: 2, outline: "none",
+              bgcolor: "background.paper", color: "text.primary",
+              "&:focus": { borderColor: "primary.main", boxShadow: "0 0 0 3px rgba(6,182,212,0.18)" },
+            }}
+          />
+        ))}
+      </Box>
+    </Box>
+  );
+}
+
+/** A choice shown as a card (ways to find an ABHA, ABHAs to pick from). */
+function ChoiceCard({ selected, onClick, icon, title, sub }: { selected: boolean; onClick: () => void; icon?: ReactNode; title: string; sub?: string | null }) {
+  return (
+    <ButtonBase
+      onClick={onClick}
+      aria-pressed={selected}
+      sx={{
+        display: "flex", flexDirection: icon ? "column" : "row", alignItems: icon ? "center" : "flex-start", justifyContent: icon ? "center" : "flex-start",
+        gap: icon ? 0.75 : 1.25, p: icon ? 1.25 : 1.5, borderRadius: 2, textAlign: icon ? "center" : "left", width: "100%",
+        border: "1.5px solid", borderColor: selected ? "primary.main" : "divider",
+        bgcolor: selected ? "rgba(6,182,212,0.07)" : "background.paper",
+        transition: "border-color .15s, background-color .15s",
+        "&:hover": { borderColor: "primary.main" },
+      }}
+    >
+      {icon && <Box sx={{ color: selected ? "primary.main" : "text.secondary", display: "flex" }}>{icon}</Box>}
+      {!icon && <Radio checked={selected} size="small" sx={{ p: 0, mt: 0.25 }} tabIndex={-1} />}
+      <Box>
+        <Typography variant="body2" sx={{ fontWeight: 700, color: selected ? "primary.main" : "text.primary", lineHeight: 1.3 }}>{title}</Typography>
+        {sub && <Typography variant="caption" sx={{ color: "text.secondary" }}>{sub}</Typography>}
+      </Box>
+    </ButtonBase>
+  );
+}
+
+/** The verified ABHA, laid out like the ABHA card. */
+function AbhaCardView({ a }: { a: AbhaDetails }) {
   const g = a.gender === "M" ? "Male" : a.gender === "F" ? "Female" : a.gender === "O" ? "Other" : null;
-  const rows: Array<[string, string | null]> = [
+  const rows: Array<[string, string | null, boolean?]> = [
     ["Name", [a.firstName, a.lastName].filter(Boolean).join(" ") || null],
     ["Gender", g],
     ["Date of birth", a.dateOfBirth ? a.dateOfBirth.split("-").reverse().join("/") : a.yearOfBirth ? String(a.yearOfBirth) : null],
-    ["ABHA number", a.abhaNumber],
-    ["ABHA address", a.abhaAddress],
     ["Mobile", a.mobile],
-    ["Address", [a.address, a.district, a.state, a.pincode].filter(Boolean).join(", ") || null],
+    ["Address", [a.address, a.district, a.state, a.pincode].filter(Boolean).join(", ") || null, true],
   ];
   return (
-    <Paper variant="outlined" sx={{ p: 2, borderRadius: 2 }}>
-      <Stack direction="row" spacing={1} sx={{ alignItems: "center", mb: 1, color: "success.main" }}>
-        <CheckCircleRounded fontSize="small" />
-        <Typography sx={{ fontWeight: 700 }}>Verified with ABDM</Typography>
-      </Stack>
-      {rows.filter(([, v]) => v).map(([k, v]) => (
-        <Box key={k} sx={{ display: "grid", gridTemplateColumns: "120px minmax(0,1fr)", gap: 1, py: 0.25 }}>
-          <Typography variant="body2" sx={{ color: "text.secondary" }}>{k}</Typography>
-          <Typography variant="body2" sx={{ fontWeight: 600, wordBreak: "break-word" }}>{v}</Typography>
-        </Box>
-      ))}
+    <Paper variant="outlined" sx={{ borderRadius: 2.5, overflow: "hidden" }}>
+      <Box sx={{ px: 2, py: 1.5, color: "#fff", background: "linear-gradient(135deg, #0e7490 0%, #06b6d4 100%)" }}>
+        <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", gap: 1 }}>
+          <Typography variant="caption" sx={{ fontWeight: 700, letterSpacing: 1, opacity: 0.9 }}>ABHA NUMBER</Typography>
+          <Chip size="small" icon={<CheckCircleRounded sx={{ color: "#15803d !important" }} />} label="Verified with ABDM"
+            sx={{ bgcolor: "#fff", color: "#15803d", fontWeight: 700, height: 24 }} />
+        </Stack>
+        <Typography sx={{ fontSize: 22, fontWeight: 800, letterSpacing: 1.5, mt: 0.25 }}>{a.abhaNumber ?? "No ABHA number"}</Typography>
+        {a.abhaAddress && <Typography variant="body2" sx={{ opacity: 0.95 }}>{a.abhaAddress}</Typography>}
+      </Box>
+      <Box sx={{ px: 2, py: 1.5, display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", columnGap: 2, rowGap: 1 }}>
+        {rows.filter(([, v]) => v).map(([k, v, wide]) => (
+          <Box key={k} sx={{ gridColumn: wide ? "1 / -1" : undefined }}>
+            <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>{k}</Typography>
+            <Typography variant="body2" sx={{ fontWeight: 600, wordBreak: "break-word" }}>{v}</Typography>
+          </Box>
+        ))}
+      </Box>
     </Paper>
   );
 }
@@ -308,18 +396,68 @@ function AbhaDialogBody({ mode, mobile = "", abhaNumber = "", onClose, onDone, o
   const resend = (
     <ResendOtp key={`${flowId}-${stage}`} flowId={flowId} onSent={(m) => { setError(null); setInfo(m); }} onError={setError} />
   );
-  const otpField = (label: string) => (
-    <TextField label={label} value={otp} autoFocus fullWidth onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
-      slotProps={{ htmlInput: { inputMode: "numeric", autoComplete: "one-time-code" } }} />
-  );
+  const otpField = (label: string) => <OtpBoxes key={`${flowId}-${stage}`} label={label} value={otp} onChange={setOtp} />;
 
   const title = mode === "create" ? "Create ABHA" : mode === "scan" ? "Scan ABHA card" : "Verify existing ABHA";
+  const headIcon = mode === "create" ? <AddCardRounded /> : mode === "scan" ? <QrCodeScannerRounded /> : <VerifiedUserRounded />;
+  const steps = mode === "create" ? ["Consent", "OTP", "ABHA address", "Done"] : [mode === "scan" ? "Scan" : "Find", "OTP", "Done"];
+  const stepOf: Record<Stage, number> = mode === "create"
+    ? { consent: 0, aadhaarOtp: 1, mobileOtp: 1, address: 2, done: 3, newMobile: 3, newMobileOtp: 3, find: 0, scan: 0, otp: 1, choose: 1 }
+    : { find: 0, scan: 0, otp: 1, choose: 1, done: 2, newMobile: 2, newMobileOtp: 2, consent: 0, aadhaarOtp: 1, mobileOtp: 1, address: 1 };
+  const hint: Record<Stage, string> = {
+    consent: "Read the consent with the patient, then enter their Aadhaar.",
+    aadhaarOtp: "Enter the OTP sent to the Aadhaar mobile.",
+    mobileOtp: "Enter the OTP sent to the ABHA mobile.",
+    address: "Pick a short ABHA address for the patient.",
+    find: "Choose how to find the patient's ABHA.",
+    scan: "Scan the QR on the patient's ABHA card.",
+    otp: "Enter the OTP the patient received.",
+    choose: "Pick the patient's ABHA.",
+    done: mode === "create" ? "The ABHA is ready." : "The ABHA is verified.",
+    newMobile: "Enter the new mobile number for this ABHA.",
+    newMobileOtp: "Enter the OTP sent to the new number.",
+  };
+  const ways: Array<{ v: AbhaFindBy; label: string; icon: ReactNode }> = [
+    { v: "abha-number", label: "ABHA number", icon: <NumbersRounded /> },
+    { v: "abha-address", label: "ABHA address", icon: <AlternateEmailRounded /> },
+    { v: "aadhaar", label: "Aadhaar", icon: <FingerprintRounded /> },
+    { v: "mobile", label: "Mobile", icon: <PhoneAndroidRounded /> },
+  ];
+  const pickWay = (v: AbhaFindBy) => {
+    if (v === by) return;
+    setBy(v);
+    setValue(v === "mobile" ? mob : v === "abha-number" ? abhaNumber : "");
+    setAddrMethods(null);
+    setOtpVia(v === "aadhaar" ? "aadhaar" : "mobile");
+    setError(null);
+    setInfo(null);
+  };
 
   return (
     <>
-      <DialogTitle sx={{ fontWeight: 800 }}>{title}</DialogTitle>
-      <DialogContent dividers>
-        <Stack spacing={2}>
+      <DialogTitle sx={{ pb: 1.5, pt: 2 }}>
+        <Stack direction="row" sx={{ alignItems: "center", gap: 1.5 }}>
+          <Box sx={{ width: 40, height: 40, borderRadius: 2, display: "grid", placeItems: "center", bgcolor: "rgba(6,182,212,0.12)", color: "primary.main" }}>
+            {headIcon}
+          </Box>
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Typography sx={{ fontWeight: 800, fontSize: 18, lineHeight: 1.2 }}>{title}</Typography>
+            <Typography variant="body2" sx={{ color: "text.secondary" }}>{hint[stage]}</Typography>
+          </Box>
+          <IconButton aria-label="Close" onClick={onClose} disabled={busy} size="small"><CloseRounded /></IconButton>
+        </Stack>
+        <Stepper activeStep={stepOf[stage]} alternativeLabel sx={{ mt: 2, "& .MuiStepLabel-label": { fontSize: 12, mt: "4px !important" }, "& .MuiStepIcon-root": { fontSize: 22 } }}>
+          {steps.map((l) => <Step key={l} completed={stepOf[stage] > steps.indexOf(l) || (stage === "done" && l === "Done")}><StepLabel>{l}</StepLabel></Step>)}
+        </Stepper>
+      </DialogTitle>
+      <DialogContent dividers sx={{
+        py: 2,
+        // One text size for every choice and hint in this window.
+        "& .MuiFormControlLabel-label": { fontSize: 14 },
+        "& .MuiFormHelperText-root": { fontSize: 12, mx: 0.5 },
+        "& .MuiRadio-root": { p: 0.75 },
+      }}>
+        <Stack spacing={1.75}>
           {error && <Alert severity="error">{error}</Alert>}
           {info && !error && (stage !== "done" || mobileChanged) && <Alert severity={stage === "done" ? "success" : "info"}>{info}</Alert>}
 
@@ -328,12 +466,12 @@ function AbhaDialogBody({ mode, mobile = "", abhaNumber = "", onClose, onDone, o
               <Typography variant="body2" sx={{ color: "text.secondary" }}>
                 Read this to the patient, or let them read it. Aadhaar is used only for the OTP and is never saved.
               </Typography>
-              <Paper variant="outlined" sx={{ p: 1.5, maxHeight: 220, overflowY: "auto", fontSize: 14, lineHeight: 1.55, bgcolor: "action.hover" }}>
+              <Paper variant="outlined" sx={{ p: 1.5, maxHeight: 200, overflowY: "auto", fontSize: 13, lineHeight: 1.5, bgcolor: "action.hover" }}>
                 {consent ? consent.text : <CircularProgress size={18} />}
               </Paper>
               <FormControlLabel control={<Checkbox checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />}
                 label="The patient has read this and agrees" />
-              <TextField label="Patient's Aadhaar number" value={aadhaar} disabled={!agreed} fullWidth autoComplete="off"
+              <TextField size="small" label="Patient's Aadhaar number" value={aadhaar} disabled={!agreed} fullWidth autoComplete="off"
                 type={showAadhaar ? "text" : "password"}
                 onChange={(e) => setAadhaar(e.target.value.slice(0, 16))}
                 onBlur={() => setAadhaarTouched(true)}
@@ -362,7 +500,7 @@ function AbhaDialogBody({ mode, mobile = "", abhaNumber = "", onClose, onDone, o
             <>
               {otpField("OTP from the Aadhaar mobile")}
               {resend}
-              <TextField label="Mobile number for the ABHA" value={mob} fullWidth onChange={(e) => setMob(e.target.value.replace(/\D/g, "").slice(0, 10))}
+              <TextField size="small" label="Mobile number for the ABHA" value={mob} fullWidth onChange={(e) => setMob(e.target.value.replace(/\D/g, "").slice(0, 10))}
                 helperText="If this is not the Aadhaar mobile, ABDM sends one more OTP to it." slotProps={{ htmlInput: { inputMode: "numeric" } }} />
             </>
           )}
@@ -379,7 +517,7 @@ function AbhaDialogBody({ mode, mobile = "", abhaNumber = "", onClose, onDone, o
                   ))}
                 </Box>
               )}
-              <TextField label="ABHA address" value={address} fullWidth onChange={(e) => setAddress(e.target.value.trim().toLowerCase())}
+              <TextField size="small" label="ABHA address" value={address} fullWidth onChange={(e) => setAddress(e.target.value.trim().toLowerCase())}
                 error={!!address && !abhaAddressOk(address.replace(/@.*$/, ""))}
                 helperText={`Rules: ${ABHA_ADDRESS_RULES}`}
                 slotProps={{ input: { endAdornment: <InputAdornment position="end">@{status?.env === "production" ? "abdm" : "sbx"}</InputAdornment> } }} />
@@ -388,28 +526,16 @@ function AbhaDialogBody({ mode, mobile = "", abhaNumber = "", onClose, onDone, o
 
           {stage === "find" && (
             <>
-              <ToggleButtonGroup exclusive value={by} size="small"
-                onChange={(_, v: AbhaFindBy | null) => {
-                  if (!v) return;
-                  setBy(v);
-                  setValue(v === "mobile" ? mob : v === "abha-number" ? abhaNumber : "");
-                  setAddrMethods(null);
-                  setOtpVia(v === "aadhaar" ? "aadhaar" : "mobile");
-                  setError(null);
-                  setInfo(null);
-                }}>
-                <ToggleButton value="abha-number">ABHA number</ToggleButton>
-                <ToggleButton value="abha-address">ABHA address</ToggleButton>
-                <ToggleButton value="aadhaar">Aadhaar</ToggleButton>
-                <ToggleButton value="mobile">Mobile</ToggleButton>
-              </ToggleButtonGroup>
+              <Box sx={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0,1fr))", gap: 1 }}>
+                {ways.map((w) => <ChoiceCard key={w.v} selected={by === w.v} onClick={() => pickWay(w.v)} icon={w.icon} title={w.label} />)}
+              </Box>
               {by === "abha-address" ? (
-                <TextField label="ABHA address" value={value} autoFocus fullWidth autoComplete="off"
+                <TextField size="small" label="ABHA address" value={value} autoFocus fullWidth autoComplete="off"
                   onChange={(e) => { setValue(e.target.value.trim().toLowerCase()); setAddrMethods(null); setInfo(null); }}
                   helperText="Like sunita.rao@sbx. ABDM says which OTP the patient can use."
                   slotProps={{ input: { endAdornment: value && !value.includes("@") ? <InputAdornment position="end">@{status?.env === "production" ? "abdm" : "sbx"}</InputAdornment> : undefined } }} />
               ) : by === "aadhaar" ? (
-                <TextField label="Patient's Aadhaar number" value={value} autoFocus fullWidth autoComplete="off"
+                <TextField size="small" label="Patient's Aadhaar number" value={value} autoFocus fullWidth autoComplete="off"
                   type={showAadhaar ? "text" : "password"}
                   onChange={(e) => setValue(e.target.value.replace(/[^\d\s]/g, "").slice(0, 14))}
                   error={loginAadhaarError || loginAadhaarRefused}
@@ -431,7 +557,7 @@ function AbhaDialogBody({ mode, mobile = "", abhaNumber = "", onClose, onDone, o
                     },
                   }} />
               ) : (
-                <TextField label={by === "mobile" ? "Mobile number" : "ABHA number"} value={value} autoFocus fullWidth
+                <TextField size="small" label={by === "mobile" ? "Mobile number" : "ABHA number"} value={value} autoFocus fullWidth
                   onChange={(e) => setValue(e.target.value.replace(/[^\d\s-]/g, "").slice(0, 17))}
                   helperText={by === "mobile" ? "ABDM lists the ABHAs on this mobile; the patient picks theirs." : "14 digits, like 91-1234-5678-9012."}
                   slotProps={{ htmlInput: { inputMode: "numeric" } }} />
@@ -454,7 +580,7 @@ function AbhaDialogBody({ mode, mobile = "", abhaNumber = "", onClose, onDone, o
           {stage === "scan" && (
             <>
               <Typography variant="body2">Click the box below, then scan the QR on the patient's ABHA card with the desk scanner.</Typography>
-              <TextField label="Scanned card" value={scanText} autoFocus fullWidth multiline minRows={2}
+              <TextField size="small" label="Scanned card" value={scanText} autoFocus fullWidth multiline minRows={2}
                 onChange={(e) => setScanText(e.target.value)}
                 helperText={scanText ? (abhaNumberFromScan(scanText) ? `ABHA number found: ${abhaNumberFromScan(scanText)}` : "No ABHA number found in this scan.") : " "} />
               <RadioGroup row value={otpVia} onChange={(e) => setOtpVia(e.target.value as "mobile" | "aadhaar")}>
@@ -467,16 +593,16 @@ function AbhaDialogBody({ mode, mobile = "", abhaNumber = "", onClose, onDone, o
           {stage === "otp" && <>{otpField("OTP sent to the patient")}{resend}</>}
 
           {stage === "choose" && (
-            <RadioGroup value={picked} onChange={(e) => setPicked(e.target.value)}>
+            <Stack spacing={1}>
               {(flow?.accounts ?? []).map((a) => (
-                <FormControlLabel key={a.abhaNumber} value={a.abhaNumber} control={<Radio />}
-                  label={<Box><Typography sx={{ fontWeight: 600 }}>{a.name || "No name"}</Typography><Typography variant="body2" sx={{ color: "text.secondary" }}>{a.abhaNumber}{a.abhaAddress ? ` - ${a.abhaAddress}` : ""}</Typography></Box>} />
+                <ChoiceCard key={a.abhaNumber} selected={picked === a.abhaNumber} onClick={() => setPicked(a.abhaNumber)}
+                  title={a.name || "No name"} sub={`${a.abhaNumber}${a.abhaAddress ? ` - ${a.abhaAddress}` : ""}`} />
               ))}
-            </RadioGroup>
+            </Stack>
           )}
 
           {stage === "newMobile" && (
-            <TextField label="New mobile number for the ABHA" value={newMobile} autoFocus fullWidth
+            <TextField size="small" label="New mobile number for the ABHA" value={newMobile} autoFocus fullWidth
               onChange={(e) => setNewMobile(e.target.value.replace(/\D/g, "").slice(0, 10))}
               helperText="ABDM sends an OTP to this new number. The patient tells you the OTP."
               slotProps={{ htmlInput: { inputMode: "numeric" } }} />
@@ -492,7 +618,7 @@ function AbhaDialogBody({ mode, mobile = "", abhaNumber = "", onClose, onDone, o
                   This ABHA is already on {clash.name} (UHID {clash.uhidNumber}). Open that record instead of making a new one.
                 </Alert>
               )}
-              <Details a={flow.abha} />
+              <AbhaCardView a={flow.abha} />
               {card && (
                 <Paper variant="outlined" sx={{ p: 1.5, borderRadius: 2 }}>
                   <Box component="img" alt="ABHA card" src={`data:${card.contentType};base64,${card.imageBase64}`} sx={{ width: "100%", height: "auto", display: "block" }} />
@@ -507,7 +633,7 @@ function AbhaDialogBody({ mode, mobile = "", abhaNumber = "", onClose, onDone, o
           )}
         </Stack>
       </DialogContent>
-      <DialogActions sx={{ px: 3, py: 1.5 }}>
+      <DialogActions sx={{ px: 3, py: 1.25 }}>
         {stage === "done" && flow?.abha && (
           <Stack direction="row" sx={{ mr: "auto", gap: 1 }}>
             <Button startIcon={printing ? <CircularProgress size={16} color="inherit" /> : <BadgeRounded />} disabled={busy || printing || !!card} onClick={viewCard}>

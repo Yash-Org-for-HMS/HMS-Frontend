@@ -47,6 +47,12 @@ interface Props {
    * user saw a form that simply refused to save.
    */
   errors?: { state?: string; district?: string; city?: string; pincode?: string };
+  /** Small boxes, hints as placeholders (only errors below): for dense forms. */
+  compact?: boolean;
+  /** Pincode first, then city, district, state (the PIN fills the rest). */
+  pinFirst?: boolean;
+  /** Width per field (Grid md columns); colSpan for any not given. */
+  spans?: Partial<Record<"state" | "district" | "city" | "pincode", number>>;
 }
 
 /**
@@ -56,7 +62,9 @@ interface Props {
  * strings) - the onChange patch always includes both ids and names.
  * Renders <Grid> items; use inside a <Grid container>.
  */
-export default function GeoAddressPicker({ value, onChange, colSpan = 3, required, showPincode = true, disabled = false, errors = {} }: Props) {
+export default function GeoAddressPicker({ value, onChange, colSpan = 3, required, showPincode = true, disabled = false, errors = {}, compact = false, pinFirst = false, spans = {} }: Props) {
+  const span = (f: "state" | "district" | "city" | "pincode") => spans[f] ?? colSpan;
+  const size = compact ? "small" : undefined;
   const queryClient = useQueryClient();
   const isRequired = (field: "state" | "district" | "city" | "pincode") =>
     Array.isArray(required) ? required.includes(field) : !!required;
@@ -142,11 +150,10 @@ export default function GeoAddressPicker({ value, onChange, colSpan = 3, require
       .finally(() => { setLookingUp(false); });
   }, [pincode]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return (
-    <>
-      <Grid size={{ xs: 12, md: colSpan }}>
+  const stateField = (
+      <Grid key="state" size={{ xs: 12, md: span("state") }}>
         <TextField
-          select fullWidth label="State" required={isRequired("state")} disabled={disabled}
+          select fullWidth size={size} label="State" required={isRequired("state")} disabled={disabled}
           error={!!errors.state || statesFailed}
           helperText={errors.state ?? (statesFailed ? <>Couldn't load the states. <Link component="button" type="button" onClick={() => refetchStates()}>Retry</Link></> : undefined)}
           value={stateId}
@@ -159,10 +166,12 @@ export default function GeoAddressPicker({ value, onChange, colSpan = 3, require
           {states.map((s) => <MenuItem key={s.stateId} value={s.stateId}>{s.name}</MenuItem>)}
         </TextField>
       </Grid>
+  );
 
-      <Grid size={{ xs: 12, md: colSpan }}>
+  const districtField = (
+      <Grid key="district" size={{ xs: 12, md: span("district") }}>
         <TextField
-          select fullWidth label="District" required={isRequired("district")}
+          select fullWidth size={size} label="District" required={isRequired("district")}
           error={districtsFailed}
           helperText={districtsFailed ? <>Couldn't load the districts. <Link component="button" type="button" onClick={() => refetchDistricts()}>Retry</Link></> : undefined}
           value={districtId} disabled={disabled || !stateId}
@@ -175,8 +184,10 @@ export default function GeoAddressPicker({ value, onChange, colSpan = 3, require
           {districts.map((d) => <MenuItem key={d.districtId} value={d.districtId}>{d.name}</MenuItem>)}
         </TextField>
       </Grid>
+  );
 
-      <Grid size={{ xs: 12, md: colSpan }}>
+  const cityField = (
+      <Grid key="city" size={{ xs: 12, md: span("city") }}>
         <Autocomplete<CityOption, false, false, true>
           freeSolo disabled={disabled}
           slots={{ popper: WidePopper }}
@@ -211,27 +222,29 @@ export default function GeoAddressPicker({ value, onChange, colSpan = 3, require
           )}
           renderInput={(params) => (
             <TextField
-              {...params} fullWidth label="City / Town / Village" required={isRequired("city")}
+              {...params} fullWidth size={size} label="City / Town / Village" required={isRequired("city")}
               error={!!errors.city}
-              helperText={errors.city ?? (pinValid ? (cityOptions.length > 1 ? "Pick a place for this PIN, or type" : undefined) : "No PIN? Type the village - it finds the PIN")}
-              placeholder="e.g. Adalaj"
+              helperText={errors.city ?? (compact ? undefined : pinValid ? (cityOptions.length > 1 ? "Pick a place for this PIN, or type" : undefined) : "No PIN? Type the village - it finds the PIN")}
+              placeholder={compact ? (pinValid ? "Pick a place, or type" : "No PIN? Type the village") : "e.g. Adalaj"}
             />
           )}
         />
       </Grid>
+  );
 
-      {showPincode && (
-        <Grid size={{ xs: 12, md: colSpan }}>
+  const pinField = showPincode ? (
+        <Grid key="pincode" size={{ xs: 12, md: span("pincode") }}>
           <TextField
-            fullWidth label="Pincode" required={isRequired("pincode")} disabled={disabled}
+            fullWidth size={size} label="Pincode" required={isRequired("pincode")} disabled={disabled}
             value={pincode}
             inputProps={{ inputMode: "numeric", maxLength: 6 }}
             onChange={(e) => onChange({ pincode: e.target.value.replace(/\D/g, "").slice(0, 6) })}
-            helperText="6 digits - fills state, district and city"
+            helperText={compact ? undefined : "6 digits - fills state, district and city"}
+            placeholder={compact ? "6 digits, fills the rest" : undefined}
             InputProps={{ endAdornment: lookingUp ? <InputAdornment position="end"><CircularProgress size={16} /></InputAdornment> : undefined }}
           />
         </Grid>
-      )}
-    </>
-  );
+  ) : null;
+
+  return <>{pinFirst ? [pinField, cityField, districtField, stateField] : [stateField, districtField, cityField, pinField]}</>;
 }
