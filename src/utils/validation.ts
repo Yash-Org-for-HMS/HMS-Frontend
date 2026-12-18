@@ -50,10 +50,14 @@ export const isPhone: Rule = (v) => {
 
 /**
  * Why a password being SET is too weak, or "" if it will do - the same rule the
- * server applies (credentialRules.passwordProblem): 8+ characters, a letter and a number.
+ * server applies (credentialRules.passwordProblem): 8 to 72 characters, with a
+ * capital and a small letter, a number and a symbol.
  */
 export const passwordIssue = (p: string): string =>
-  p.length < 8 ? "At least 8 characters" : !/[A-Za-z]/.test(p) || !/\d/.test(p) ? "Use at least one letter and one number" : "";
+  p.length < 8 ? "At least 8 characters"
+  : new TextEncoder().encode(p).length > 72 ? "At most 72 characters"
+  : !/[A-Z]/.test(p) || !/[a-z]/.test(p) || !/\d/.test(p) || !/[^A-Za-z0-9]/.test(p) ? "Use a capital letter, a small letter, a number and a symbol"
+  : "";
 
 /** Form rule: an optional password, checked only when one is typed. */
 export const strongPassword =

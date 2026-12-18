@@ -12,6 +12,9 @@ export const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/ap
 
 export const axiosInstance = axios.create({
   baseURL: API_URL,
+  // Lets the sign-in answers set the /uploads file pass cookie when the API is
+  // on another origin (a developer's machine); same-origin everywhere else.
+  withCredentials: true,
   headers: {
     "Content-Type": "application/json",
   },
@@ -145,7 +148,7 @@ async function doRefresh(realm: Realm): Promise<string | null> {
   try {
     // Use a bare axios call (not axiosInstance) so this request doesn't recurse
     // back through these interceptors.
-    const resp = await axios.post(`${API_URL}${r.refreshUrl}`, { refreshToken });
+    const resp = await axios.post(`${API_URL}${r.refreshUrl}`, { refreshToken }, { withCredentials: true });
     const tokens = resp.data?.data?.tokens;
     if (!tokens?.accessToken) return null;
     sessionStorage.setItem(r.access, tokens.accessToken);

@@ -195,7 +195,7 @@ export default function SuperAdminForm() {
                 onChange={handleChange}
                 required={!isEdit}
                 error={!!errors.password}
-                helperText={errors.password || (isEdit ? "Leave blank to keep current password" : "At least 8 characters")}
+                helperText={errors.password || (isEdit ? "Leave blank to keep current password" : "8+ characters: A-Z, a-z, 0-9 and a symbol")}
                 FormHelperTextProps={{ sx: { color: "text.secondary" } }}
               />
             </Grid>

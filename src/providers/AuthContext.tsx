@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, useMemo, type ReactNode } from "react";
 import { axiosInstance } from "@/api/axios";
 import { useNavigate } from "react-router-dom";
+import { useIdleLogout } from "@/hooks/useIdleLogout";
 
 export interface User {
   id: string;
@@ -65,6 +66,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Without this, every one of this provider's consumers re-rendered on any
   // provider re-render (e.g. the loading flip on mount), since a fresh object
   // literal was passed as the context value every time.
+  // The platform console signs out when left unattended, as hospital desks do.
+  useIdleLogout(!!user, logout);
+
   const value = useMemo(
     () => ({ user, isAuthenticated: !!user, login, logout, loading }),
     [user, loading, login, logout]

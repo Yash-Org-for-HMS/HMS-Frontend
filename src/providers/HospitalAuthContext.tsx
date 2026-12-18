@@ -4,6 +4,7 @@ import { getApiErrorMessage } from "@/utils/apiError";
 import { axiosInstance } from "@/api/axios";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "./ToastContext";
+import { useIdleLogout } from "@/hooks/useIdleLogout";
 import { homeForUser, type HeldRole, type RoleFeatures } from "@/constants/roles";
 
 export interface HospitalUser {
@@ -238,6 +239,9 @@ export function HospitalAuthProvider({ children }: { children: ReactNode }) {
       navigate("/hospital/login");
     }
   }, [sessionId, navigate]);
+
+  // A desk left unattended signs out (security pre-audit, Dec 18 2026).
+  useIdleLogout(!!user, logout);
 
   // Without this, every one of this provider's 23 consumers re-rendered on any
   // provider re-render (branch switch, loading flip, etc.), since a fresh

@@ -113,7 +113,7 @@ export default function HospitalChangePassword() {
             value={newPassword} onChange={(e) => setNewPassword(e.target.value)}
             onKeyUp={(e) => setCapsOn(e.getModifierState?.("CapsLock") ?? false)}
             disabled={isLoading} required sx={fieldSx} inputProps={{ autoComplete: "new-password" }}
-            InputLabelProps={{ shrink: true }} placeholder="At least 8 characters"
+            InputLabelProps={{ shrink: true }} placeholder="8+ characters: A-Z, a-z, 0-9 and a symbol"
             helperText={capsOn ? "Caps Lock is on" : " "}
             FormHelperTextProps={{ sx: { color: capsOn ? "warning.main" : undefined } }}
             InputProps={{
