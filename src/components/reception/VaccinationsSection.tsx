@@ -45,6 +45,9 @@ type Row = {
   batchNumber: string | null; notes: string | null; invoiceId: string | null; invoiceNumber: string | null; state: string;
 };
 
+// Typed values (names, batch numbers) are escaped: the print runs on our own origin.
+const esc = (s: string | null | undefined) => (s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
 // Prints a formatted immunization certificate (hidden iframe - same pattern as
 // the invoice/lab-report prints elsewhere) listing only administered doses.
 function printCertificate(opts: { hospitalName: string; patientName: string; patientUhid: string; patientDob: string | null; rows: Row[] }) {
@@ -53,10 +56,10 @@ function printCertificate(opts: { hospitalName: string; patientName: string; pat
   const rowsHtml = doneRows.length
     ? doneRows.map((r) => `
         <tr>
-          <td>${r.vaccineName}</td>
-          <td>${r.doseLabel}</td>
+          <td>${esc(r.vaccineName)}</td>
+          <td>${esc(r.doseLabel)}</td>
           <td>${r.administeredDate ? dayjs(r.administeredDate).format("DD MMM YYYY") : "-"}</td>
-          <td>${r.batchNumber || "-"}</td>
+          <td>${esc(r.batchNumber) || "-"}</td>
         </tr>`).join("")
     : `<tr><td colspan="4" style="text-align:center;color:#64748b;padding:24px">No administered doses on record</td></tr>`;
 
@@ -75,11 +78,11 @@ function printCertificate(opts: { hospitalName: string; patientName: string; pat
     `;
 
   printHtml(
-    `<h1>${opts.hospitalName}</h1>
+    `<h1>${esc(opts.hospitalName)}</h1>
       <div class="sub">Immunization Certificate</div>
       <div class="info">
-        <div><span>Patient</span>${opts.patientName}</div>
-        <div><span>UHID</span>${opts.patientUhid}</div>
+        <div><span>Patient</span>${esc(opts.patientName)}</div>
+        <div><span>UHID</span>${esc(opts.patientUhid)}</div>
         <div><span>Date of birth</span>${opts.patientDob ? dayjs(opts.patientDob).format("DD MMM YYYY") : "-"}</div>
       </div>
       <table>
