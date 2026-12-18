@@ -13,6 +13,8 @@ import { setOfflineState, getOfflineState } from "./offlineState";
  */
 const KEEP_MS = 24 * 3_600_000;
 const MAX = 400;
+/** A signed-in tab is signed out after this long idle (hooks/useIdleLogout IDLE_LOGOUT_MS). */
+const IDLE_LOGOUT_MS = 15 * 60_000;
 
 interface Saved { key: string; userId: string; savedAt: number; status: number; data: unknown }
 
@@ -60,6 +62,18 @@ async function prune(): Promise<void> {
 }
 
 /** Sign-out: this user's kept data goes. */
+/**
+ * The app opened with nobody signed in: reads left by a tab closed without
+ * signing out go too, so a shared desk computer does not keep a patient's data
+ * (security pre-audit, Dec 18 2026). Anything saved in the last 15 minutes is
+ * kept: it may belong to another tab that is still signed in (signed-in tabs
+ * are signed out after 15 idle minutes anyway). Queued saves are not touched.
+ */
+export async function forgetUnclaimedReads(now: number = Date.now()): Promise<void> {
+  const all = await idbAll<Saved>(STORES.cache);
+  await Promise.all(all.filter((s) => now - s.savedAt > IDLE_LOGOUT_MS).map((s) => idbDelete(STORES.cache, s.key)));
+}
+
 export async function forgetReads(userId: string | null): Promise<void> {
   if (!userId) return;
   const all = await idbAll<Saved>(STORES.cache);

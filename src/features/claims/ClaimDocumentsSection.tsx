@@ -14,6 +14,7 @@ import { axiosInstance } from "@/api/axios";
 import { useToast } from "@/providers/ToastContext";
 import { useConfirm } from "@/providers/ConfirmContext";
 import HeartbeatLoader from "@/components/HeartbeatLoader";
+import AadhaarMaskNote from "@/components/AadhaarMaskNote";
 import { CLAIM_DOC_CATALOG, DOC_STAGE_LABEL, docTypeLabel, type DocStage } from "./claimMeta";
 
 const ACCENT = BRAND.action;
@@ -142,6 +143,7 @@ function UploadDialog({ claimId, docType, stage, onClose, onDone }: { claimId: s
       <DialogTitle>Upload - {docTypeLabel(docType)}</DialogTitle>
       <DialogContent>
         <Box sx={{ pt: 1 }}>
+          {docType === "AADHAAR" && <AadhaarMaskNote />}
           <Button variant="outlined" component="label" startIcon={<CloudUploadRounded />} fullWidth sx={{ py: 2, borderStyle: "dashed" }}>
             {file ? file.name : "Choose file (PDF / image, max 10 MB)"}
             <input ref={inputRef} type="file" hidden accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => setFile(e.target.files?.[0] || null)} />

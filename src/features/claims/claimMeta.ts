@@ -38,7 +38,7 @@ export const RELATION_OPTIONS = ["Self", "Spouse", "Child", "Parent", "Other"];
 // (src/modules/claims/claims.constants.ts). Keep the two in sync.
 export type DocStage = "PREAUTH" | "FINAL";
 export const CLAIM_DOC_CATALOG: { code: string; label: string; stage: DocStage; required: boolean }[] = [
-  { code: "AADHAAR", label: "Aadhaar Card", stage: "PREAUTH", required: true },
+  { code: "AADHAAR", label: "Aadhaar Card (masked)", stage: "PREAUTH", required: true },
   { code: "PAN", label: "PAN Card", stage: "PREAUTH", required: false },
   { code: "POLICY", label: "Insurance Policy / Card", stage: "PREAUTH", required: true },
   { code: "PREAUTH_FORM", label: "Pre-authorization Form", stage: "PREAUTH", required: true },

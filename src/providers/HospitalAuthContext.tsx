@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useEffect, useCallback, useMemo, type ReactNode } from "react";
-import { currentUserId, forgetReads } from "@/offline/readCache";
+import { currentUserId, forgetReads, forgetUnclaimedReads } from "@/offline/readCache";
 import { getApiErrorMessage } from "@/utils/apiError";
 import { axiosInstance } from "@/api/axios";
 import { useNavigate } from "react-router-dom";
@@ -151,6 +151,9 @@ export function HospitalAuthProvider({ children }: { children: ReactNode }) {
         console.error("Failed to parse hospital user from local storage", err);
         logout();
       }
+    } else {
+      // Nobody signed in here: clear what a closed tab left behind.
+      void forgetUnclaimedReads().catch(() => undefined);
     }
     setLoading(false);
     // Mount-only: reads sessionStorage once. loadBranches/logout are stable

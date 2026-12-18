@@ -1,3 +1,4 @@
+import AadhaarMaskNote from "@/components/AadhaarMaskNote";
 import { useState } from "react";
 import { formatDate } from "@/utils/format";
 import { getApiErrorMessage } from "@/utils/apiError";
@@ -192,6 +193,8 @@ export default function PatientDocumentsSection({ patientId, readOnly = false }:
               </MenuItem>
             ))}
           </TextField>
+
+          {/aadhaar/i.test(documentTypes.find((t) => t.documentTypeId === selectedType)?.typeName ?? "") && <AadhaarMaskNote />}
 
           <Button
             variant="outlined"
