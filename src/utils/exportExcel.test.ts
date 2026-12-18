@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const { post } = vi.hoisted(() => ({ post: vi.fn<(url: string, body: unknown) => Promise<unknown>>(() => Promise.resolve({})) }));
-vi.mock("@/api/axios", () => ({ axiosInstance: { post } }));
+vi.mock("@/api/axios", () => ({ axiosInstance: { post }, realmForUrl: () => "admin" }));
 
 import { exportTableToExcel } from "./exportExcel";
 import { formulaSafe } from "./exportAudit";

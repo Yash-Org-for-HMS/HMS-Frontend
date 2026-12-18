@@ -23,6 +23,22 @@ describe("useIdleLogout", () => {
     expect(logout).toHaveBeenCalledTimes(1);
   });
 
+  it("a duplicated tab of the same sign-in stays signed in while the other tab is in use", () => {
+    vi.useFakeTimers();
+    localStorage.clear();
+    const background = vi.fn();
+    renderHook(() => useIdleLogout(true, background, "sess-1"), { wrapper });
+    // Input in the other tab of the same sign-in, every 5 minutes for 20 minutes.
+    for (let i = 0; i < 4; i++) {
+      act(() => { vi.advanceTimersByTime(5 * 60_000); });
+      localStorage.setItem("dolphin:active:sess-1", String(Date.now()));
+    }
+    expect(background).not.toHaveBeenCalled();
+    // Then nobody touches either tab.
+    act(() => { vi.advanceTimersByTime(IDLE_LOGOUT_MS + 30_000); });
+    expect(background).toHaveBeenCalledTimes(1);
+  });
+
   it("does nothing while signed out", () => {
     vi.useFakeTimers();
     const logout = vi.fn();

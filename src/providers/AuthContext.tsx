@@ -67,7 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // provider re-render (e.g. the loading flip on mount), since a fresh object
   // literal was passed as the context value every time.
   // The platform console signs out when left unattended, as hospital desks do.
-  useIdleLogout(!!user, logout);
+  useIdleLogout(!!user, logout, user ? `super:${user.id}` : null);
 
   const value = useMemo(
     () => ({ user, isAuthenticated: !!user, login, logout, loading }),

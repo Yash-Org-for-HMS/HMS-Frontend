@@ -244,7 +244,23 @@ export function HospitalAuthProvider({ children }: { children: ReactNode }) {
   }, [sessionId, navigate]);
 
   // A desk left unattended signs out (security pre-audit, Dec 18 2026).
-  useIdleLogout(!!user, logout);
+  useIdleLogout(!!user, logout, sessionId);
+
+  // The file cookie is one per browser, sign-ins one per tab: ask for this
+  // tab's when it opens and whenever it comes back to the front, so files open
+  // as the person looking at them (backend /hospital-auth/file-pass).
+  useEffect(() => {
+    if (!user) return;
+    let askedAt = 0;
+    const ask = () => {
+      if (document.visibilityState !== "visible" || Date.now() - askedAt < 10_000) return;
+      askedAt = Date.now();
+      void axiosInstance.post("/hospital-auth/file-pass").catch(() => undefined);
+    };
+    ask();
+    document.addEventListener("visibilitychange", ask);
+    return () => document.removeEventListener("visibilitychange", ask);
+  }, [user]);
 
   // Without this, every one of this provider's 23 consumers re-rendered on any
   // provider re-render (branch switch, loading flip, etc.), since a fresh

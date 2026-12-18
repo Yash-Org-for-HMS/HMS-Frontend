@@ -109,6 +109,9 @@ function printSlip(s: { patientName: string; lines: { name: string; amount: numb
 <div>${esc(s.patientName)}</div><div>${esc(s.at.toLocaleString())}</div><br>
 <table>${rows}<tr class="t"><td>Paid by ${esc(s.method)}</td><td style="text-align:right">${esc(inr(s.total))}</td></tr></table>
 <div class="n">Taken while the hospital network was down. The bill and receipt will be issued when the network is back.</div>
-<script>window.onload=function(){window.print()}</script></body></html>`);
+</body></html>`);
   w.document.close();
+  // Printed from here: the page's security rules block a script inside the slip.
+  w.focus();
+  w.print();
 }

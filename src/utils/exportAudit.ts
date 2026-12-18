@@ -1,4 +1,4 @@
-import { axiosInstance } from "@/api/axios";
+import { axiosInstance, realmForUrl } from "@/api/axios";
 
 /**
  * Tell the server an export was made here in the browser, so it goes in the
@@ -6,8 +6,11 @@ import { axiosInstance } from "@/api/axios";
  * Fire and forget: it never holds up or fails the download.
  */
 export function noteExport(what: string, format: "excel" | "pdf" | "csv", rows: number): void {
+  // Sent with the sign-in of the page it came from (a hospital page's address
+  // gets the hospital sign-in, see api/axios realmForUrl).
+  const url = realmForUrl(window.location.pathname) === "hospital" ? "/hospital/audit/export" : "/audit/export";
   void axiosInstance
-    .post("/audit/export", { what: what.slice(0, 150), format, rows, page: window.location.pathname })
+    .post(url, { what: what.slice(0, 150), format, rows, page: window.location.pathname })
     .catch(() => undefined);
 }
 

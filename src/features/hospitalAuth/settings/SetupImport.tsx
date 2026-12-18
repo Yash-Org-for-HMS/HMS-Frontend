@@ -1,3 +1,4 @@
+import { formulaSafe, noteExport } from "@/utils/exportAudit";
 import { useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -73,9 +74,10 @@ const STATUS: Record<RowStatus, { label: string; color: "success" | "default" | 
 
 /** The logins as a CSV file the admin keeps: the passwords are never shown again. */
 function downloadLogins(logins: NewLogin[]) {
-  const cell = (s: string) => `"${s.replace(/"/g, '""')}"`;
+  const cell = (s: string) => `"${formulaSafe(s).replace(/"/g, '""')}"`;
   const csv = ["Name,Login ID,Login email,Temporary password", ...logins.map((l) => [l.name, l.loginId ?? "", l.email ?? "", l.temporaryPassword].map(cell).join(","))].join("\r\n");
   saveBlob(new Blob([csv], { type: "text/csv" }), "dolphin-new-logins.csv");
+  noteExport("New logins with temporary passwords", "csv", logins.length);
 }
 
 function saveBlob(blob: Blob, name: string) {

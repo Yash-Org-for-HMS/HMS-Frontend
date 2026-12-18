@@ -70,6 +70,9 @@ async function prune(): Promise<void> {
  * are signed out after 15 idle minutes anyway). Queued saves are not touched.
  */
 export async function forgetUnclaimedReads(now: number = Date.now()): Promise<void> {
+  // Not during an outage: a signed-in tab cannot renew its saved reads then,
+  // and they are what it shows until the network is back.
+  if ((typeof navigator !== "undefined" && navigator.onLine === false) || getOfflineState().online === false) return;
   const all = await idbAll<Saved>(STORES.cache);
   await Promise.all(all.filter((s) => now - s.savedAt > IDLE_LOGOUT_MS).map((s) => idbDelete(STORES.cache, s.key)));
 }

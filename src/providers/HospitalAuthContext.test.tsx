@@ -8,7 +8,7 @@ import { renderWithProviders } from "@/test/renderWithProviders";
  */
 
 const api = vi.hoisted(() => ({ get: vi.fn() }));
-vi.mock("@/api/axios", () => ({ axiosInstance: { get: (...a: unknown[]) => api.get(...a), post: vi.fn() }, API_URL: "http://localhost:5000/api" }));
+vi.mock("@/api/axios", () => ({ axiosInstance: { get: (...a: unknown[]) => api.get(...a), post: vi.fn(() => Promise.resolve({ data: {} })) }, API_URL: "http://localhost:5000/api" }));
 
 import { HospitalAuthProvider, useHospitalAuth } from "./HospitalAuthContext";
 
