@@ -98,7 +98,9 @@ export default defineConfig(async () => {
   },
   build: {
     outDir: "dist",
-    sourcemap: true,
+    // No source maps in the build: they publish the whole source on the live site
+    // (security pre-audit, Dec 18 2026). Hospital-server releases already drop them.
+    sourcemap: false,
     rollupOptions: {
       output: {
         // Split heavy third-party libs into their own cacheable chunks so they
