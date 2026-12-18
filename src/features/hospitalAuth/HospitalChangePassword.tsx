@@ -56,6 +56,12 @@ export default function HospitalChangePassword() {
       });
       const data = response.data.data;
       sessionStorage.removeItem("hospitalTempToken");
+      // Admins still owe the authenticator code: finish on the login page.
+      if (data.requiresTwoStep) {
+        toast.success("Password changed. Now the two-step login.");
+        navigate("/hospital/login", { replace: true, state: { twoStep: { twoStepToken: data.twoStepToken, twoStepSetup: data.twoStepSetup } } });
+        return;
+      }
       login(
         data.tokens.accessToken,
         data.tokens.refreshToken,

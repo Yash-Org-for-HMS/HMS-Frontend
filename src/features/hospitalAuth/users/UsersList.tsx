@@ -32,6 +32,7 @@ import {
   CheckCircleRounded,
   KeyRounded,
   LockResetRounded,
+  PhonelinkEraseRounded,
   InfoOutlined,
   SearchRounded,
 } from "@mui/icons-material";
@@ -67,6 +68,8 @@ interface User extends StaffUser {
   /** Every branch they work at - the home one and any others they may switch to. */
   worksAt?: { branchId: string; branchName: string }[];
   branchId?: string | null;
+  /** When two-step login was set up; null = not set up. */
+  mfaEnabledAt?: string | null;
 }
 
 // ── Reset Password Dialog ───────────────────────────────────────────────────
@@ -286,6 +289,25 @@ export default function UsersList() {
     }
   };
 
+  // Lost phone: two-step login off, set up again at the next sign-in. A hospital
+  // admin's own is reset by Dolphin support (the server refuses it here).
+  const handleResetTwoStep = async (user: User) => {
+    const ok = await confirm({
+      title: "Reset two-step login",
+      message: `Reset two-step login for ${user.firstName} ${user.lastName}? Use this when their phone is lost. They are signed out, and set up the authenticator app again at their next sign-in.`,
+      confirmText: "Reset two-step login",
+      destructive: true,
+    });
+    if (!ok) return;
+    try {
+      await axiosInstance.post(`/hospital/users/${user.userId}/reset-two-step`);
+      toast.success("Two-step login reset. They set it up again at their next sign-in.");
+      refetch();
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, "Failed to reset two-step login"));
+    }
+  };
+
   return (
     <>
       <Box>
@@ -446,6 +468,17 @@ export default function UsersList() {
                           <KeyRounded fontSize="small" />
                         </IconButton>
                       </Tooltip>
+                      {user.mfaEnabledAt && (
+                        <Tooltip title="Reset two-step login (lost phone)">
+                          <IconButton
+                            size="small"
+                            onClick={() => handleResetTwoStep(user)}
+                            sx={{ color: "text.secondary", "&:hover": { color: SEMANTIC.warningLight, bgcolor: "rgba(234,179,8,0.1)" } }}
+                          >
+                            <PhonelinkEraseRounded fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                      )}
                       <Tooltip title="Edit Staff">
                         <IconButton
                           size="small"

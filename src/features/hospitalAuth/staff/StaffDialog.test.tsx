@@ -31,7 +31,7 @@ beforeEach(() => {
   api.get.mockReset();
   api.post.mockReset();
   api.get.mockResolvedValue({ data: { data: { grade: 8, rule: null, admin: [], functional: [] } } });
-  api.post.mockResolvedValue({ data: { data: { staffId: "s1", name: "Asha Kale" }, warnings: [], credentials: { email: "asha@x.in", temporaryPassword: "secret12" } } });
+  api.post.mockResolvedValue({ data: { data: { staffId: "s1", name: "Asha Kale" }, warnings: [], credentials: { email: "asha@x.in", temporaryPassword: "Secret@12" } } });
 });
 
 describe("Adding a staff member", () => {
@@ -51,11 +51,11 @@ describe("Adding a staff member", () => {
     fireEvent.click(await screen.findByRole("option", { name: "Nursing" }));
     fireEvent.change(screen.getByLabelText(/Login email/), { target: { value: "asha@x.in" } });
 
-    // A starting password, if typed, must be at least 6 characters.
+    // A starting password, if typed, must meet the password rule (capital, small letter, number, symbol).
     const save = screen.getByRole("button", { name: "Add staff member" });
     fireEvent.change(screen.getByLabelText("Starting password (optional)"), { target: { value: "abc" } });
     expect(save).toBeDisabled();
-    fireEvent.change(screen.getByLabelText("Starting password (optional)"), { target: { value: "secret12" } });
+    fireEvent.change(screen.getByLabelText("Starting password (optional)"), { target: { value: "Secret@12" } });
     expect(save).toBeEnabled();
     fireEvent.click(save);
 
@@ -66,7 +66,7 @@ describe("Adding a staff member", () => {
       firstName: "Asha", lastName: "Kale", staffCategoryCode: "NURSE",
       addressLine1: "12 Paud Road", city: "Pune", emergencyContactName: "Ravi Kale", emergencyContactPhone: "9000000002",
       addressLine2: null, postalCode: null,
-      login: { email: "asha@x.in", roleId: "r-nurse", initialPassword: "secret12" },
+      login: { email: "asha@x.in", roleId: "r-nurse", initialPassword: "Secret@12" },
     });
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
     // A long form filled field by field: more than the default 5s when the whole suite runs at once.

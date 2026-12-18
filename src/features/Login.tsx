@@ -14,6 +14,7 @@ import { axiosInstance } from "@/api/axios";
 import { useToast } from "@/providers/ToastContext";
 import { LoginShell, LoginSubmitButton } from "@/features/auth/LoginShell";
 import { loginFieldSx, isValidEmail } from "@/features/auth/loginDesign";
+import TwoStepStep, { type TwoStepPending } from "@/features/auth/TwoStepStep";
 
 export default function Login() {
   const navigate = useNavigate();
@@ -40,6 +41,8 @@ export default function Login() {
   const [isLoading, setIsLoading] = useState(false);
   const toast = useToast();
   const { login } = useAuth();
+  // Every super admin owes a code after the password (backend lib/twoStep).
+  const [twoStep, setTwoStep] = useState<TwoStepPending | null>(null);
 
   // Blur only flags what has been typed and is wrong; submit flags anything
   // missing. `touched` fires when the EMAIL blurs, so keying the password
@@ -58,8 +61,12 @@ export default function Login() {
     setIsLoading(true);
     try {
       const response = await axiosInstance.post("/auth/login", { email: email.trim(), password });
-      const { user, tokens } = response.data.data;
-      login(tokens.accessToken, tokens.refreshToken, user);
+      const data = response.data.data;
+      if (data.requiresTwoStep) {
+        setTwoStep({ twoStepToken: data.twoStepToken, twoStepSetup: data.twoStepSetup });
+        return;
+      }
+      login(data.tokens.accessToken, data.tokens.refreshToken, data.user);
     } catch (err: unknown) {
       toast.error(getApiErrorMessage(err, "Failed to login. Please check your credentials."));
     } finally {
@@ -69,6 +76,19 @@ export default function Login() {
 
   // A moment while we ask; never flash the admin form on a hospital server.
   if (checkingSite) return null;
+
+  if (twoStep) {
+    return (
+      <LoginShell title="Platform Admin">
+        <TwoStepStep
+          base="/auth"
+          pending={twoStep}
+          onDone={(data) => login(data.tokens.accessToken, data.tokens.refreshToken, data.user)}
+          onCancel={() => { setTwoStep(null); setPassword(""); }}
+        />
+      </LoginShell>
+    );
+  }
 
   return (
     <LoginShell title="Platform Admin">

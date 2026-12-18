@@ -33,6 +33,7 @@ import {
   EditRounded,
   DeleteRounded,
   LockResetRounded,
+  PhonelinkEraseRounded,
 } from "@mui/icons-material";
 import { axiosInstance } from "@/api/axios";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -57,6 +58,8 @@ import type { StaffUser } from "@/types";
 
 interface User extends StaffUser {
   phone: string | null;
+  /** When two-step login was set up; null = not set up. */
+  mfaEnabledAt?: string | null;
   employeeCode: string | null;
   status: string;
   isActive: boolean;
@@ -132,6 +135,22 @@ export default function UsersList() {
       destructive: true,
     });
     if (ok) resetPassword.mutate(user.userId);
+  };
+
+  // Lost phone, from support: two-step login off, set up again at the next sign-in.
+  const resetTwoStep = useMutation({
+    mutationFn: async (id: string) => axiosInstance.post(`/rbac/users/${id}/reset-two-step`),
+    onSuccess: () => { toast.success("Two-step login reset. They set it up again at their next sign-in."); void refetch(); },
+    onError: (err: unknown) => toast.error(getApiErrorMessage(err, "Failed to reset two-step login")),
+  });
+  const handleResetTwoStep = async (user: User) => {
+    const ok = await confirm({
+      title: "Reset two-step login",
+      message: `Reset two-step login for ${user.firstName} ${user.lastName} (${user.email})? Use this when their phone is lost. They are signed out, and set up the authenticator app again at their next sign-in.`,
+      confirmText: "Reset two-step login",
+      destructive: true,
+    });
+    if (ok) resetTwoStep.mutate(user.userId);
   };
 
   const handleDelete = async () => {
@@ -300,6 +319,17 @@ export default function UsersList() {
                           <LockResetRounded fontSize="small" />
                         </IconButton>
                       </Tooltip>
+                      {user.mfaEnabledAt && (
+                        <Tooltip title="Reset two-step login (lost phone)">
+                          <IconButton
+                            disabled={resetTwoStep.isPending}
+                            onClick={() => handleResetTwoStep(user)}
+                            sx={{ color: "text.secondary", "&:hover": { color: SEMANTIC.warningLight, bgcolor: "rgba(234,179,8,0.1)" } }}
+                          >
+                            <PhonelinkEraseRounded fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                      )}
                       <Tooltip title="Edit">
                         <IconButton
                           onClick={() => navigate(`/rbac/users/edit/${user.userId}`)}

@@ -27,6 +27,7 @@ import {
   EditRounded,
   SearchRounded,
   LockResetRounded,
+  PhonelinkEraseRounded,
 } from "@mui/icons-material";
 import { axiosInstance } from "@/api/axios";
 import ErrorState from "@/components/ErrorState";
@@ -91,6 +92,22 @@ export default function SuperAdminsList() {
       destructive: true,
     });
     if (ok) resetPassword.mutate(admin.superAdminId);
+  };
+
+  // Lost phone: another super admin turns two-step login off (never your own).
+  const resetTwoStep = useMutation({
+    mutationFn: async (id: string) => axiosInstance.post(`/super-admins/${id}/reset-two-step`),
+    onSuccess: () => { toast.success("Two-step login reset. They set it up again at their next sign-in."); void refetch(); },
+    onError: (err: unknown) => toast.error(getApiErrorMessage(err, "Failed to reset two-step login")),
+  });
+  const handleResetTwoStep = async (admin: { superAdminId: string; firstName: string; lastName: string; email: string }) => {
+    const ok = await confirm({
+      title: "Reset two-step login",
+      message: `Reset two-step login for ${admin.firstName} ${admin.lastName} (${admin.email})? Use this when their phone is lost. They are signed out, and set up the authenticator app again at their next sign-in.`,
+      confirmText: "Reset two-step login",
+      destructive: true,
+    });
+    if (ok) resetTwoStep.mutate(admin.superAdminId);
   };
 
   return (
@@ -204,6 +221,17 @@ export default function SuperAdminsList() {
                           <LockResetRounded />
                         </IconButton>
                       </Tooltip>
+                      {admin.mfaEnabledAt && (
+                        <Tooltip title="Reset two-step login (lost phone)">
+                          <IconButton
+                            disabled={resetTwoStep.isPending}
+                            onClick={() => handleResetTwoStep(admin)}
+                            sx={{ color: "text.secondary", "&:hover": { color: SEMANTIC.warningLight, bgcolor: "rgba(234,179,8,0.1)" } }}
+                          >
+                            <PhonelinkEraseRounded fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                      )}
                       <IconButton onClick={() => navigate(`/super-admins/${admin.superAdminId}/edit`)} sx={{ color: "text.secondary" }}>
                         <EditRounded />
                       </IconButton>

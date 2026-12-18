@@ -9,11 +9,12 @@ import {
 } from "@mui/icons-material";
 import { useHospitalAuth } from "@/providers/HospitalAuthContext";
 import { axiosInstance } from "@/api/axios";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { homeForUser } from "@/constants/roles";
 import { useToast } from "@/providers/ToastContext";
 import { LoginShell, LoginSubmitButton } from "@/features/auth/LoginShell";
 import { loginFieldSx, LOGIN_ACCENT, isValidEmail } from "@/features/auth/loginDesign";
+import TwoStepStep, { type TwoStepPending } from "@/features/auth/TwoStepStep";
 
 /** Staff sign in with an email or the login ID the hospital gave them; an @ says which. */
 const isValidLogin = (v: string) => (v.includes("@") ? isValidEmail(v) : /^[a-z0-9][a-z0-9._-]{2,49}$/i.test(v.trim()));
@@ -29,6 +30,13 @@ export default function HospitalLogin() {
   const toast = useToast();
   const { login, user, loading } = useHospitalAuth();
   const navigate = useNavigate();
+  // Admins owe a code after the password (backend lib/twoStep). The first-login
+  // password page sends them back here with it.
+  const location = useLocation();
+  const [twoStep, setTwoStep] = useState<TwoStepPending | null>(() => (location.state as { twoStep?: TwoStepPending } | null)?.twoStep ?? null);
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const signIn = (data: any) => login(data.tokens.accessToken, data.tokens.refreshToken, data.user, data.hospital, data.branch, data.sessionId);
 
   // Blur only flags what has been typed and is wrong; submit flags anything
   // missing. `touched` fires when the EMAIL blurs, so keying the password
@@ -53,14 +61,11 @@ export default function HospitalLogin() {
         navigate("/hospital/change-password");
         return;
       }
-      login(
-        data.tokens.accessToken,
-        data.tokens.refreshToken,
-        data.user,
-        data.hospital,
-        data.branch,
-        data.sessionId,
-      );
+      if (data.requiresTwoStep) {
+        setTwoStep({ twoStepToken: data.twoStepToken, twoStepSetup: data.twoStepSetup });
+        return;
+      }
+      signIn(data);
     } catch (err: unknown) {
       toast.error(getApiErrorMessage(err, "Failed to login. Please check your credentials."));
     } finally {
@@ -70,6 +75,19 @@ export default function HospitalLogin() {
 
   // Already signed in (a bookmark of the bare address): straight to their home.
   if (!loading && user) return <Navigate to={homeForUser(user)} replace />;
+
+  if (twoStep) {
+    return (
+      <LoginShell title="Hospital Staff Portal">
+        <TwoStepStep
+          base="/hospital-auth"
+          pending={twoStep}
+          onDone={signIn}
+          onCancel={() => { setTwoStep(null); setPassword(""); navigate(location.pathname, { replace: true, state: null }); }}
+        />
+      </LoginShell>
+    );
+  }
 
   return (
     <LoginShell title="Hospital Staff Portal">
