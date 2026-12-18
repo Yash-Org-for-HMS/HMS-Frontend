@@ -1,3 +1,4 @@
+import { formulaSafe, noteExport } from "@/utils/exportAudit";
 import { useState } from "react";
 import dayjs from "dayjs";
 import { useQuery } from "@tanstack/react-query";
@@ -62,9 +63,10 @@ const HEAD_SX = { fontWeight: 700 } as const;
 /** Invoice-register rows per page. Display only - totals and exports use every row. */
 const REGISTER_PAGE_SIZE = 50;
 
-// Quotes every field so a description containing a comma can't shift columns.
+// Quotes every field so a description containing a comma can't shift columns;
+// text Excel would run as a formula is made plain text (numbers stay numbers).
 function toCsv(rows: (string | number)[][]): string {
-  return rows.map((r) => r.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
+  return rows.map((r) => r.map((c) => `"${(typeof c === "number" ? String(c) : formulaSafe(String(c ?? ""))).replace(/"/g, '""')}"`).join(",")).join("\r\n");
 }
 function downloadCsv(filename: string, rows: (string | number)[][]) {
   // BOM so Excel opens ₹ and non-ASCII names in the right encoding.
@@ -75,6 +77,7 @@ function downloadCsv(filename: string, rows: (string | number)[][]) {
   a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
+  noteExport(filename, "csv", Math.max(rows.length - 1, 0));
 }
 
 function SectionCard({ title, subtitle, children, action }: { title: string; subtitle?: string; children: React.ReactNode; action?: React.ReactNode }) {

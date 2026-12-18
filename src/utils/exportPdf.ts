@@ -1,3 +1,4 @@
+import { noteExport } from "@/utils/exportAudit";
 /**
  * "Export to PDF" for report tables - the printable counterpart to
  * {@link exportTableToExcel}.
@@ -134,4 +135,5 @@ export async function exportTableToPdf(
   }
 
   doc.save(safeName(title));
+  noteExport(title, "pdf", rows.length);
 }

@@ -21,6 +21,8 @@ const ACTION_LABEL: Record<string, string> = {
   LOGOUT: "Signed out",
   LOGIN_FAILED: "Failed sign-in",
   PASSWORD_CHANGE: "Password changed",
+  VIEW: "Opened",
+  EXPORT: "Exported",
 };
 
 /**
@@ -37,6 +39,8 @@ const ACTION_TONE: Record<string, string> = {
   LOGOUT: NEUTRAL.muted,
   LOGIN_FAILED: SEMANTIC.danger,
   PASSWORD_CHANGE: SEMANTIC.warning,
+  VIEW: NEUTRAL.muted,
+  EXPORT: SEMANTIC.warning,
 };
 
 export const toneOf = (action: string) => ACTION_TONE[action] ?? NEUTRAL.muted;

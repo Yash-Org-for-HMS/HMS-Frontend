@@ -6,7 +6,11 @@
  * format prompt. Currency/number cells (e.g. "₹1,600", "1,234.50") are emitted
  * as bare numbers so Excel treats them as numbers (sortable / summable) rather
  * than text; dates, percentages and everything else are kept as-is text.
+ * Text that Excel would run as a formula is made plain text (formulaSafe), and
+ * every export is noted in the audit trail (noteExport).
  */
+
+import { formulaSafe, noteExport } from "@/utils/exportAudit";
 
 function toCell(v: unknown): string {
   if (v === null || v === undefined) return "";
@@ -15,9 +19,10 @@ function toCell(v: unknown): string {
   // Currency or plain number (optionally ₹-prefixed, with thousands commas) → numeric.
   const m = s.match(/^₹?\s*(-?[\d,]+(?:\.\d+)?)$/);
   if (m) return m[1].replace(/,/g, "");
+  const text = formulaSafe(s);
   // Quote anything containing a comma, quote or newline.
-  if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
-  return s;
+  if (/[",\n\r]/.test(text)) return `"${text.replace(/"/g, '""')}"`;
+  return text;
 }
 
 function safeName(name: string): string {
@@ -38,4 +43,5 @@ export function exportTableToExcel(filename: string, head: string[], rows: (stri
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
+  noteExport(filename, "excel", rows.length);
 }
