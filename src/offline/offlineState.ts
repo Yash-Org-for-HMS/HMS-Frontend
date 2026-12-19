@@ -49,11 +49,19 @@ export function useOfflineState(): OfflineState {
   return useSyncExternalStore(subscribeOffline, getOfflineState, getOfflineState);
 }
 
-/** The request failed for want of a network (no answer at all, or the gateway said the server is unreachable). */
+/**
+ * The request failed for want of a network: no answer at all, or the gateway
+ * (nginx, Caddy) said the server is unreachable. A 502/503/504 that our own API
+ * wrote (its error body: status "error" + statusCode) is NOT one: the server is
+ * up and is passing on a refusal, e.g. "ABDM is not answering right now", which
+ * the screen must show as it is instead of going offline.
+ */
 export function isNetworkFailure(err: unknown): boolean {
-  const e = err as { response?: { status?: number }; code?: string; message?: string } | null;
+  const e = err as { response?: { status?: number; data?: unknown }; code?: string; message?: string } | null;
   if (!e) return false;
   if (!e.response) return e.code !== "ERR_CANCELED";
+  const body = e.response.data as { status?: unknown; statusCode?: unknown } | null | undefined;
+  if (body && typeof body === "object" && body.status === "error" && typeof body.statusCode === "number") return false;
   return [502, 503, 504].includes(e.response.status ?? 0);
 }
 
