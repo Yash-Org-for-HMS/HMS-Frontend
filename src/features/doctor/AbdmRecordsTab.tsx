@@ -237,10 +237,27 @@ function lineFor(r: any): string | null {
 }
 const plain = (div: unknown) => (typeof div === "string" ? div.replace(/<br\s*\/?>/g, "\n").replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").trim() : "");
 
+/**
+ * Files come from another facility: only a PDF or a plain image opens here.
+ * Anything else (an HTML page, an SVG that can carry script) is saved as a
+ * download of unknown type, so it can never run inside Dolphin's address.
+ */
+const SAFE_TO_OPEN = ["application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp"];
+
 function openAttachment(att: any) {
   const bytes = Uint8Array.from(atob(att.data), (c) => c.charCodeAt(0));
-  const url = URL.createObjectURL(new Blob([bytes], { type: att.contentType || "application/octet-stream" }));
-  window.open(url, "_blank", "noopener");
+  const type = String(att.contentType ?? "").split(";")[0]!.trim().toLowerCase();
+  if (SAFE_TO_OPEN.includes(type)) {
+    const url = URL.createObjectURL(new Blob([bytes], { type }));
+    window.open(url, "_blank", "noopener");
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    return;
+  }
+  const url = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = String(att.title ?? "record-file").replace(/[^\w. -]/g, "_").slice(0, 80) || "record-file";
+  a.click();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
