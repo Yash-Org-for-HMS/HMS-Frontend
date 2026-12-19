@@ -31,6 +31,8 @@ describe("what keeps working without the network", () => {
     // Our own API passing on a refusal (ABDM down, a service not set up): the server is up.
     expect(isNetworkFailure({ response: { status: 502, data: { status: "error", statusCode: 502, message: "ABDM is not answering" } } })).toBe(false);
     expect(isNetworkFailure({ response: { status: 503, data: { status: "error", statusCode: 503 } } })).toBe(false);
+    // ...but its database hiccup is: the same save will go through, so it is queued.
+    expect(isNetworkFailure({ response: { status: 503, data: { status: "error", statusCode: 503, transient: true, message: "The server is busy - nothing was saved." } } })).toBe(true);
     expect(isNetworkFailure({ response: { status: 503, data: { success: false, message: "AI assistant is not configured on this server." } } })).toBe(false);
     expect(isNetworkFailure({ response: { status: 400 } })).toBe(false);
     expect(isNetworkFailure({ code: "ERR_CANCELED" })).toBe(false);
