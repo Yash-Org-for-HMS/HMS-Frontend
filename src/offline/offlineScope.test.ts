@@ -27,6 +27,10 @@ describe("what keeps working without the network", () => {
   it("tells a missing network from a refusal", () => {
     expect(isNetworkFailure({ code: "ERR_NETWORK" })).toBe(true);
     expect(isNetworkFailure({ response: { status: 503 } })).toBe(true);
+    expect(isNetworkFailure({ response: { status: 502, data: "<html>Bad Gateway</html>" } })).toBe(true);
+    // Our own API passing on a refusal (ABDM down, a service not set up): the server is up.
+    expect(isNetworkFailure({ response: { status: 502, data: { status: "error", statusCode: 502, message: "ABDM is not answering" } } })).toBe(false);
+    expect(isNetworkFailure({ response: { status: 503, data: { status: "error", statusCode: 503 } } })).toBe(false);
     expect(isNetworkFailure({ response: { status: 400 } })).toBe(false);
     expect(isNetworkFailure({ code: "ERR_CANCELED" })).toBe(false);
   });

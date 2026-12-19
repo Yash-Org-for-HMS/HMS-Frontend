@@ -50,7 +50,8 @@ interface HiuRecordRow { recordId: string; title: string; facility: string | nul
 
 const day = (v: string | null | undefined) => (v ? new Date(v).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "-");
 const dayTime = (v: string | null | undefined) => (v ? new Date(v).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "-");
-const isoDay = (d: Date) => d.toISOString().slice(0, 10);
+/** YYYY-MM-DD of the local day (not UTC: before 05:30 in India that is still yesterday). */
+const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 function StatusChip({ status }: { status: string }) {
   const s = STATUS[status] ?? { label: status, color: NEUTRAL.muted };
