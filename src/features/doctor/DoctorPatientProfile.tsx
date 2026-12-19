@@ -35,6 +35,7 @@ import type { AdmissionRow } from "@/features/ipd/ipd.types";
 import { typeScale } from "@/styles/typography";
 import SoapNotes from "@/components/doctor/SoapNotes";
 import { apiErrorText } from "@/utils/apiError";
+import AbdmRecordsTab from "./AbdmRecordsTab";
 
 const DOCTOR_BLUE = BRAND.action;
 
@@ -324,11 +325,13 @@ export default function DoctorPatientProfile() {
             <Tab icon={<TimelineRounded fontSize="small" />} iconPosition="start" label="Clinical Record" />
             <Tab icon={<HistoryRounded fontSize="small" />} iconPosition="start" label={`Consultations${history.length ? ` (${history.length})` : ""}`} />
             <Tab icon={<FolderSharedRounded fontSize="small" />} iconPosition="start" label="Documents" />
+            <Tab icon={<LocalHospitalRounded fontSize="small" />} iconPosition="start" label="Other hospitals (ABDM)" />
           </Tabs>
           <Box sx={{ p: 2.5, maxHeight: 620, overflowY: "auto" }}>
             {mainTab === 0 && <ClinicalTimeline patientId={id!} />}
             {mainTab === 1 && <ConsultationHistoryBody history={history} loading={historyQ.isLoading} />}
             {mainTab === 2 && <ClinicalDocuments patientId={id!} bare />}
+            {mainTab === 3 && <AbdmRecordsTab patientId={id!} />}
           </Box>
         </Paper>
       </Box>
