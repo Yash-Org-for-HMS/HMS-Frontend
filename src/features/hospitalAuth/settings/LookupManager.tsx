@@ -23,6 +23,9 @@ import {
   DialogContent,
   DialogActions,
   Tooltip,
+  Checkbox,
+  FormControlLabel,
+  Typography,
 } from "@mui/material";
 import { AddRounded, EditRounded, PowerSettingsNewRounded } from "@mui/icons-material";
 import { axiosInstance } from "@/api/axios";
@@ -50,7 +53,14 @@ const LOOKUP_CONFIGS: Record<string, any> = {
     idField: "documentTypeId",
     columns: [
       { field: "typeCode", label: "Type Code" },
-      { field: "typeName", label: "Type Name" }
+      { field: "typeName", label: "Type Name" },
+      // ABDM: only clinical papers may go to the patient's ABHA. Never ID proofs (Aadhaar, PAN).
+      {
+        field: "abdmShare",
+        label: "Share with ABDM",
+        type: "boolean",
+        help: "Documents of this type (lab reports, old discharge papers) are offered to the patient's ABHA. Never tick it for ID proofs such as Aadhaar or PAN.",
+      },
     ],
   },
   surgeryGrade: {
@@ -241,7 +251,7 @@ export default function LookupManager() {
                   <TableRow key={item[config.idField]} hover sx={{ "&:last-child td, &:last-child th": { border: 0 } }}>
                     {config.columns.map((col: any) => (
                       <TableCell key={col.field} sx={{ color: "text.primary", borderBottom: "1px solid", borderColor: "divider" }}>
-                        {item[col.field]}
+                        {col.type === "boolean" ? (item[col.field] ? "Yes" : "No") : item[col.field]}
                       </TableCell>
                     ))}
                     <TableCell sx={{ borderBottom: "1px solid", borderColor: "divider" }}>
@@ -292,7 +302,15 @@ export default function LookupManager() {
         </DialogTitle>
         <DialogContent>
           <Box sx={{ mt: 1 }}>
-            {config.columns.map((col: any) => (
+            {config.columns.map((col: any) => col.type === "boolean" ? (
+              <Box key={col.field} sx={{ mb: 2 }}>
+                <FormControlLabel
+                  control={<Checkbox checked={!!formData[col.field]} onChange={(e) => setFormData({ ...formData, [col.field]: e.target.checked })} />}
+                  label={col.label}
+                />
+                {col.help && <Typography variant="caption" color="text.secondary" sx={{ display: "block", ml: 4 }}>{col.help}</Typography>}
+              </Box>
+            ) : (
               <TextField
                 key={col.field}
                 fullWidth
