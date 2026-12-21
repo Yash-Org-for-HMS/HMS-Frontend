@@ -14,7 +14,7 @@ import { getApiErrorMessage } from "@/utils/apiError";
 import { useToast } from "@/providers/ToastContext";
 
 const ACCENT = "#10b981";
-type Param = { parameterTestId?: string | null; name: string; unit: string; normalRange: string };
+type Param = { parameterTestId?: string | null; name: string; unit: string; normalRange: string; loincCode: string };
 
 // Define the clinical structure of a SOC Lab-test charge: a single test (unit +
 // reference range) or a profile/panel (parameters, each with unit + range). The
@@ -24,6 +24,7 @@ export default function LabStructureDialog({ chargeItemId, itemName, onClose }: 
   const [isProfile, setIsProfile] = useState(false);
   const [unit, setUnit] = useState("");
   const [normalRange, setNormalRange] = useState("");
+  const [loincCode, setLoincCode] = useState("");
   const [params, setParams] = useState<Param[]>([]);
   const [saving, setSaving] = useState(false);
 
@@ -34,12 +35,13 @@ export default function LabStructureDialog({ chargeItemId, itemName, onClose }: 
       setIsProfile(!!d.isProfile);
       setUnit(d.unit ?? "");
       setNormalRange(d.normalRange ?? "");
-      setParams((d.parameters ?? []).map((p: any) => ({ parameterTestId: p.parameterTestId, name: p.name ?? "", unit: p.unit ?? "", normalRange: p.normalRange ?? "" })));
+      setLoincCode(d.loincCode ?? "");
+      setParams((d.parameters ?? []).map((p: any) => ({ parameterTestId: p.parameterTestId, name: p.name ?? "", unit: p.unit ?? "", normalRange: p.normalRange ?? "", loincCode: p.loincCode ?? "" })));
       return d;
     },
   });
 
-  const addParam = () => setParams((p) => [...p, { name: "", unit: "", normalRange: "" }]);
+  const addParam = () => setParams((p) => [...p, { name: "", unit: "", normalRange: "", loincCode: "" }]);
   const setParam = (i: number, k: keyof Param, v: string) => setParams((p) => p.map((r, ri) => (ri === i ? { ...r, [k]: v } : r)));
   const removeParam = (i: number) => setParams((p) => p.filter((_, ri) => ri !== i));
 
@@ -54,8 +56,9 @@ export default function LabStructureDialog({ chargeItemId, itemName, onClose }: 
         isProfile,
         unit: unit.trim() || undefined,
         normalRange: normalRange.trim() || undefined,
+        loincCode: !isProfile && loincCode.trim() ? loincCode.trim() : undefined,
         parameters: isProfile
-          ? clean.map((p) => ({ parameterTestId: p.parameterTestId || undefined, name: p.name.trim(), unit: p.unit.trim() || undefined, normalRange: p.normalRange.trim() || undefined }))
+          ? clean.map((p) => ({ parameterTestId: p.parameterTestId || undefined, name: p.name.trim(), unit: p.unit.trim() || undefined, normalRange: p.normalRange.trim() || undefined, loincCode: p.loincCode.trim() || undefined }))
           : [],
       });
       toast.success("Lab structure saved");
@@ -68,7 +71,7 @@ export default function LabStructureDialog({ chargeItemId, itemName, onClose }: 
   };
 
   return (
-    <Dialog open onClose={saving ? undefined : onClose} maxWidth="sm" fullWidth
+    <Dialog open onClose={saving ? undefined : onClose} maxWidth="md" fullWidth
       PaperProps={{ sx: { borderRadius: 3, overflow: "hidden" } }}>
       {/* Header */}
       <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, p: 2.25, borderBottom: "1px solid", borderColor: "divider" }}>
@@ -114,6 +117,10 @@ export default function LabStructureDialog({ chargeItemId, itemName, onClose }: 
                   <TextField label="Unit (optional)" value={unit} onChange={(e) => setUnit(e.target.value)} fullWidth placeholder="e.g. g/dL" />
                   <TextField label="Reference range (optional)" value={normalRange} onChange={(e) => setNormalRange(e.target.value)} fullWidth placeholder="e.g. 13–17" />
                 </Box>
+                <TextField
+                  label="LOINC code (optional)" value={loincCode} onChange={(e) => setLoincCode(e.target.value)} placeholder="e.g. 718-7"
+                  helperText="The standard code for this test. Sent with results shared through ABDM, so other hospitals' software reads the test the same way."
+                />
                 {/* Live preview of how a technician will enter the result */}
                 <Box sx={{ mt: "auto", p: 1.75, borderRadius: 2, bgcolor: alpha(ACCENT, 0.05), border: `1px dashed ${alpha(ACCENT, 0.35)}` }}>
                   <Typography variant="overline" sx={{ color: "text.secondary", letterSpacing: 0.5 }}>Result entry preview</Typography>
@@ -153,6 +160,7 @@ export default function LabStructureDialog({ chargeItemId, itemName, onClose }: 
                       <Typography variant="caption" sx={{ flex: 2, fontWeight: 700 }}>Parameter name</Typography>
                       <Typography variant="caption" sx={{ flex: 1, fontWeight: 700 }}>Unit</Typography>
                       <Typography variant="caption" sx={{ flex: 1.5, fontWeight: 700 }}>Reference range</Typography>
+                      <Typography variant="caption" sx={{ flex: 1, fontWeight: 700 }}>LOINC (optional)</Typography>
                       <Box sx={{ width: 32 }} />
                     </Box>
                     <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto", pr: 0.5 }}>
@@ -162,6 +170,7 @@ export default function LabStructureDialog({ chargeItemId, itemName, onClose }: 
                           <TextField size="small" placeholder="e.g. Hemoglobin" value={p.name} onChange={(e) => setParam(i, "name", e.target.value)} sx={{ flex: 2 }} />
                           <TextField size="small" placeholder="g/dL" value={p.unit} onChange={(e) => setParam(i, "unit", e.target.value)} sx={{ flex: 1 }} />
                           <TextField size="small" placeholder="13–17" value={p.normalRange} onChange={(e) => setParam(i, "normalRange", e.target.value)} sx={{ flex: 1.5 }} />
+                          <TextField size="small" placeholder="718-7" value={p.loincCode} onChange={(e) => setParam(i, "loincCode", e.target.value)} sx={{ flex: 1 }} />
                           <Tooltip title="Remove parameter">
                             <IconButton size="small" onClick={() => removeParam(i)} sx={{ width: 32 }}><DeleteOutlineRounded fontSize="small" sx={{ color: "error.main" }} /></IconButton>
                           </Tooltip>
