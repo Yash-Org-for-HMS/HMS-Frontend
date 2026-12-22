@@ -1,9 +1,9 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
-  Box, List, ListItem, ListItemButton, ListItemIcon, ListItemText, Typography, Badge,
+  Box, Collapse, List, ListItem, ListItemButton, ListItemIcon, ListItemText, Typography, Badge,
 } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material";
-import { LockRounded } from "@mui/icons-material";
+import { LockRounded, ExpandMoreRounded } from "@mui/icons-material";
 import { SEMANTIC, NEUTRAL, alpha, BRAND } from "@/styles/accents";
 import { isNavItemActive } from "./navActive";
 import ScrollFade from "./ScrollFade";
@@ -20,7 +20,21 @@ export interface SidebarNavItem {
   badge?: number;
   /** Module this entry belongs to - locked when the tenant lacks it. */
   module?: string;
+  /**
+   * Pages listed under this entry, which then opens and closes instead of
+   * navigating (path is ignored). It opens by itself while one of them is current.
+   */
+  children?: SidebarNavChild[];
 }
+
+export interface SidebarNavChild {
+  text: string;
+  path: string;
+  module?: string;
+}
+
+const isOn = (currentPath: string, item: { path: string; alsoActiveFor?: string[] }) =>
+  isNavItemActive(currentPath, item.path) || !!item.alsoActiveFor?.some((p) => isNavItemActive(currentPath, p));
 
 /**
  * The panel sidebar's navigation list: section headings, active state, module
@@ -50,12 +64,23 @@ export default function SidebarNav({
   /** Extra styling for the <List> - panels differ only in padding. */
   sx?: SxProps<Theme>;
 }) {
+  // A group the user opened or closed stays that way; one they have not touched
+  // is open while it holds the current page.
+  const [chosen, setChosen] = useState<Record<string, boolean>>({});
+  const activeGroup = items.find((i) => i.children?.some((c) => isOn(currentPath, c)))?.text;
+  const isGroupOpen = (text: string) => chosen[text] ?? text === activeGroup;
+  const toggle = (text: string) => setChosen((prev) => ({ ...prev, [text]: !isGroupOpen(text) }));
+
   return (
     // ScrollFade owns the scrolling and the flex sizing; the List just draws.
     <ScrollFade>
       <List sx={{ px: 2, pt: 2, ...sx }}>
       {items.map((item, idx, arr) => {
-        const isActive = isNavItemActive(currentPath, item.path) || !!item.alsoActiveFor?.some((p) => isNavItemActive(currentPath, p));
+        const group = !!item.children?.length;
+        const isOpen = group && isGroupOpen(item.text);
+        // A group is never the current page itself; holding it only tints the row.
+        const isActive = !group && isOn(currentPath, item);
+        const lit = isActive || (group && activeGroup === item.text);
         const locked = isLocked?.(item) ?? false;
         // First row of its section, not merely a change from the previous row -
         // so an entry listed away from its group cannot print the heading twice.
@@ -75,7 +100,8 @@ export default function SidebarNav({
             )}
             <ListItem disablePadding sx={{ mb: 0.5 }}>
               <ListItemButton
-                onClick={() => onNavigate(item.path)}
+                onClick={() => (group ? toggle(item.text) : onNavigate(item.path))}
+                aria-expanded={group ? isOpen : undefined}
                 sx={{
                   borderRadius: 2,
                   bgcolor: isActive ? alpha(BRAND.action, 0.08) : "transparent",
@@ -83,7 +109,7 @@ export default function SidebarNav({
                   transition: "background-color 0.15s ease",
                 }}
               >
-                <ListItemIcon sx={{ minWidth: 40, color: isActive ? BRAND.action : NEUTRAL.muted, opacity: locked ? 0.55 : 1 }}>
+                <ListItemIcon sx={{ minWidth: 40, color: lit ? BRAND.action : NEUTRAL.muted, opacity: locked ? 0.55 : 1 }}>
                   {/* Badge only where a panel supplies one; a zero renders nothing. */}
                   {item.badge ? (
                     <Badge badgeContent={locked ? 0 : item.badge} color="error" max={99} overlap="circular">
@@ -101,14 +127,48 @@ export default function SidebarNav({
                     // "medium" fell back to Regular there while Windows 11 drew it
                     // heavier, and the same sidebar looked thin on one machine and
                     // bold on the other. Semibold and Bold exist on both.
-                    fontWeight: isActive ? 700 : 600,
-                    color: isActive ? BRAND.action : NEUTRAL.muted,
+                    fontWeight: lit ? 700 : 600,
+                    color: lit ? BRAND.action : NEUTRAL.muted,
                     sx: { opacity: locked ? 0.6 : 1 },
                   }}
                 />
                 {locked && <LockRounded sx={{ fontSize: 15, color: SEMANTIC.warning, ml: 1, flexShrink: 0 }} />}
+                {group && (
+                  <ExpandMoreRounded
+                    sx={{ fontSize: 20, color: NEUTRAL.muted, ml: 1, flexShrink: 0, transition: "transform 0.15s ease", transform: isOpen ? "rotate(180deg)" : "none" }}
+                  />
+                )}
               </ListItemButton>
             </ListItem>
+            {group && (
+              <Collapse in={isOpen} timeout="auto" unmountOnExit>
+                <List disablePadding sx={{ ml: 3.25, pl: 1.25, mb: 0.5, borderLeft: "1px solid", borderColor: "divider" }}>
+                  {item.children!.map((child) => {
+                    const on = isOn(currentPath, child);
+                    const childLocked = isLocked?.({ ...child, icon: null, section: item.section }) ?? false;
+                    return (
+                      <ListItem key={child.path} disablePadding sx={{ mb: 0.25 }}>
+                        <ListItemButton
+                          onClick={() => onNavigate(child.path)}
+                          sx={{ borderRadius: 2, py: 0.6, bgcolor: on ? alpha(BRAND.action, 0.08) : "transparent", "&:hover": { bgcolor: "action.hover" } }}
+                        >
+                          <ListItemText
+                            primary={child.text}
+                            primaryTypographyProps={{
+                              fontSize: "0.84rem",
+                              fontWeight: on ? 700 : 600,
+                              color: on ? BRAND.action : NEUTRAL.muted,
+                              sx: { opacity: childLocked ? 0.6 : 1 },
+                            }}
+                          />
+                          {childLocked && <LockRounded sx={{ fontSize: 14, color: SEMANTIC.warning, ml: 1, flexShrink: 0 }} />}
+                        </ListItemButton>
+                      </ListItem>
+                    );
+                  })}
+                </List>
+              </Collapse>
+            )}
           </Box>
         );
       })}

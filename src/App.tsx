@@ -24,10 +24,6 @@ const StoreLayout = lazy(() => import("@/layouts/StoreLayout"));
 import AdminCommandPalette from "@/components/AdminCommandPalette";
 import PageSkeleton from "@/components/PageSkeleton";
 import ModuleGate from "@/components/ModuleGate";
-// People, wards & theatres, clinical lists: one page each, a tab per old page
-// (the pages inside stay lazy).
-import SetupGroup from "@/features/hospitalAuth/SetupGroup";
-import { PEOPLE, FACILITY, CLINICAL_LISTS } from "@/features/hospitalAuth/setupGroups";
 import Login from "@/features/Login";
 import HospitalLogin from "@/features/hospitalAuth/HospitalLogin";
 
@@ -62,24 +58,34 @@ const AdminReports = lazy(() => import("@/features/reports/AdminReports"));
 // Hospital Admin
 const HospitalChangePassword = lazy(() => import("@/features/hospitalAuth/HospitalChangePassword"));
 const HospitalDashboard = lazy(() => import("@/features/hospitalAuth/HospitalDashboard"));
-// Profile, settings, branches and modules - one page with a tab each.
-const HospitalSetup = lazy(() => import("@/features/hospitalAuth/HospitalSetup"));
+const HospitalProfile = lazy(() => import("@/features/hospitalAuth/HospitalProfile"));
+const HospitalSettings = lazy(() => import("@/features/hospitalAuth/HospitalSettings"));
+const BranchesPage = lazy(() => import("@/features/hospitalAuth/branches/BranchesPage"));
+const ModuleAccess = lazy(() => import("@/features/hospitalAuth/settings/ModuleAccess"));
 const BranchSettingsPage = lazy(() => import("@/features/hospitalAuth/branches/BranchSettingsPage"));
 const MySubscription = lazy(() => import("@/features/hospitalAuth/MySubscription"));
 const DepartmentsList = lazy(() => import("@/features/hospitalAuth/departments/DepartmentsList"));
 const DepartmentForm = lazy(() => import("@/features/hospitalAuth/departments/DepartmentForm"));
+const HospitalUsersList = lazy(() => import("@/features/hospitalAuth/users/UsersList"));
 const HospitalUserForm = lazy(() => import("@/features/hospitalAuth/users/UserForm"));
+const StaffDirectory = lazy(() => import("@/features/hospitalAuth/staff/StaffDirectory"));
+const Organogram = lazy(() => import("@/features/hospitalAuth/staff/Organogram"));
 const MyTeam = lazy(() => import("@/features/hospitalAuth/staff/MyTeam"));
 const SetupImport = lazy(() => import("@/features/hospitalAuth/settings/SetupImport"));
 const DoctorsList = lazy(() => import("@/features/hospitalAuth/doctors/DoctorsList"));
 const DoctorForm = lazy(() => import("@/features/hospitalAuth/doctors/DoctorForm"));
 const DoctorSchedule = lazy(() => import("@/features/hospitalAuth/doctors/DoctorSchedule"));
 const DoctorLeaves = lazy(() => import("@/features/hospitalAuth/doctors/DoctorLeaves"));
+const LookupManager = lazy(() => import("@/features/hospitalAuth/settings/LookupManager"));
+const FacilitySetup = lazy(() => import("@/features/hospitalAuth/settings/FacilitySetup"));
+const WardChartSettings = lazy(() => import("@/features/hospitalAuth/settings/WardChartSettings"));
 const TreatmentChart = lazy(() => import("@/features/ipd/TreatmentChart"));
+const VaccineCatalog = lazy(() => import("@/features/hospitalAuth/settings/VaccineCatalog"));
 const StoreRoomPage = lazy(() => import("@/features/storeRoom/StoreRoomPage"));
 const StoreRequestsPage = lazy(() => import("@/features/storeRoom/StoreRequestsPage"));
 const ScheduleOfCharges = lazy(() => import("@/features/hospitalAuth/settings/ScheduleOfCharges"));
 const PriceBook = lazy(() => import("@/features/hospitalAuth/settings/PriceBook"));
+const FormTemplatesList = lazy(() => import("@/features/hospitalAuth/formBuilder/FormTemplatesList"));
 const RefundApprovals = lazy(() => import("@/features/billing/RefundApprovals"));
 const FormBuilder = lazy(() => import("@/features/hospitalAuth/formBuilder/FormBuilder"));
 const AuditLogs = lazy(() => import("@/features/hospitalAuth/settings/AuditLogs"));
@@ -315,17 +321,17 @@ function App() {
             <Route path="/hospital/announcements" element={el(Announcements)} />
             <Route path="/hospital/my-team" element={el(MyTeam)} />
             <Route path="/hospital/dashboard" element={el(HospitalDashboard)} />
-            <Route path="/hospital/profile" element={el(HospitalSetup)} />
-            <Route path="/hospital/settings" element={el(HospitalSetup)} />
-            <Route path="/hospital/branches" element={el(HospitalSetup)} />
+            <Route path="/hospital/profile" element={el(HospitalProfile)} />
+            <Route path="/hospital/settings" element={el(HospitalSettings)} />
+            <Route path="/hospital/branches" element={el(BranchesPage)} />
             <Route path="/hospital/branch-settings" element={el(BranchSettingsPage)} />
             <Route path="/hospital/subscription" element={el(MySubscription)} />
             <Route path="/hospital/departments" element={el(DepartmentsList)} />
             <Route path="/hospital/departments/new" element={el(DepartmentForm)} />
             <Route path="/hospital/departments/:id/edit" element={el(DepartmentForm)} />
-            <Route path="/hospital/users" element={elp(SetupGroup, { group: PEOPLE })} />
-            <Route path="/hospital/staff" element={elp(SetupGroup, { group: PEOPLE })} />
-            <Route path="/hospital/organogram" element={elp(SetupGroup, { group: PEOPLE })} />
+            <Route path="/hospital/users" element={el(HospitalUsersList)} />
+            <Route path="/hospital/staff" element={el(StaffDirectory)} />
+            <Route path="/hospital/organogram" element={el(Organogram)} />
             {/* Role Management and the Permission Matrix are removed. Staff &
                 Users is where a role is actually assigned, so it is the honest
                 destination for anyone who still has these bookmarked. */}
@@ -370,7 +376,7 @@ function App() {
             <Route path="/hospital/claims/reports" element={el(ClaimReports)} />
             <Route path="/hospital/claims/:id" element={el(ClaimDetail)} />
             <Route path="/hospital/nurse-reports" element={el(NurseReports)} />
-            <Route path="/hospital/module-access" element={el(HospitalSetup)} />
+            <Route path="/hospital/module-access" element={el(ModuleAccess)} />
             <Route path="/hospital/setup-import" element={el(SetupImport)} />
             <Route path="/hospital/doctors" element={el(DoctorsList)} />
 
@@ -379,17 +385,17 @@ function App() {
             <Route path="/hospital/doctors/:id/edit" element={el(DoctorForm)} />
             <Route path="/hospital/doctors/:id/schedule" element={el(DoctorSchedule)} />
             <Route path="/hospital/doctors/:id/leaves" element={el(DoctorLeaves)} />
-            <Route path="/hospital/lookups" element={elp(SetupGroup, { group: CLINICAL_LISTS })} />
-            <Route path="/hospital/facility-setup" element={elp(SetupGroup, { group: FACILITY })} />
-            <Route path="/hospital/theatres" element={elp(SetupGroup, { group: FACILITY })} />
-            <Route path="/hospital/ward-chart" element={elp(SetupGroup, { group: CLINICAL_LISTS })} />
-            <Route path="/hospital/vaccines" element={elp(SetupGroup, { group: CLINICAL_LISTS })} />
+            <Route path="/hospital/lookups" element={el(LookupManager)} />
+            <Route path="/hospital/facility-setup" element={elGated(FacilitySetup, "IPD", "Ward & Bed Setup")} />
+            <Route path="/hospital/theatres" element={elGated(TheatreBoard, "IPD", "Operating Theatres", { manage: true })} />
+            <Route path="/hospital/ward-chart" element={elGated(WardChartSettings, "IPD", "Ward Chart Settings")} />
+            <Route path="/hospital/vaccines" element={el(VaccineCatalog)} />
             <Route path="/hospital/insurance" element={el(InsurancePayersPage)} />
             <Route path="/hospital/store-room" element={el(StoreRoomPage)} />
             <Route path="/hospital/soc" element={el(ScheduleOfCharges)} />
             <Route path="/hospital/price-book" element={el(PriceBook)} />
-            <Route path="/hospital/medicines" element={elp(SetupGroup, { group: CLINICAL_LISTS })} />
-            <Route path="/hospital/form-builder" element={elp(SetupGroup, { group: CLINICAL_LISTS })} />
+            <Route path="/hospital/medicines" element={elGated(MedicineCatalog, "Pharmacy", "Medicine Catalog")} />
+            <Route path="/hospital/form-builder" element={el(FormTemplatesList)} />
             <Route path="/hospital/form-builder/new" element={el(FormBuilder)} />
             <Route path="/hospital/form-builder/:id/edit" element={el(FormBuilder)} />
             <Route path="/hospital/audit-logs" element={el(AuditLogs)} />
