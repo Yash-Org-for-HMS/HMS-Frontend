@@ -19,6 +19,7 @@ import RoomRentView from "./priceBook/RoomRentView";
 import DoctorFeesView from "./priceBook/DoctorFeesView";
 import MedicinesView from "./priceBook/MedicinesView";
 import VaccinesView from "./priceBook/VaccinesView";
+import RateCardView from "./priceBook/RateCardView";
 import ExcelDialog from "./priceBook/ExcelDialog";
 import CategoryGstDialog from "./priceBook/CategoryGstDialog";
 import PriceBookNav, { type NavGroup } from "./priceBook/PriceBookNav";
@@ -45,21 +46,25 @@ const head = HEAD;
 const DOCTORS_ID = PRICE_BOOK_VIEW.doctors;
 const MEDICINES_ID = PRICE_BOOK_VIEW.medicines;
 const VACCINES_ID = PRICE_BOOK_VIEW.vaccines;
+const RATE_CARDS_ID = PRICE_BOOK_VIEW.rateCards;
 const OWN_VIEWS: Record<string, { name: string; hint: (branch: string) => string }> = {
   [ROOM_RENT_ID]: { name: "Room rent & nursing", hint: () => "Per day, per room class. New rates start from a date you pick." },
   [DOCTORS_ID]: { name: "Doctor fees", hint: (b) => (b ? `Grey = the doctor's own fee. Type one only where ${b} charges differently.` : "OPD consultation and IPD ward-visit fee of each doctor.") },
   [MEDICINES_ID]: { name: "Medicines", hint: () => "The MRP already includes GST. Same price at every branch." },
   [VACCINES_ID]: { name: "Vaccines", hint: () => "Your own vaccines. Government schedule vaccines are always free." },
+  [RATE_CARDS_ID]: { name: "Insurer rate cards", hint: () => "One insurer's prices for every charge and room class, like their printed card. Used for insured stays." },
 };
 
 /** Charges grouped by their parent category, with rooms, doctors, medicines and vaccines around them. */
-function navGroups(cats: Category[]): NavGroup[] {
+function navGroups(cats: Category[], withRateCards: boolean): NavGroup[] {
   const kids = new Map<string, Category[]>();
   for (const c of cats) if (c.parentId) kids.set(c.parentId, [...(kids.get(c.parentId) ?? []), c]);
   const priced = (c: Category) => c.isActive && (c._count?.items ?? 0) > 0;
   const under = (c: Category): Category[] => (kids.get(c.chargeCategoryId) ?? []).flatMap((k) => [...(priced(k) ? [k] : []), ...under(k)]);
   const item = (c: Category) => ({ key: c.chargeCategoryId, label: c.categoryName, count: c._count?.items });
   const groups: NavGroup[] = [{ heading: "Rooms & doctors", items: [{ key: ROOM_RENT_ID, label: "Room rent & nursing" }, { key: DOCTORS_ID, label: "Doctor fees" }] }];
+  // A whole insurer card at once (hospital admin: list prices are group-wide).
+  if (withRateCards) groups.push({ heading: "Insurers", items: [{ key: RATE_CARDS_ID, label: "Insurer rate cards" }] });
   const loose: Category[] = [];
   const known = new Set(cats.map((c) => c.chargeCategoryId));
   for (const top of cats.filter((c) => c.isActive && (!c.parentId || !known.has(c.parentId)))) {
@@ -109,7 +114,7 @@ export default function PriceBook() {
     queryKey: ["price-book-categories"],
     queryFn: async () => (await axiosInstance.get("/hospital/soc/categories")).data.data,
   });
-  const groups = useMemo(() => navGroups(categories), [categories]);
+  const groups = useMemo(() => navGroups(categories, isOrgAdmin), [categories, isOrgAdmin]);
   const known = !!catId && groups.some((g) => g.items.some((i) => i.key === catId));
   const activeCat = (known ? catId : null) ?? groups.find((g) => g.items.some((i) => !OWN_VIEWS[i.key]))?.items[0]?.key ?? ROOM_RENT_ID;
   const ownView = OWN_VIEWS[activeCat] ? activeCat : null;
@@ -149,7 +154,7 @@ export default function PriceBook() {
   const activeCategory = ownView ? undefined : categories.find((c) => c.chargeCategoryId === activeCat);
   const catName = ownView ? OWN_VIEWS[ownView].name : activeCategory?.categoryName ?? "";
   // Medicines and vaccines have one price for every branch.
-  const sameEverywhere = ownView === MEDICINES_ID || ownView === VACCINES_ID;
+  const sameEverywhere = ownView === MEDICINES_ID || ownView === VACCINES_ID || ownView === RATE_CARDS_ID;
 
   return (
     <Box>
@@ -205,6 +210,8 @@ export default function PriceBook() {
             <MedicinesView search={search} onDirty={onChildDirty} />
           ) : ownView === VACCINES_ID ? (
             <VaccinesView search={search} onDirty={onChildDirty} />
+          ) : ownView === RATE_CARDS_ID ? (
+            <RateCardView search={search} onDirty={onChildDirty} />
           ) : (
             <>
               <TableContainer sx={SCROLL_AREA}>
