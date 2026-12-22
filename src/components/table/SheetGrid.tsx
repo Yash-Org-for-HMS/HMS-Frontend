@@ -28,21 +28,23 @@ const ROW_H = 34;
 const HEAD_H = 38;
 const OVERSCAN = 8;
 
-export default function SheetGrid<R>({ columns, rows, value, placeholder, changed, invalid, onChange, height, emptyText }: {
+export default function SheetGrid<R>({ columns, rows, value, placeholder, changed, invalid, onChange, height, emptyText, grow }: {
   columns: SheetColumn[];
   rows: R[];
   /** The text a cell shows (with unsaved changes applied). */
-  value: (row: R, col: string) => string;
+  value: (row: R, col: string, index: number) => string;
   /** Grey text shown in an empty cell: what applies when it stays empty. */
-  placeholder?: (row: R, col: string) => string;
+  placeholder?: (row: R, col: string, index: number) => string;
   /** Unsaved change: tinted. */
-  changed?: (row: R, col: string) => boolean;
+  changed?: (row: R, col: string, index: number) => boolean;
   /** Not acceptable as typed: red. */
-  invalid?: (row: R, col: string) => boolean;
+  invalid?: (row: R, col: string, index: number) => boolean;
   onChange: (changes: SheetChange[]) => void;
   /** Height of the grid area (rows scroll inside it). */
   height: number | string;
   emptyText?: string;
+  /** A paste may run past the last row: the changes name rows that do not exist yet, for the caller to add. */
+  grow?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
@@ -89,7 +91,7 @@ export default function SheetGrid<R>({ columns, rows, value, placeholder, change
   const focusGrid = () => box.current?.focus({ preventScroll: true });
   const commit = (text: string) => {
     const row = rows[atR];
-    if (row !== undefined && text !== value(row, columns[at.c].key)) onChange([{ row: atR, col: columns[at.c].key, value: text }]);
+    if (row !== undefined && text !== value(row, columns[at.c].key, atR)) onChange([{ row: atR, col: columns[at.c].key, value: text }]);
     setEditing(null);
   };
 
@@ -100,9 +102,9 @@ export default function SheetGrid<R>({ columns, rows, value, placeholder, change
     else if (e.key === "ArrowUp") { e.preventDefault(); move(-1, 0); }
     else if (e.key === "ArrowRight" || (e.key === "Tab" && !e.shiftKey)) { e.preventDefault(); move(0, 1); }
     else if (e.key === "ArrowLeft" || (e.key === "Tab" && e.shiftKey)) { e.preventDefault(); move(0, -1); }
-    else if (e.key === "F2" && col?.editable) { e.preventDefault(); setEditing(value(rows[atR], col.key)); }
+    else if (e.key === "F2" && col?.editable) { e.preventDefault(); setEditing(value(rows[atR], col.key, atR)); }
     else if ((e.key === "Delete" || e.key === "Backspace") && col?.editable) { e.preventDefault(); onChange([{ row: atR, col: col.key, value: "" }]); }
-    else if (e.key === "c" && (e.ctrlKey || e.metaKey) && col) { navigator.clipboard?.writeText(value(rows[atR], col.key)).catch(() => undefined); }
+    else if (e.key === "c" && (e.ctrlKey || e.metaKey) && col) { navigator.clipboard?.writeText(value(rows[atR], col.key, atR)).catch(() => undefined); }
     else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && col?.editable) { e.preventDefault(); setEditing(e.key); }
   };
 
@@ -119,7 +121,7 @@ export default function SheetGrid<R>({ columns, rows, value, placeholder, change
     const out: SheetChange[] = [];
     lines.forEach((line, i) => {
       const r = atR + i;
-      if (r >= rows.length) return;
+      if (r >= rows.length && !grow) return;
       line.split("\t").forEach((cell, j) => {
         const c = editable[start + j];
         if (c !== undefined) out.push({ row: r, col: columns[c].key, value: cell.trim() });
@@ -156,11 +158,11 @@ export default function SheetGrid<R>({ columns, rows, value, placeholder, change
               <Box key={r} role="row" sx={{ display: "grid", gridTemplateColumns: template, height: ROW_H, position: "absolute", top: r * ROW_H, left: 0, right: 0, borderBottom: "1px solid", borderColor: "divider" }}>
                 {columns.map((c, ci) => {
                   const isAt = atR === r && at.c === ci;
-                  const v = value(row, c.key);
-                  const bad = c.editable && invalid?.(row, c.key);
-                  const dirty = c.editable && changed?.(row, c.key);
+                  const v = value(row, c.key, r);
+                  const bad = invalid?.(row, c.key, r);
+                  const dirty = changed?.(row, c.key, r);
                   return (
-                    <Box key={c.key} role="gridcell" aria-selected={isAt}
+                    <Box key={c.key} role="gridcell" aria-selected={isAt} title={v.length > 24 ? v : undefined}
                       onMouseDown={(e) => { if (editing === null || !isAt) { e.preventDefault(); if (editing !== null) commitFromInput(); setAt({ r, c: ci }); focusGrid(); } }}
                       onDoubleClick={() => { if (c.editable) setEditing(v); }}
                       sx={{
@@ -183,7 +185,7 @@ export default function SheetGrid<R>({ columns, rows, value, placeholder, change
                           }}
                           style={{ width: "100%", border: 0, outline: 0, background: "transparent", font: "inherit", textAlign: c.align === "right" ? "right" : "left", padding: 0 }} />
                       ) : v !== "" ? v : (
-                        <Box component="span" sx={{ color: "text.disabled" }}>{placeholder?.(row, c.key) ?? ""}</Box>
+                        <Box component="span" sx={{ color: "text.disabled" }}>{placeholder?.(row, c.key, r) ?? ""}</Box>
                       )}
                     </Box>
                   );

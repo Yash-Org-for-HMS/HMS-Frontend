@@ -1,4 +1,3 @@
-import { formulaSafe, noteExport } from "@/utils/exportAudit";
 import { useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -16,6 +15,7 @@ import DetailSkeleton from "@/components/skeletons/DetailSkeleton";
 import { useToast } from "@/providers/ToastContext";
 import { useConfirm } from "@/providers/ConfirmContext";
 import { getApiErrorMessage, apiErrorText } from "@/utils/apiError";
+import { NewLoginsPanel, type NewLogin } from "./setup/NewLogins";
 
 interface SheetInfo {
   key: string;
@@ -30,7 +30,6 @@ interface SheetInfo {
 
 type RowStatus = "add" | "skip" | "error" | "pending";
 interface RowResult { row: number; label: string; status: RowStatus; messages: string[]; details?: string }
-interface NewLogin { name: string; email: string | null; loginId?: string | null; temporaryPassword: string }
 interface ImportResult { sheet: string; applied: boolean; counts: Record<RowStatus, number>; rows: RowResult[]; logins: NewLogin[] }
 /** One sheet of the uploaded workbook, as the server judged it (nothing saved). */
 interface SheetCheck {
@@ -71,14 +70,6 @@ const STATUS: Record<RowStatus, { label: string; color: "success" | "default" | 
   error: { label: "Fix in sheet", color: "error" },
   pending: { label: "Waiting", color: "warning" },
 };
-
-/** The logins as a CSV file the admin keeps: the passwords are never shown again. */
-function downloadLogins(logins: NewLogin[]) {
-  const cell = (s: string) => `"${formulaSafe(s).replace(/"/g, '""')}"`;
-  const csv = ["Name,Login ID,Login email,Temporary password", ...logins.map((l) => [l.name, l.loginId ?? "", l.email ?? "", l.temporaryPassword].map(cell).join(","))].join("\r\n");
-  saveBlob(new Blob([csv], { type: "text/csv" }), "dolphin-new-logins.csv");
-  noteExport("New logins with temporary passwords", "csv", logins.length);
-}
 
 function saveBlob(blob: Blob, name: string) {
   const a = document.createElement("a");
@@ -279,26 +270,7 @@ export default function SetupImport() {
         </Collapse>
       </Paper>
 
-      {logins.length > 0 && (
-        <Paper sx={{ p: 3, mb: 3, borderRadius: 2, border: "1px solid", borderColor: "warning.main", backgroundImage: "none" }}>
-          <Stack direction="row" spacing={2} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mb: 1.5 }}>
-            <Typography sx={{ fontWeight: 700 }}>{logins.length} new logins</Typography>
-            <Box sx={{ flex: 1 }} />
-            <Button variant="contained" startIcon={<DownloadRounded />} onClick={() => downloadLogins(logins)} sx={{ textTransform: "none" }}>Download as CSV</Button>
-          </Stack>
-          <Alert severity="warning" sx={{ mb: 2 }}>These temporary passwords are shown only now. Download them before leaving this page; each person sets their own password at first sign-in.</Alert>
-          <TableContainer sx={{ maxHeight: 320 }}>
-            <Table size="small" stickyHeader>
-              <TableHead><TableRow><TableCell>Name</TableCell><TableCell>Signs in with</TableCell><TableCell>Temporary password</TableCell></TableRow></TableHead>
-              <TableBody>
-                {logins.map((l) => (
-                  <TableRow key={l.loginId || l.email || l.name}><TableCell>{l.name}</TableCell><TableCell>{l.loginId || l.email}</TableCell><TableCell sx={{ fontFamily: "monospace" }}>{l.temporaryPassword}</TableCell></TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableContainer>
-        </Paper>
-      )}
+      <NewLoginsPanel logins={logins} />
 
       {/* Template, upload, and the actions on the whole file. */}
       <Paper sx={{ p: 3, mb: 3, borderRadius: 2, border: "1px solid", borderColor: "divider", backgroundImage: "none" }}>

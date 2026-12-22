@@ -72,6 +72,7 @@ const StaffDirectory = lazy(() => import("@/features/hospitalAuth/staff/StaffDir
 const Organogram = lazy(() => import("@/features/hospitalAuth/staff/Organogram"));
 const MyTeam = lazy(() => import("@/features/hospitalAuth/staff/MyTeam"));
 const SetupImport = lazy(() => import("@/features/hospitalAuth/settings/SetupImport"));
+const SetupCenter = lazy(() => import("@/features/hospitalAuth/settings/setup/SetupCenter"));
 const DoctorsList = lazy(() => import("@/features/hospitalAuth/doctors/DoctorsList"));
 const DoctorForm = lazy(() => import("@/features/hospitalAuth/doctors/DoctorForm"));
 const DoctorSchedule = lazy(() => import("@/features/hospitalAuth/doctors/DoctorSchedule"));
@@ -378,6 +379,7 @@ function App() {
             <Route path="/hospital/nurse-reports" element={el(NurseReports)} />
             <Route path="/hospital/module-access" element={el(ModuleAccess)} />
             <Route path="/hospital/setup-import" element={el(SetupImport)} />
+            <Route path="/hospital/setup-center" element={el(SetupCenter)} />
             <Route path="/hospital/doctors" element={el(DoctorsList)} />
 
             {/* One place to add a person: the Staff Directory, preset as a doctor. */}
