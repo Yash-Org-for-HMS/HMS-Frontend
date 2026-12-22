@@ -12,11 +12,12 @@ import {
   Box, Drawer, Divider, useTheme, useMediaQuery,
 } from "@mui/material";
 import {
-  DashboardRounded, LocalHospitalRounded, PeopleRounded, CalendarTodayRounded, ApartmentRounded, DomainRounded, BadgeRounded, CardMembershipRounded, AccountTreeRounded, SchemaRounded, MedicalServicesRounded, DatasetRounded, EventNoteRounded, DynamicFormRounded, SecurityRounded, AccountBalanceRounded, AssessmentRounded, HotelRounded, MonitorHeartRounded, VaccinesRounded, MedicationRounded, LocalHotelRounded, ReceiptLongRounded, PriceChangeRounded, FormatListNumberedRounded, UploadFileRounded, HealthAndSafetyRounded,
-  Inventory2Rounded,
+  DashboardRounded, LocalHospitalRounded, PeopleRounded, CalendarTodayRounded, ApartmentRounded, DomainRounded, CardMembershipRounded, MedicalServicesRounded, EventNoteRounded, SecurityRounded, AccountBalanceRounded, AssessmentRounded, HotelRounded, LocalHotelRounded, ReceiptLongRounded, PriceChangeRounded, FormatListNumberedRounded, UploadFileRounded, HealthAndSafetyRounded,
+  Inventory2Rounded, GroupsRounded, ListAltRounded,
 } from "@mui/icons-material";
 import { useHospitalAuth } from "@/providers/HospitalAuthContext";
-import { isAdminUser, menuPathsFor, hasRole } from "@/constants/roles";
+import { isAdminUser, menuPathsFor, hospitalPageVisible } from "@/constants/roles";
+import { PEOPLE, FACILITY, CLINICAL_LISTS, type SetupGroupDef } from "@/features/hospitalAuth/setupGroups";
 import { useEnabledModules } from "@/hooks/useEnabledModules";
 import SidebarProductHeader from "@/components/layout/SidebarProductHeader";
 import TopBar, { TopBarSpacer } from "@/components/layout/TopBar";
@@ -62,34 +63,24 @@ export default function HospitalLayout() {
     // Backend restricts these strictly to H_ADMIN/B_ADMIN (requireRole, no
     // permission-code bypass) - adminOnly here matches that exactly so a
     // custom role never sees a link that would just 403.
-    { text: "Ward & Bed Setup", icon: <HotelRounded />, path: "/hospital/facility-setup", adminOnly: true, module: "IPD", section: "Set up - in this order" },
-    { text: "Operating Theatres", icon: <MedicalServicesRounded />, path: "/hospital/theatres", adminOnly: true, module: "IPD", section: "Set up - in this order" },
+    { text: FACILITY.title, icon: <HotelRounded />, group: FACILITY, section: "Set up - in this order" },
     // After the wards: a charge can be priced by room class, and room classes are set up with the wards.
     { text: "Schedule of Charges", icon: <ReceiptLongRounded />, path: "/hospital/soc", adminOnly: true, section: "Set up - in this order" },
     { text: "Doctors", icon: <MedicalServicesRounded />, path: "/hospital/doctors", adminOnly: true, section: "Set up - in this order" },
     // Prices of everything above: it prices what exists, it does not add it.
     { text: "Price Book", icon: <PriceChangeRounded />, path: "/hospital/price-book", adminOnly: true, section: "Set up - in this order" },
-    // People (with or without a login) and who they report to - the one place a
-    // person is added. Logins & roles below manages the logins themselves.
-    { text: "Staff Directory", icon: <AccountTreeRounded />, path: "/hospital/staff", adminOnly: true, needs: ["H_ADMIN", "HR_ADMIN"], section: "Set up - in this order" },
-    // Who reports to whom, and the departments under those who oversee them.
-    { text: "Organisation chart", icon: <SchemaRounded />, path: "/hospital/organogram", adminOnly: true, needs: ["H_ADMIN", "HR_ADMIN", "B_ADMIN"], section: "Set up - in this order" },
-    { text: "Logins & roles", icon: <BadgeRounded />, path: "/hospital/users", adminOnly: true, needs: ["H_ADMIN"], section: "Set up - in this order" },
+    // People (with or without a login), who they report to, and their logins -
+    // the one place a person is added. Tabs: Staff Directory, Organisation chart,
+    // Logins & roles, each with its own access rule (setupGroups.tsx).
+    { text: PEOPLE.title, icon: <GroupsRounded />, group: PEOPLE, section: "Set up - in this order" },
 
     // ── Catalogs and forms, as the hospital needs them ──
     // The data collection workbook, sheet by sheet (backend: H_ADMIN/B_ADMIN).
     { text: "Import from workbook", icon: <UploadFileRounded />, path: "/hospital/setup-import", adminOnly: true, needs: ["H_ADMIN", "B_ADMIN"], section: "Catalogs & forms" },
-    { text: "Medicine Catalog", icon: <MedicationRounded />, path: "/hospital/medicines", adminOnly: true, module: "Pharmacy", section: "Catalogs & forms" },
-    { text: "Vaccine Catalog", icon: <VaccinesRounded />, path: "/hospital/vaccines", adminOnly: true, section: "Catalogs & forms" },
+    // Medicines, vaccines, ward chart, form builder and dropdown lists (setupGroups.tsx).
+    { text: CLINICAL_LISTS.title, icon: <ListAltRounded />, group: CLINICAL_LISTS, section: "Catalogs & forms" },
     // Insurers, TPAs and schemes, and the rate list each bills by (backend: hospital admin only).
     { text: "Insurance & TPA", icon: <HealthAndSafetyRounded />, path: "/hospital/insurance", adminOnly: true, needs: ["H_ADMIN"], section: "Catalogs & forms" },
-    { text: "Ward Chart Settings", icon: <MonitorHeartRounded />, path: "/hospital/ward-chart", adminOnly: true, module: "IPD", section: "Catalogs & forms" },
-    { text: "Form Builder", icon: <DynamicFormRounded />, path: "/hospital/form-builder", adminOnly: true, section: "Catalogs & forms" },
-    // Role Management and the Permission Matrix used to live here, commented
-    // out. Both are gone now: every hospital uses the fixed standard role set,
-    // and role authoring is removed rather than hidden - see the note in
-    // rbac.controller.ts for why.
-    { text: "Dropdown lists", icon: <DatasetRounded />, path: "/hospital/lookups", adminOnly: true, section: "Catalogs & forms" },
 
     // ── Day to day ──
     // Operations: hospital-wide, read-oriented windows into day-to-day activity.
@@ -127,14 +118,24 @@ export default function HospitalLayout() {
   // Module-gated items are NOT hidden - they render with a lock badge so tenants
   // can discover the feature and upgrade (the page itself shows the upsell).
   // adminOnly / permission still gate visibility as before.
-  const visibleMenuItems = menuItems.filter(item => {
-    if (onlyPaths) return onlyPaths.has(item.path);
-    // The server lets only these roles in (a branch admin got four pages that
-    // said "Access denied"): don't offer what will refuse.
-    const needs = (item as { needs?: string[] }).needs;
-    if (needs && !hasRole(user, ...needs)) return false;
-    if ((item as any).adminOnly) return isAdmin;   // admin-only tab (e.g. Financial, Operations)
-    return true;
+  // The server lets only these roles in (a branch admin got four pages that
+  // said "Access denied"): don't offer what will refuse. Same rule as the tabs
+  // of a grouped setup page (hospitalPageVisible).
+  const visibleMenuItems = menuItems.flatMap((item: any) => {
+    if (!item.group) return hospitalPageVisible(user, item, onlyPaths) ? [item] : [];
+    // A setup group shows when any of its tabs does, opens on the first of
+    // those, stays lit on all of them, and is locked only if every tab needs
+    // the same module.
+    const tabs = (item.group as SetupGroupDef).tabs;
+    const shown = tabs.filter((t) => hospitalPageVisible(user, t, onlyPaths));
+    if (!shown.length) return [];
+    const modules = new Set(tabs.map((t) => t.module));
+    return [{
+      ...item,
+      path: shown[0].path,
+      alsoActiveFor: tabs.map((t) => t.path).filter((p) => p !== shown[0].path),
+      module: modules.size === 1 ? [...modules][0] : undefined,
+    }];
   });
   const isLocked = (item: any) => item.module && !isModuleEnabled(item.module);
 
