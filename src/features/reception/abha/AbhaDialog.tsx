@@ -114,15 +114,27 @@ function ResendOtp({ flowId, onSent, onError }: { flowId: string; onSent: (msg: 
 }
 
 /** The 6-digit OTP as six boxes: typing moves on, Backspace moves back, a pasted OTP fills them all. */
-function OtpBoxes({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
+export function OtpBoxes({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
   const refs = useRef<Array<HTMLInputElement | null>>([]);
   const focus = (i: number) => refs.current[Math.max(0, Math.min(5, i))]?.focus();
+  // Move on only once the new value is on screen: focusing the next box at
+  // once ran its onFocus with the old value, which sent the cursor back to the
+  // first box, so the next digit replaced the first.
+  const nextFocus = useRef<number | null>(null);
   useEffect(() => { focus(0); }, []);
+  useEffect(() => {
+    if (nextFocus.current === null) return;
+    focus(nextFocus.current);
+    nextFocus.current = null;
+  }, [value]);
+  const moveTo = (next: string, i: number) => {
+    if (next === value) focus(i);
+    else { nextFocus.current = i; onChange(next); }
+  };
   const put = (i: number, digits: string) => {
     const at = Math.min(i, value.length);
     const next = (value.slice(0, at) + digits + value.slice(at + digits.length)).replace(/\D/g, "").slice(0, 6);
-    onChange(next);
-    focus(at + digits.length);
+    moveTo(next, at + digits.length);
   };
   return (
     <Box>
@@ -144,13 +156,13 @@ function OtpBoxes({ value, onChange, label }: { value: string; onChange: (v: str
             }}
             onPaste={(e: React.ClipboardEvent<HTMLInputElement>) => {
               const d = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6);
-              if (d) { e.preventDefault(); onChange(d); focus(d.length); }
+              if (d) { e.preventDefault(); moveTo(d, d.length); }
             }}
             onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => {
               if (e.key === "Backspace") {
                 e.preventDefault();
                 const at = value[i] ? i : i - 1;
-                if (at >= 0) { onChange(value.slice(0, at) + value.slice(at + 1)); focus(at); }
+                if (at >= 0) moveTo(value.slice(0, at) + value.slice(at + 1), at);
               } else if (e.key === "ArrowLeft") focus(i - 1);
               else if (e.key === "ArrowRight") focus(i + 1);
             }}
