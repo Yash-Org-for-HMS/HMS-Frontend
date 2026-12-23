@@ -10,6 +10,7 @@ import { getApiErrorMessage } from "@/utils/apiError";
 import SheetGrid, { type SheetColumn, type SheetChange } from "@/components/table/SheetGrid";
 import { SaveBar, ReasonDialog } from "./SaveParts";
 import type { RateList } from "./types";
+import { chargeIndex, norm } from "./rateCardMatch";
 
 /**
  * Price Book > Insurer rate cards: one insurer's whole card, every charge down
@@ -28,7 +29,6 @@ const classOf = (key: string) => key.slice(3);
 /** "1,200" or "₹ 1200.00" as typed or pasted. */
 const clean = (v: string) => v.replace(/[₹,\s]/g, "").replace(/^rs\.?/i, "");
 const isPrice = (v: string) => v === "" || (/^\d+(\.\d{1,2})?$/.test(clean(v)) && Number(clean(v)) >= 0);
-const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
 export default function RateCardView({ search, onDirty }: { search: string; onDirty: (n: number) => void }) {
   const toast = useToast();
@@ -162,14 +162,11 @@ function PasteCardDialog({ card, onClose, onApply }: { card: Card; onClose: () =
     ? targets.find((t) => norm(t.name) === norm(header[j + 1] ?? ""))?.id ?? "skip"
     : card.roomClasses[j]?.roomClassId ?? "skip");
 
-  const byName = useMemo(() => {
-    const m = new Map<string, CardRow>();
-    for (const r of card.rows) { m.set(norm(r.itemName), r); if (r.itemCode) m.set(norm(r.itemCode), r); }
-    return m;
-  }, [card]);
+  const byName = useMemo(() => chargeIndex(card.rows), [card]);
   const body = header ? lines.slice(1) : lines;
-  const matched = body.map((l) => ({ l, row: byName.get(norm(l[0] ?? "")) }));
-  const unmatched = matched.filter((m) => !m.row && (m.l[0] ?? "").trim());
+  const matched = body.map((l) => ({ l, row: byName.get(norm(l[0] ?? "")) ?? undefined, twice: byName.get(norm(l[0] ?? "")) === null }));
+  const unmatched = matched.filter((m) => !m.row && !m.twice && (m.l[0] ?? "").trim());
+  const ambiguous = matched.filter((m) => m.twice);
   const placed: Record<string, string> = {};
   let badCells = 0;
   for (const { l, row } of matched) {
@@ -203,12 +200,17 @@ function PasteCardDialog({ card, onClose, onApply }: { card: Card; onClose: () =
           </Box>
         )}
         {body.length > 0 && (
-          <Alert severity={unmatched.length || badCells ? "warning" : "success"} sx={{ mt: 2 }}>
+          <Alert severity={unmatched.length || ambiguous.length || badCells ? "warning" : "success"} sx={{ mt: 2 }}>
             {matched.filter((m) => m.row).length} of {body.length} rows matched a charge; {Object.keys(placed).length} prices to place.
             {badCells > 0 && ` ${badCells} cell${badCells === 1 ? " is" : "s are"} not a price and left out.`}
             {unmatched.length > 0 && (
               <Box component="span" sx={{ display: "block", mt: 0.5 }}>
                 Not found: {unmatched.slice(0, 12).map((m) => m.l[0].trim()).join(", ")}{unmatched.length > 12 ? ` and ${unmatched.length - 12} more` : ""}. Rename them to the Schedule of Charges name, or add those charges first.
+              </Box>
+            )}
+            {ambiguous.length > 0 && (
+              <Box component="span" sx={{ display: "block", mt: 0.5 }}>
+                More than one charge is called: {ambiguous.slice(0, 12).map((m) => m.l[0].trim()).join(", ")}{ambiguous.length > 12 ? ` and ${ambiguous.length - 12} more` : ""}. Left out - use the charge code instead.
               </Box>
             )}
           </Alert>
