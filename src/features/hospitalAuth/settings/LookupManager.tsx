@@ -23,7 +23,10 @@ import {
   DialogContent,
   DialogActions,
   Tooltip,
+  Autocomplete,
+  Typography,
 } from "@mui/material";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { AddRounded, EditRounded, PowerSettingsNewRounded } from "@mui/icons-material";
 import { axiosInstance } from "@/api/axios";
 import Mascot from "@/components/Mascot";
@@ -58,13 +61,52 @@ const LOOKUP_CONFIGS: Record<string, any> = {
     idField: "surgeryGradeId",
     columns: [
       { field: "gradeCode", label: "Grade Code" },
-      { field: "gradeName", label: "Grade Name" }
+      { field: "gradeName", label: "Grade Name" },
+      {
+        field: "feeLines", label: "Fees priced", readOnly: true,
+        value: (item: Record<string, unknown>) => GRADE_LINES.filter((l) => item[l.field]).length,
+        render: (item: Record<string, unknown>) => `${GRADE_LINES.filter((l) => item[l.field]).length} of ${GRADE_LINES.length}`,
+      },
     ],
   },
   // NOTE: Appointment Statuses were removed here - they are a SYSTEM state
   // machine (code depends on globally-unique status codes), not per-hospital
   // master data, so they are no longer hospital-editable.
 };
+
+type ChargeLine = { chargeItemId: string; itemName: string };
+
+// A surgery grade's fees, each priced by its own Schedule of Charges line (with
+// that line's room-class and insurer list prices). Unset = the standard OT line.
+const GRADE_LINES = [
+  { field: "surgeonFeeItemId", rel: "surgeonFeeItem", label: "Surgeon fee", hint: "surgeon" },
+  { field: "assistantFeeItemId", rel: "assistantFeeItem", label: "Assistant surgeon fee", hint: "assistant" },
+  { field: "anaesthetistFeeItemId", rel: "anaesthetistFeeItem", label: "Anaesthetist fee", hint: "anaesthet" },
+  { field: "otChargeItemId", rel: "otChargeItem", label: "Theatre charge (one amount per case)", hint: "theatre" },
+] as const;
+
+function ChargeLinePicker({ label, hint, value, onChange }: { label: string; hint: string; value: ChargeLine | null; onChange: (v: ChargeLine | null) => void }) {
+  const [input, setInput] = useState("");
+  const term = useDebouncedValue(input, 250);
+  const { data: options = [] } = useQuery<ChargeLine[]>({
+    queryKey: ["grade-line-search", term.trim() || hint],
+    queryFn: async () => (await axiosInstance.get("/hospital/soc/search", { params: { q: term.trim() || hint } })).data.data.items,
+  });
+  return (
+    <Autocomplete
+      options={options}
+      value={value}
+      onChange={(_, v) => onChange(v)}
+      inputValue={input}
+      onInputChange={(_, v) => setInput(v)}
+      filterOptions={(x) => x}
+      getOptionLabel={(o) => o.itemName}
+      isOptionEqualToValue={(o, v) => o.chargeItemId === v.chargeItemId}
+      renderInput={(params) => <TextField {...params} size="small" label={label} placeholder="Search the Schedule of Charges" />}
+      sx={{ mb: 2 }}
+    />
+  );
+}
 
 export default function LookupManager() {
   const [selectedType, setSelectedType] = useState("documentType");
@@ -86,7 +128,7 @@ export default function LookupManager() {
     status: (item) => (item.isActive ? "Active" : "Inactive"),
   };
   for (const col of config.columns) {
-    sortAccessors[col.field] = (item: any) => item[col.field];
+    sortAccessors[col.field] = col.value ?? ((item: any) => item[col.field]);
   }
   const { sorted, orderBy, order, onSort } = useTableSort(data, sortAccessors);
 
@@ -241,7 +283,7 @@ export default function LookupManager() {
                   <TableRow key={item[config.idField]} hover sx={{ "&:last-child td, &:last-child th": { border: 0 } }}>
                     {config.columns.map((col: any) => (
                       <TableCell key={col.field} sx={{ color: "text.primary", borderBottom: "1px solid", borderColor: "divider" }}>
-                        {item[col.field]}
+                        {col.render ? col.render(item) : item[col.field]}
                       </TableCell>
                     ))}
                     <TableCell sx={{ borderBottom: "1px solid", borderColor: "divider" }}>
@@ -292,7 +334,7 @@ export default function LookupManager() {
         </DialogTitle>
         <DialogContent>
           <Box sx={{ mt: 1 }}>
-            {config.columns.map((col: any) => (
+            {config.columns.filter((col: { readOnly?: boolean }) => !col.readOnly).map((col: any) => (
               <TextField
                 key={col.field}
                 fullWidth
@@ -312,6 +354,18 @@ export default function LookupManager() {
                 }}
               />
             ))}
+            {selectedType === "surgeryGrade" && (
+              <>
+                <Typography variant="body2" sx={{ color: "text.secondary", mb: 2 }}>
+                  The charge line each fee of this grade is billed by. Set its prices per room class and per insurer list in the Schedule of Charges. Leave one empty to use the standard theatre rate.
+                </Typography>
+                {GRADE_LINES.map((l) => (
+                  <ChargeLinePicker key={l.field} label={l.label} hint={l.hint}
+                    value={formData[l.rel] ?? null}
+                    onChange={(v) => setFormData({ ...formData, [l.rel]: v, [l.field]: v?.chargeItemId ?? null })} />
+                ))}
+              </>
+            )}
           </Box>
         </DialogContent>
         <DialogActions sx={{ p: 3, pt: 0 }}>

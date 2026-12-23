@@ -466,9 +466,21 @@ export function BillingTab({ id, onGoTo }: { id: string; onGoTo?: (tab: number) 
   });
   const proposedQ = useQuery({
     queryKey: ["ot-case-proposed", id],
-    queryFn: async () => (await axiosInstance.get(`/ipd/ot/cases/${id}/charges/proposed`)).data.data as { lines: Proposal[]; missing: MissingLine[]; billed?: boolean },
+    queryFn: async () => (await axiosInstance.get(`/ipd/ot/cases/${id}/charges/proposed`)).data.data as { lines: Proposal[]; missing: MissingLine[]; billed?: boolean; grade?: { gradeId: number; gradeName: string } | null },
   });
   const refreshAll = () => { refetch(); proposedQ.refetch(); };
+
+  // The case's grade picks the surgeon, assistant, anaesthetist and theatre
+  // lines it is priced by (set per grade in Dropdown lists).
+  const gradesQ = useQuery({
+    queryKey: ["hospital-lookups", "surgeryGrade"],
+    queryFn: async () => (await axiosInstance.get("/hospital/lookups?type=surgeryGrade")).data.data as { surgeryGradeId: number; gradeName: string; isActive: boolean }[],
+  });
+  const setGrade = useMutation({
+    mutationFn: async (gradeId: number | null) => axiosInstance.put(`/ipd/surgeries/${id}`, { gradeId }),
+    onSuccess: () => { toast.success("Grade saved"); setSkip({}); setTyped({}); refreshAll(); },
+    onError: (e) => toast.error(getApiErrorMessage(e, "Could not change the grade")),
+  });
 
   const add = useMutation({
     mutationFn: async () => axiosInstance.post(`/ipd/ot/cases/${id}/charges`, {
@@ -607,6 +619,15 @@ export function BillingTab({ id, onGoTo }: { id: string; onGoTo?: (tab: number) 
           >
             {proposedQ.isLoading ? <ListSkeleton /> : (
               <Stack spacing={1.25}>
+                <TextField select size="small" label="Surgery grade" sx={{ maxWidth: 320 }}
+                  value={proposedQ.data?.grade?.gradeId ?? ""} disabled={setGrade.isPending}
+                  onChange={(e) => setGrade.mutate(e.target.value === "" ? null : Number(e.target.value))}
+                  helperText="Sets the surgeon, assistant, anaesthetist and theatre fees, at the patient's room and insurer rates">
+                  <MenuItem value=""><em>No grade - standard rates</em></MenuItem>
+                  {(gradesQ.data ?? []).filter((g) => g.isActive || g.surgeryGradeId === proposedQ.data?.grade?.gradeId).map((g) => (
+                    <MenuItem key={g.surgeryGradeId} value={g.surgeryGradeId}>{g.gradeName}</MenuItem>
+                  ))}
+                </TextField>
                 {lines.length === 0 && (
                   <Empty>Nothing more to add - every line this case can have is on the bill.</Empty>
                 )}
