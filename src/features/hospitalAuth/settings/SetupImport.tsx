@@ -57,11 +57,13 @@ const PURPOSE: Record<string, string> = {
   rateCard: "All services and charges (procedures, visits, consumables...)",
   labTests: "Lab tests with units, normal ranges and prices",
   radiology: "Scans and X-rays with prices",
+  surgeryGrades: "Surgery grades and the charge lines their fees are billed by",
   suppliers: "Medicine suppliers",
   medicines: "Medicines with price, GST and pack size",
   openingStock: "Stock on the shelf today, batch by batch",
   packages: "What each package includes",
   payers: "Insurance companies and TPAs",
+  rateListPrices: "Service prices on each insurer / TPA price list",
 };
 
 const STATUS: Record<RowStatus, { label: string; color: "success" | "default" | "error" | "warning" }> = {
