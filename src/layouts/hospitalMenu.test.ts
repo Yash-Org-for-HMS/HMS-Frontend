@@ -15,15 +15,16 @@ const menu = (u: RoleHolder) =>
 describe("the category menu keeps each page's own access rule", () => {
   it("the hospital admin gets every category and the pages it had", () => {
     const m = menu(as("H_ADMIN"));
-    expect(Object.keys(m)).toEqual(["Dashboard", "Hospital", "Facility", "People", "Pricing", "Catalogs", "Patients", "IPD", "Billing", "Store room", "Reports"]);
-    expect(m.Hospital).toEqual(["/hospital/profile", "/hospital/settings", "/hospital/branches", "/hospital/module-access", "/hospital/setup-import"]);
+    expect(Object.keys(m)).toEqual(["Dashboard", "Setup Center", "Hospital", "Facility", "People", "Pricing", "Catalogs", "Patients", "IPD", "Billing", "Store room", "Reports"]);
+    expect(m.Hospital).toEqual(["/hospital/profile", "/hospital/settings", "/hospital/branches", "/hospital/module-access"]);
     expect(m.People).toEqual(["/hospital/staff", "/hospital/doctors", "/hospital/organogram", "/hospital/users"]);
     expect(m.Pricing).toContain("/hospital/insurance");
   });
 
   it("a branch admin keeps branch settings and the org chart, not hospital-only pages", () => {
     const m = menu(as("B_ADMIN"));
-    expect(m.Hospital).toEqual(["/hospital/branch-settings", "/hospital/setup-import"]);
+    expect(m["Setup Center"]).toBe("/hospital/setup-center");
+    expect(m.Hospital).toEqual(["/hospital/branch-settings"]);
     expect(m.People).toEqual(["/hospital/doctors", "/hospital/organogram"]);
     expect(m.Pricing).toEqual(["/hospital/soc", "/hospital/price-book"]);
   });

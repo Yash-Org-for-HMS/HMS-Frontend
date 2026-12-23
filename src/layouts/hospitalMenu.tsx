@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import {
   DashboardRounded, LocalHospitalRounded, DomainRounded, GroupsRounded, PriceChangeRounded, ListAltRounded,
-  PeopleRounded, LocalHotelRounded, ReceiptLongRounded, Inventory2Rounded, AssessmentRounded,
+  PeopleRounded, LocalHotelRounded, ReceiptLongRounded, Inventory2Rounded, AssessmentRounded, ChecklistRounded,
 } from "@mui/icons-material";
 import { hospitalPageVisible, type RoleHolder } from "@/constants/roles";
 import type { SidebarNavItem } from "@/components/layout/SidebarNav";
@@ -44,14 +44,16 @@ const REPORTS = "Reports";
 export const HOSPITAL_MENU: HospitalMenuEntry[] = [
   { text: "Dashboard", icon: <DashboardRounded />, section: "Overview", page: { text: "Dashboard", path: "/hospital/dashboard" } },
 
+  // Every set-up step with where it stands, and its lists as grids (backend: H_ADMIN/B_ADMIN).
+  // A filled workbook is still uploaded from there.
+  { text: "Setup Center", icon: <ChecklistRounded />, section: SET_UP, page: { text: "Setup Center", path: "/hospital/setup-center", adminOnly: true, needs: ["H_ADMIN", "B_ADMIN"] } },
+
   { text: "Hospital", icon: <LocalHospitalRounded />, section: SET_UP, pages: [
     { text: "Organisation profile", path: "/hospital/profile", adminOnly: true, needs: ["H_ADMIN"] },
     { text: "Settings", path: "/hospital/settings", adminOnly: true, needs: ["H_ADMIN"] },
     { text: "Branches", path: "/hospital/branches", adminOnly: true, needs: ["H_ADMIN"] },
     { text: "Modules", path: "/hospital/module-access", adminOnly: true, needs: ["H_ADMIN"] },
     { text: "Branch settings", path: "/hospital/branch-settings", adminOnly: true, needs: ["B_ADMIN"] },
-    // The data collection workbook, sheet by sheet (backend: H_ADMIN/B_ADMIN).
-    { text: "Import from workbook", path: "/hospital/setup-import", adminOnly: true, needs: ["H_ADMIN", "B_ADMIN"] },
   ] },
   // Backend restricts wards and theatres strictly to H_ADMIN/B_ADMIN (requireRole,
   // no permission-code bypass) - adminOnly matches that exactly.
