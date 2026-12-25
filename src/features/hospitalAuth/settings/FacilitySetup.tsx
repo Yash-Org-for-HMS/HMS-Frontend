@@ -171,8 +171,8 @@ export default function FacilitySetup() {
       {unclassedBeds > 0 && (
         <Alert severity="warning" sx={{ mb: 3, borderRadius: 2 }}>
           <strong>{unclassedBeds}</strong> of {summary?.totalBeds ?? "?"} beds have no room class, so
-          Schedule-of-Charges items bill at base price for them. Set one on each bed, or pick a class
-          at discharge every time.
+          Schedule-of-Charges items bill at base price for them. Quickest: edit each ward, set its
+          default bed class and give it to the beds with none. Or set one on each bed.
         </Alert>
       )}
 
@@ -395,6 +395,8 @@ function SetupDialog({ kind, edit, wards, roomClasses, options, onClose, onDone,
     isTemporary: edit?.isTemporary ?? false,
     isActive: edit?.isActive ?? true,
     inChargeStaffId: edit?.inChargeStaffId ?? "",
+    defaultRoomClassId: edit?.defaultRoomClassId ?? "",
+    applyClassToBeds: false,
   }));
   const [status, setStatus] = useState(String(edit?.status ?? "ACTIVE").toUpperCase());
   const set = <K extends keyof SetupForm>(k: K, v: SetupForm[K]) => setF((prev) => ({ ...prev, [k]: v }));
@@ -430,6 +432,8 @@ function SetupDialog({ kind, edit, wards, roomClasses, options, onClose, onDone,
   const editingWard = kind === "ward" && isEdit;
   const editingRoom = kind === "room" && isEdit;
   const editingBed = kind === "bed" && isEdit;
+  // Ward edit: its beds with no room class, which the default can be given to at once.
+  const unclassedBeds = editingWard ? rooms.reduce((n, r) => n + (r.beds ?? []).filter((x) => !x.roomClassId).length, 0) : 0;
 
   const wardType = options?.wardTypes.find((t) => t.id === f.hospitalWardTypeId);
   const genders = gendersFor(wardType?.genderRestriction);
@@ -453,7 +457,19 @@ function SetupDialog({ kind, edit, wards, roomClasses, options, onClose, onDone,
           inChargeStaffId: f.inChargeStaffId || null,
           floorId: f.floorId,
         };
-        if (editingWard) await axiosInstance.put(`/ipd/wards/${f.wardId}`, { ...body, wardCode: f.wardCode.trim() || edit?.wardCode, status });
+        if (editingWard) {
+          const res = await axiosInstance.put(`/ipd/wards/${f.wardId}`, {
+            ...body, wardCode: f.wardCode.trim() || edit?.wardCode, status,
+            defaultRoomClassId: f.defaultRoomClassId || null,
+            ...(f.applyClassToBeds && f.defaultRoomClassId ? { applyClassToUnclassedBeds: true } : {}),
+          });
+          const given = Number(res.data?.data?.bedsGivenClass ?? 0);
+          const skipped = Number(res.data?.data?.bedsSkipped ?? 0);
+          if (given || skipped) {
+            const cls = roomClasses.find((rc) => rc.roomClassId === f.defaultRoomClassId)?.name ?? "the default class";
+            toast.success(`${given} bed${given === 1 ? "" : "s"} now ${cls}${skipped ? ` - ${skipped} with a patient left as they are (change after discharge)` : ""}`);
+          }
+        }
         else await axiosInstance.post("/ipd/wards", body);
       } else if (kind === "room") {
         const body = { roomNumber: f.roomNumber, hospitalRoomTypeId: f.hospitalRoomTypeId, capacity: f.capacity ? Number(f.capacity) : null, amenities: f.amenities };
@@ -515,6 +531,21 @@ function SetupDialog({ kind, edit, wards, roomClasses, options, onClose, onDone,
               helperText={genders.length === 1 ? (genders[0] === "FEMALE" ? "This ward type is female-only." : "This ward type is always mixed.") : "Male-only or female-only wards stop the wrong patient being admitted here."}>
               {genders.map((g) => <MenuItem key={g} value={g}>{GENDER_LABEL[g]}</MenuItem>)}
             </TextField>
+            {editingWard && (<>
+              <TextField select fullWidth label="Default bed class" value={f.defaultRoomClassId} onChange={(e) => set("defaultRoomClassId", e.target.value)}
+                helperText="The room class (and rent) a bed here takes when it has none of its own - beds added later get it too.">
+                <MenuItem value=""><em>None</em></MenuItem>
+                {roomClasses.filter((rc) => rc.isActive || rc.roomClassId === f.defaultRoomClassId).map((rc) => (
+                  <MenuItem key={rc.roomClassId} value={rc.roomClassId}>{rc.name}{rc.isActive ? "" : " (switched off)"}</MenuItem>
+                ))}
+              </TextField>
+              {unclassedBeds > 0 && f.defaultRoomClassId && (
+                <FormControlLabel
+                  control={<Switch checked={f.applyClassToBeds} onChange={(e) => set("applyClassToBeds", e.target.checked)} />}
+                  label={`Also give it to the ${unclassedBeds} bed${unclassedBeds === 1 ? "" : "s"} here with no class (rent from the Price Book)`}
+                />
+              )}
+            </>)}
             {floorChoices.length > 0 ? (
               <TextField select fullWidth required label="Floor" value={f.floorId} onChange={(e) => set("floorId", e.target.value)}
                 helperText={editingWard && !edit?.floorId ? `Was typed as floor ${edit?.floorNumber ?? "-"}. Pick the matching floor.` : "Missing a floor? Add it under Buildings & floors."}>

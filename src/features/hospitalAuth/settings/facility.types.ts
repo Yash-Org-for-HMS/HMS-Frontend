@@ -69,6 +69,8 @@ export interface WardNode {
   floorLabel?: string;
   /** The ward's in-charge (a staff member), when one is set. */
   inChargeStaffId?: string | null;
+  /** The ward default bed class: what its beds take when they name none. */
+  defaultRoomClassId?: string | null;
   inChargeName?: string | null;
 }
 
@@ -195,6 +197,8 @@ export interface FacilityEditTarget {
   /** The ward's or room's status when editing one. */
   status?: string | null;
   inChargeStaffId?: string | null;
+  /** The ward default bed class: what its beds take when they name none. */
+  defaultRoomClassId?: string | null;
 }
 
 /**
@@ -223,6 +227,9 @@ export interface SetupForm {
   isTemporary: boolean;
   isActive: boolean;
   inChargeStaffId: string;
+  defaultRoomClassId: string;
+  /** Ward edit: give the default to the ward beds that have no class. */
+  applyClassToBeds: boolean;
 }
 
 /** A nurse the ward form offers as in-charge (GET /hospital/staff/ward-in-charge-options). */
