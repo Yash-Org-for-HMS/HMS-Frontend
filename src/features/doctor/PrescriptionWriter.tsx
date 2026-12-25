@@ -192,6 +192,8 @@ export default function PrescriptionWriter({ consultationId, patientId, patientA
   const [durationDays, setDurationDays] = useState<number | "">("");
   const [quantity, setQuantity] = useState<number | "">("");
   const [manualQuantity, setManualQuantity] = useState(false);
+  // A quantity far beyond the course, kept on a second Add press (a typo like 1010 for 10 is caught).
+  const [bigQtyConfirmed, setBigQtyConfirmed] = useState<number | null>(null);
 
   useEffect(() => {
     if (!manualQuantity && frequency && durationDays && typeof durationDays === "number") {
@@ -282,6 +284,13 @@ export default function PrescriptionWriter({ consultationId, patientId, patientA
 
     if (Number(quantity) <= 0) {
       toast.error("Quantity must be greater than 0.");
+      return;
+    }
+
+    const courseQty = typeof durationDays === "number" && durationDays > 0 ? Math.ceil(dosesPerDay(frequency) * durationDays - 1e-9) : 0;
+    if (courseQty > 0 && Number(quantity) > Math.max(courseQty * 3, courseQty + 30) && bigQtyConfirmed !== Number(quantity)) {
+      setBigQtyConfirmed(Number(quantity));
+      toast.warning(`Quantity ${quantity} is far more than ${frequency} for ${durationDays} days needs (${courseQty}). Check it - press Add Medicine again to keep ${quantity}.`);
       return;
     }
 

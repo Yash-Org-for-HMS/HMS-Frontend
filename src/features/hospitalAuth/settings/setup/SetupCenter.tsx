@@ -24,7 +24,7 @@ import { NewLoginsPanel, type NewLogin } from "./NewLogins";
  * prices for many rows at once in the Price Book.
  */
 
-type Status = { key: string; counts: { label: string; value: number }[]; gaps: string[]; state: "done" | "partly" | "empty" };
+type Status = { key: string; counts: { label: string; value: number }[]; gaps: string[]; notes?: string[]; state: "done" | "partly" | "empty" };
 type SheetInfo = { key: string; title: string; notes: string[]; allowed: boolean; module: string | null };
 type Step = { key: string; title: string; what: string; links: { label: string; to: string }[]; sheets: string[] };
 
@@ -119,6 +119,11 @@ export default function SetupCenter() {
           {st && st.gaps.length > 0 && (
             <Alert severity="warning" sx={{ mt: 1.5 }}>
               <Box component="ul" sx={{ m: 0, pl: 2 }}>{st.gaps.map((g) => <li key={g}>{g}</li>)}</Box>
+            </Alert>
+          )}
+          {st?.notes && st.notes.length > 0 && (
+            <Alert severity="info" sx={{ mt: 1.5 }}>
+              <Box component="ul" sx={{ m: 0, pl: 2 }}>{st.notes.map((g) => <li key={g}>{g}</li>)}</Box>
             </Alert>
           )}
           <Stack direction="row" spacing={1} sx={{ mt: 1.5 }} flexWrap="wrap" useFlexGap>

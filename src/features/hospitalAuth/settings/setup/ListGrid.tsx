@@ -46,6 +46,7 @@ export default function ListGrid({ sheetKey, title, notes, onAdded, onLogins }: 
   const used = rows.reduce((last, r, i) => (filled(r) ? i + 1 : last), 0);
   const sent = rows.slice(0, used);
   const counts = Object.values(results).reduce((c, r) => ({ ...c, [r.status]: (c[r.status] ?? 0) + 1 }), {} as Partial<Record<RowStatus, number>>);
+  const withNotes = Object.values(results).filter((r) => r.status === "add" && r.messages.length > 0).length;
 
   const columns: SheetColumn[] = [
     { key: RESULT, label: "Check", width: 260 },
@@ -54,7 +55,10 @@ export default function ListGrid({ sheetKey, title, notes, onAdded, onLogins }: 
   const resultText = (i: number) => {
     const r = results[i];
     if (!r) return "";
-    return r.status === "add" ? `${SAID.add}${r.details ? `: ${r.details}` : ""}` : `${SAID[r.status]}: ${r.messages.join("; ")}`;
+    // A row that will be added can still carry notes (a manager not found, no bed category):
+    // they were dropped here, so they went unseen.
+    if (r.status === "add") return `${SAID.add}${r.details ? `: ${r.details}` : ""}${r.messages.length ? ` - Note: ${r.messages.join("; ")}` : ""}`;
+    return `${SAID[r.status]}: ${r.messages.join("; ")}`;
   };
 
   const onChange = (changes: SheetChange[]) => {
@@ -138,6 +142,7 @@ export default function ListGrid({ sheetKey, title, notes, onAdded, onLogins }: 
           Type in the grid, or copy rows from Excel and paste them on a cell. A header row pasted with them is left out. * = needed.
         </Typography>
         {counts.error ? <Typography variant="body2" sx={{ color: "error.main", fontWeight: 600 }}>{counts.error} to fix</Typography> : null}
+        {withNotes ? <Typography variant="body2" sx={{ color: "warning.dark", fontWeight: 600 }} title="Rows that will be added but carry a note - read the Check column">{withNotes} with a note</Typography> : null}
         <Button size="small" onClick={() => { setRows(blankRows(START_ROWS)); setResults({}); }} disabled={!!busy || !used} sx={{ textTransform: "none" }} color="inherit">Clear</Button>
         <Button size="small" variant="outlined" startIcon={<PlaylistAddCheckRounded />} onClick={check} disabled={!!busy || !used} sx={{ textTransform: "none" }}>Check</Button>
         <Button size="small" variant="contained" startIcon={<AddRounded />} onClick={add} disabled={!!busy || !used} sx={{ textTransform: "none" }}>

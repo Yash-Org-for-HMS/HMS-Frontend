@@ -75,6 +75,11 @@ export default function AdmitDialog({ open, onClose, onAdmitted, prefilledPatien
     placeholderData: keepPreviousData,
   });
 
+  // A male-only or female-only ward is offered only to those patients (the admit refuses it too).
+  const patientGender = String(selectedPatient?.genderLabel ?? selectedPatient?.gender?.genderLabel ?? "").toLowerCase();
+  const bedsForPatient = beds.filter((b) =>
+    !(patientGender === "male" && b.genderRestriction === "FEMALE") && !(patientGender === "female" && b.genderRestriction === "MALE"));
+
   // Seed the selected-patient record from an id we already hold (prefill from a
   // patient row, or a just-registered patient) so the Autocomplete shows a name.
   useEffect(() => {
@@ -207,7 +212,7 @@ export default function AdmitDialog({ open, onClose, onAdmitted, prefilledPatien
                 value={bedId} onChange={(e) => set("bedId", e.target.value)}
                 placeholder="Select a bed"
                 searchPlaceholder="Search by ward, room or bed…"
-                options={beds.map((b) => ({
+                options={bedsForPatient.map((b) => ({
                   value: b.bedId,
                   label: b.label,
                   // The rate (per day, hour, session...) belongs beside the bed: it is half of what

@@ -666,10 +666,18 @@ export default function HospitalProfile({ embedded = false }: { embedded?: boole
           }}>
             {/* Where you are, and what is left. Says "Step 1 of 3" rather than
                 repeating the tab's own name back at you. */}
-            <Typography variant="caption" sx={{ color: missingFields.length ? SEMANTIC.danger : "text.secondary" }}>
-              {missingFields.length
-                ? `Step ${tabValue + 1} of ${TAB_LABELS.length} · ${missingFields.length} required field${missingFields.length === 1 ? "" : "s"} still empty`
-                : `Step ${tabValue + 1} of ${TAB_LABELS.length}${isLastTab ? " · saving stores every tab at once" : ""}`}
+            <Typography variant="caption" sx={{ color: missingFields.some((m) => m.tab === tabValue) ? SEMANTIC.danger : "text.secondary" }}>
+              {(() => {
+                // What is empty on this tab, and what waits on later ones - "1 still empty"
+                // on a complete first tab read as if this tab had a gap.
+                const here = missingFields.filter((m) => m.tab === tabValue).length;
+                const elsewhere = missingFields.filter((m) => m.tab !== tabValue);
+                const parts = [`Step ${tabValue + 1} of ${TAB_LABELS.length}`];
+                if (here) parts.push(`${here} required field${here === 1 ? "" : "s"} still empty here`);
+                if (elsewhere.length) parts.push(`${elsewhere.length} more on ${[...new Set(elsewhere.map((m) => TAB_LABELS[m.tab]))].join(", ")}`);
+                if (!missingFields.length && isLastTab) parts.push("saving stores every tab at once");
+                return parts.join(" · ");
+              })()}
             </Typography>
 
             <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap" }}>

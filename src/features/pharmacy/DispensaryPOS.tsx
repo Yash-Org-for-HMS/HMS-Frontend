@@ -177,14 +177,19 @@ export default function DispensaryPOS() {
   const [prescriptionToDismiss, setPrescriptionToDismiss] = useState<PendingPrescription | null>(null);
 
 
+  // When the screen opened: batches expired by then are not stock on offer.
+  const [openedAt] = useState(() => Date.now());
+
   // Map inventory to medicines to see what's actually in stock
   const medicineStock = useMemo(() => {
     const stockMap: Record<string, number> = {};
     inventory.forEach((inv: MedicineInventoryRow) => {
+      // An expired batch is never sold, so it is not stock on offer.
+      if (inv.expiryDate && new Date(inv.expiryDate).getTime() <= openedAt) return;
       stockMap[inv.medicineId] = (stockMap[inv.medicineId] || 0) + inv.availableQuantity;
     });
     return stockMap;
-  }, [inventory]);
+  }, [inventory, openedAt]);
 
   const availableMedicines = useMemo(() => {
     return medicines.map((med: MedicineCatalogRow): DispensableMedicine => ({
