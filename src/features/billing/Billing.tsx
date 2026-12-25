@@ -145,7 +145,13 @@ function BillsList({ type, readOnly = false, basePath = "/reception/billing", de
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [page, setPage] = useState(1);
-  const [viewId, setViewId] = useState<string | null>(null);
+  // ?view=<invoiceId> opens that bill straight away (the desk's unpaid-bill rows link here).
+  const [params, setParams] = useSearchParams();
+  const [viewId, setViewIdState] = useState<string | null>(() => params.get("view"));
+  const setViewId = (id: string | null) => {
+    setViewIdState(id);
+    if (!id && params.has("view")) { const next = new URLSearchParams(params); next.delete("view"); setParams(next, { replace: true }); }
+  };
   // The lab panel's history: lab test bills and scan bills apart. A radiology
   // login sees scan bills only (the server enforces it), so it gets no choice.
   const { user } = useHospitalAuth();

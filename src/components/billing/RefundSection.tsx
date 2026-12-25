@@ -5,7 +5,7 @@ import { axiosInstance } from "@/api/axios";
 import { getApiErrorMessage } from "@/utils/apiError";
 import { useToast } from "@/providers/ToastContext";
 import {
-  refundablePayments, isPendingRefund, paidTotal, refundedTotal, pendingRefundTotal, totalRefundable, balanceOf,
+  refundablePayments, isPendingRefund, receivedTotal, refundedTotal, pendingRefundTotal, totalRefundable, balanceOf,
 } from "@/utils/invoiceMoney";
 import { formatINR, formatDate } from "@/utils/format";
 import RefundReceiptDialog from "@/components/billing/RefundReceiptDialog";
@@ -126,7 +126,8 @@ export default function RefundSection({
   // The position in one line, so nobody has to add up the rows below to work out
   // whether this invoice can be refunded again. Reading the individual refunds
   // and inferring it was the reason a fully-refunded bill looked refundable.
-  const collected = paidTotal(invoice);
+  // Insurer TDS / write-off rows settle the bill but nobody handed that money over.
+  const collected = receivedTotal(invoice);
   const returned = refundedTotal(invoice);
   const awaiting = pendingRefundTotal(invoice);
   const remaining = totalRefundable(invoice);

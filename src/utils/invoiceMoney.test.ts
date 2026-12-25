@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   num, paidTotal, refundedTotal, pendingRefundTotal, netPaid, balanceOf, isSettled,
-  refundablePayments, balanceFromRefunds, totalRefundable,
+  refundablePayments, balanceFromRefunds, totalRefundable, receivedTotal,
 } from "./invoiceMoney";
 import type { Invoice, Payment, Refund } from "@/types";
 
@@ -211,5 +211,22 @@ describe("totalRefundable", () => {
     ]);
     // Pending counts: the desk must not be offered money already spoken for.
     expect(totalRefundable(i)).toBe(0);
+  });
+});
+
+describe("insurer deductions on a claim bill", () => {
+  // Dec 25 run: Rs 3,330 from the payer + Rs 370 TDS + Rs 500 patient cash on a Rs 4,200 bill.
+  // TDS settles the bill but nobody paid it, so it is not collected and not refundable
+  // (the server refuses a refund against it).
+  const inv = invoice("4200", [
+    { ...pay("p1", "3330"), gatewayProvider: "CLAIM" },
+    { ...pay("p2", "370"), gatewayProvider: "CLAIM_TDS" },
+    { ...pay("p3", "500"), gatewayProvider: null },
+  ]);
+  it("still settles the bill", () => expect(balanceOf(inv)).toBe(0));
+  it("leaves TDS out of money received", () => expect(receivedTotal(inv)).toBe(3830));
+  it("never offers TDS for a refund", () => {
+    expect(refundablePayments(inv).map((p) => p.paymentId)).toEqual(["p1", "p3"]);
+    expect(totalRefundable(inv)).toBe(3830);
   });
 });

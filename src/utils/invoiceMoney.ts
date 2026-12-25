@@ -102,6 +102,14 @@ export function totalRefundable(
   return refundablePayments(invoice).reduce((s, p) => s + p.refundable, 0);
 }
 
+/** Insurer deductions (TDS, write-off) settle the bill but are not money anybody paid: never refundable. */
+const CLAIM_DEDUCTIONS = new Set(["CLAIM_TDS", "CLAIM_WRITE_OFF"]);
+
+/** Money actually received - every payment row except insurer deductions. */
+export function receivedTotal(invoice?: { Payment?: Payment[] | null } | null): number {
+  return (invoice?.Payment ?? []).filter((p) => !CLAIM_DEDUCTIONS.has(String(p.gatewayProvider ?? ""))).reduce((s, p) => s + num(p.paidAmount), 0);
+}
+
 export function refundablePayments(
   invoice?: { Payment?: Payment[] | null; Refund?: Refund[] | null } | null,
 ): RefundablePayment[] {
@@ -111,6 +119,7 @@ export function refundablePayments(
     refundedByPayment[r.paymentId] = (refundedByPayment[r.paymentId] ?? 0) + num(r.refundAmount);
   }
   return (invoice?.Payment ?? [])
+    .filter((p) => !CLAIM_DEDUCTIONS.has(String(p.gatewayProvider ?? "")))
     .map((p) => ({ ...p, refundable: num(p.paidAmount) - (refundedByPayment[p.paymentId] ?? 0) }))
     .filter((p) => p.refundable > EPSILON);
 }
