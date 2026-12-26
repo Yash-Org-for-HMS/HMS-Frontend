@@ -32,6 +32,9 @@ vi.mock("@/api/axios", () => ({
   API_URL: "http://localhost:5000/api",
 }));
 
+// Saving is the hospital admin's: these tests run as one.
+vi.mock("@/providers/HospitalAuthContext", () => ({ useOptionalHospitalAuth: () => ({ user: { role: "H_ADMIN" } }) }));
+
 import GstSetup from "./GstSetup";
 
 /** The chip lives in the toolbar; find it by the text each state uses. */

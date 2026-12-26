@@ -10,6 +10,8 @@ import { apiErrorText, getApiErrorMessage } from "@/utils/apiError";
 import ErrorState from "@/components/ErrorState";
 import { ListSkeleton } from "@/components/TableRowsSkeleton";
 import { useToast } from "@/providers/ToastContext";
+import { useOptionalHospitalAuth } from "@/providers/HospitalAuthContext";
+import { hasRole } from "@/constants/roles";
 import { SEMANTIC, alpha } from "@/styles/accents";
 
 type Row = {
@@ -44,6 +46,8 @@ const RATES = [0, 0.25, 3, 5, 12, 18, 28, 40];
  * thirty medicines should be one action, not sixty round trips.
  */
 export default function GstSetup() {
+  // Saving is the hospital admin's (the server refuses anyone else); others see the rates read-only.
+  const canSave = hasRole(useOptionalHospitalAuth()?.user, "H_ADMIN");
   const qc = useQueryClient();
   const toast = useToast();
   const [tab, setTab] = useState(0);
@@ -202,7 +206,7 @@ export default function GstSetup() {
 
         {/* Set one code and rate across everything currently listed - the point
             of doing this here rather than row by row in another screen. */}
-        <BulkBar count={rows.length} onApply={applyToVisible} />
+        {canSave && <BulkBar count={rows.length} onApply={applyToVisible} />}
 
         <TableContainer sx={{ maxHeight: "max(320px, calc(100vh - 460px))" }}>
           <Table stickyHeader size="small">
@@ -245,7 +249,7 @@ export default function GstSetup() {
                     </TableCell>
                     <TableCell>
                       <TextField
-                        select size="small" fullWidth value={v.taxPercent}
+                        select size="small" fullWidth value={v.taxPercent} disabled={!canSave}
                         onChange={(e) => setEdit(r.id, { taxPercent: Number(e.target.value) })}
                       >
                         {RATES.map((x) => (
@@ -261,7 +265,7 @@ export default function GstSetup() {
                           said three other ways: the red border here, the
                           placeholder, and the counting chip above. */}
                       <TextField
-                        size="small" fullWidth value={v.hsnCode}
+                        size="small" fullWidth value={v.hsnCode} disabled={!canSave}
                         placeholder={gap ? "Needs a code" : v.taxPercent > 0 ? "e.g. 3004" : "not needed"}
                         onChange={(e) => setEdit(r.id, { hsnCode: e.target.value })}
                         error={gap}
@@ -303,7 +307,7 @@ export default function GstSetup() {
           <Typography variant="caption" sx={{ color: "text.secondary" }}>
             {edited ? `${edited} unsaved change${edited === 1 ? "" : "s"}` : "No unsaved changes"}
           </Typography>
-          <Box sx={{ display: "flex", gap: 1.5 }}>
+          {canSave ? <Box sx={{ display: "flex", gap: 1.5 }}>
             {edited > 0 && (
               <Button type="button" onClick={() => setEdits({})} sx={{ textTransform: "none", color: "text.secondary" }}>
                 Discard
@@ -316,7 +320,7 @@ export default function GstSetup() {
             >
               {save.isPending ? "Saving…" : `Save ${edited || ""}`.trim()}
             </Button>
-          </Box>
+          </Box> : <Typography variant="caption" sx={{ color: "text.secondary" }}>Only the hospital admin can change GST rates</Typography>}
         </Box>
       </Paper>
 
