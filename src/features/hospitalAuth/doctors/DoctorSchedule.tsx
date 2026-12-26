@@ -18,6 +18,7 @@ import FormSkeleton from "@/components/skeletons/FormSkeleton";
 import { useHospitalAuth } from "@/providers/HospitalAuthContext";
 import { overlappingWindows } from "@/features/reception/doctorSlots";
 import ScheduleWeekView from "./ScheduleWeekView";
+import LeaveBookedNotice, { type LeaveBooking } from "@/components/doctor/LeaveBookedNotice";
 import { BRANCH_COLOURS, EVERY_BRANCH_COLOUR } from "./scheduleColours";
 
 const HOSP = BRAND.action;
@@ -41,6 +42,8 @@ export default function DoctorSchedule() {
   const toast = useToast();
 
   const [loading, setLoading] = useState(false);
+  // Bookings the saved hours no longer cover: shown here instead of leaving the page.
+  const [outsideHours, setOutsideHours] = useState<LeaveBooking[]>([]);
   const [doctorName, setDoctorName] = useState("");
   const [days, setDays] = useState<DayCfg[]>(blankDays());
   const [tpl, setTpl] = useState<Win>({ ...DEFAULT_WINDOW });
@@ -160,8 +163,10 @@ export default function DoctorSchedule() {
 
     setLoading(true);
     try {
-      await axiosInstance.put(`/hospital/doctors/${id}/schedule`, { schedules });
+      const res = await axiosInstance.put(`/hospital/doctors/${id}/schedule`, { schedules });
       toast.success("Schedule saved");
+      const stranded: LeaveBooking[] = res.data?.data?.outsideHours ?? [];
+      if (stranded.length) { setOutsideHours(stranded); setLoading(false); return; }
       navigate("/hospital/doctors");
     } catch (err: unknown) {
       toast.error(getApiErrorMessage(err, "An error occurred"));
@@ -183,6 +188,12 @@ export default function DoctorSchedule() {
           </Button>
         }
       />
+
+      {outsideHours.length > 0 && (
+        <Box sx={{ mb: 2 }}>
+          <LeaveBookedNotice booked={outsideHours} where="outside the new hours" onClose={() => navigate("/hospital/doctors")} />
+        </Box>
+      )}
 
       <form onSubmit={handleSubmit}>
         {/* ── The week, drawn ─────────────────────────────────────────────── */}

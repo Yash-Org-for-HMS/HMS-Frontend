@@ -198,7 +198,10 @@ export default function BillingModal({ open, onClose, appointmentId, patientName
         // Generate new if none exists
         const generateRes = await axiosInstance.post(`/reception/billing/appointments/${appointmentId}/generate-invoice`);
         if (generateRes.data.success) {
-          currentInvoice = generateRes.data.data;
+          // Read it back: the new invoice comes without the patient's UHID, age and
+          // doctor, so the first receipt showed them as "-" until the next load.
+          const fresh = await axiosInstance.get(`/reception/billing/appointments/${appointmentId}/invoice`).catch(() => null);
+          currentInvoice = fresh?.data?.data ?? generateRes.data.data;
         }
       }
       

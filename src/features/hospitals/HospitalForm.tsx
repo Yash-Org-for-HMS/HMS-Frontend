@@ -313,7 +313,7 @@ export default function HospitalForm() {
                 disabled={!isEdit}
                 placeholder={isEdit ? "" : "Auto-generated"}
                 inputProps={{ maxLength: 10, style: { textTransform: "uppercase" } }}
-                helperText={isEdit ? "Unique identifier (e.g. CITY01)" : "Auto-generated if left blank"}
+                helperText={isEdit ? "Unique identifier (e.g. CITY01)" : "Short code staff login IDs start with. Blank = the name's initials (Sahyog Test Hospital = STH)"}
                 
                 FormHelperTextProps={{ sx: { color: "text.secondary" } }}
               />

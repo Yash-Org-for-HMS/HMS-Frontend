@@ -207,6 +207,23 @@ export function menuPathsFor(user: RoleHolder | null | undefined, panel: Panel):
 }
 
 /**
+ * Does the hospital panel's menu offer this page to this login? A role-limited
+ * login (Auditor, HR Admin) sees only its own pages; otherwise `needs` limits
+ * it to those roles and `adminOnly` to admins. Shared by the sidebar and the
+ * tabs of the grouped setup pages so the two never disagree.
+ */
+export function hospitalPageVisible(
+  user: RoleHolder | null | undefined,
+  page: { path: string; needs?: string[]; adminOnly?: boolean },
+  onlyPaths: Set<string> | null = menuPathsFor(user, "hospital"),
+): boolean {
+  if (onlyPaths) return onlyPaths.has(page.path);
+  if (page.needs && !hasRole(user, ...page.needs)) return false;
+  if (page.adminOnly) return isAdminUser(user);
+  return true;
+}
+
+/**
  * May this login open this page of the panel? The same rule as the menu, by
  * prefix: a role's page covers the pages under it ("/reception/patients" covers
  * "/reception/patients/:id/edit"). Every role reads its panel's announcements.

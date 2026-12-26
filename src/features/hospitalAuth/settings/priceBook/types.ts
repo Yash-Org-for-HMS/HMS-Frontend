@@ -33,7 +33,7 @@ export const validPrice = (v: string) => v === "" || (Number.isFinite(Number(v))
 export const HEAD = { fontWeight: 600, color: "text.secondary", fontSize: 12.5, textTransform: "uppercase", letterSpacing: 0.4, whiteSpace: "nowrap" } as const;
 
 /** Price Book lists that are not Schedule of Charges categories (used in ?view= links). */
-export const PRICE_BOOK_VIEW = { roomRent: ROOM_RENT_ID, doctors: "__DOCTORS__", medicines: "__MEDICINES__", vaccines: "__VACCINES__" } as const;
+export const PRICE_BOOK_VIEW = { roomRent: ROOM_RENT_ID, doctors: "__DOCTORS__", medicines: "__MEDICINES__", vaccines: "__VACCINES__", rateCards: "__RATE_CARDS__" } as const;
 
 /** A list's rows scroll inside the panel; the column titles stay on top (with a stickyHeader table). */
 export const SCROLL_AREA = { flex: 1, minHeight: 0, overflow: "auto", border: 0, borderRadius: 0, boxShadow: "none" } as const;

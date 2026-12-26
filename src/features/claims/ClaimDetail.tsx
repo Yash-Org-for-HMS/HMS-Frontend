@@ -20,6 +20,9 @@ import ClaimDocumentsSection from "./ClaimDocumentsSection";
 import DiagnosisPanel from "@/components/clinical/DiagnosisPanel";
 import { statusMeta, CLAIM_DOC_CATALOG } from "./claimMeta";
 
+/** Statuses in which the payer can pay - mirrors recordSettlement on the server. */
+const SETTLEABLE = new Set(["CLAIM_SUBMITTED", "CLAIM_QUERIED", "PARTIALLY_SETTLED"]);
+
 const ACCENT = BRAND.action;
 
 function Field({ label, value }: { label: string; value: any }) {
@@ -60,6 +63,10 @@ export default function ClaimDetail() {
   if (isError || !claim) return <ErrorState message={apiErrorText(error)} onRetry={() => refetch()} />;
 
   const m = statusMeta(claim.status);
+  const settleBlocked = !claim.invoice ? "Link the bill first"
+    : SETTLEABLE.has(claim.status) ? null
+    : ["SETTLED", "REJECTED", "CLOSED"].includes(claim.status) ? `This claim is ${m.label.toLowerCase()} - no more payments to record`
+    : "Submit the claim to the payer first (Advance status → Claim Submitted)";
   const inr = (v: any) => (v != null ? formatINR(Number(v)) : "-");
 
   return (
@@ -124,10 +131,14 @@ export default function ClaimDetail() {
               <Button size="small" onClick={() => setLinkOpen(true)} sx={{ textTransform: "none", color: ACCENT }}>
                 {claim.invoice ? `Bill: ${claim.invoice.invoiceNumber}` : "Link bill"}
               </Button>
-              {/* A settlement is booked against the bill, so it needs one linked (an IPD claim gets the discharge bill at discharge). */}
-              <Button size="small" variant="outlined" startIcon={<PaymentsRounded fontSize="small" />} onClick={() => setSettleOpen(true)} disabled={!claim.invoice} title={claim.invoice ? undefined : "Link the bill first"} sx={{ borderColor: "divider", color: "text.primary" }}>
-                Record settlement
-              </Button>
+              {/* A settlement is booked against the bill, so it needs one linked (an IPD claim gets the discharge bill at discharge),
+                  and the payer can only pay a claim that was sent to it - the same statuses the server accepts. The span carries
+                  the hint, since a disabled button shows no tooltip of its own. */}
+              <span title={settleBlocked ?? undefined}>
+                <Button size="small" variant="outlined" startIcon={<PaymentsRounded fontSize="small" />} onClick={() => setSettleOpen(true)} disabled={!!settleBlocked} sx={{ borderColor: "divider", color: "text.primary" }}>
+                  Record settlement
+                </Button>
+              </span>
             </Box>
             {/* Reconciliation - what the payer owes vs what the patient must cover. */}
             <Grid container spacing={1.5} sx={{ mb: 1 }}>
