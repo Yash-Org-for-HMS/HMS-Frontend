@@ -30,6 +30,7 @@ export const PAYER_TYPE_OPTIONS = [
   { value: "TPA", label: "TPA" },
   { value: "PRIVATE_INSURER", label: "Private Insurer" },
   { value: "GOVT_SCHEME", label: "Government Scheme" },
+  { value: "CORPORATE", label: "Corporate" },
 ];
 
 export const RELATION_OPTIONS = ["Self", "Spouse", "Child", "Parent", "Other"];
