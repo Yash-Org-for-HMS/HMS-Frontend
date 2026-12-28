@@ -1,8 +1,7 @@
-import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import {
-  Alert, Box, Button, Chip, List, ListItemButton, ListItemText, Paper, Stack, ToggleButton, ToggleButtonGroup, Typography,
+  Alert, Box, Button, Chip, List, ListItemButton, ListItemText, Paper, Stack, Typography,
 } from "@mui/material";
 import { CheckCircleRounded, ErrorOutlineRounded, RadioButtonUncheckedRounded, OpenInNewRounded, UploadFileRounded } from "@mui/icons-material";
 import { axiosInstance } from "@/api/axios";
@@ -10,45 +9,40 @@ import PageHeader from "@/components/layout/PageHeader";
 import ErrorState from "@/components/ErrorState";
 import { apiErrorText } from "@/utils/apiError";
 import { SEMANTIC } from "@/styles/accents";
-import ListGrid from "./ListGrid";
-import { NewLoginsPanel, type NewLogin } from "./NewLogins";
 
 /**
  * The Setup Center (Dec 2026): everything a hospital needs before its first
  * patient, step by step in the order it is set up, each with where it stands
- * (counts, and the gaps that would block billing) and its lists as grids to
- * type or paste many rows into at once. Replaces filling the Excel workbook;
- * a workbook already filled can still be uploaded.
- *
- * Existing rows are changed on each list's own screen (linked from its step);
- * prices for many rows at once in the Price Book.
+ * (counts, and the gaps that would block billing) and a link to the page where
+ * each list is kept. Status only (Dec 28): rows are added and changed on those
+ * pages, prices for many rows at once in the Price Book, and many rows at once
+ * by uploading the filled workbook.
  */
 
 type Status = { key: string; counts: { label: string; value: number }[]; gaps: string[]; notes?: string[]; state: "done" | "partly" | "empty" };
-type SheetInfo = { key: string; title: string; notes: string[]; allowed: boolean; module: string | null };
-type Step = { key: string; title: string; what: string; links: { label: string; to: string }[]; sheets: string[] };
+type Step = { key: string; title: string; what: string; links: { label: string; to: string }[]; inWorkbook: boolean };
 
 const STEPS: Step[] = [
   { key: "hospital", title: "Hospital & branches", what: "Name, address, registration and logo, and the branches.",
-    links: [{ label: "Organisation profile", to: "/hospital/profile" }, { label: "Branches", to: "/hospital/branches" }], sheets: [] },
+    links: [{ label: "Organisation profile", to: "/hospital/profile" }, { label: "Branches", to: "/hospital/branches" }], inWorkbook: false },
   { key: "departments", title: "Departments", what: "Clinical and other departments at each branch.",
-    links: [{ label: "Departments", to: "/hospital/departments" }], sheets: ["departments"] },
+    links: [{ label: "Departments", to: "/hospital/departments" }], inWorkbook: true },
   { key: "facility", title: "Wards, rooms & beds", what: "Floors, then wards and units, then every room and bed.",
-    links: [{ label: "Wards & beds", to: "/hospital/facility-setup" }], sheets: ["floors", "wards", "beds"] },
+    links: [{ label: "Wards & beds", to: "/hospital/facility-setup" }], inWorkbook: true },
   { key: "roomRent", title: "Room rent", what: "Rent and nursing per room class, for cash patients and on insurer lists.",
-    links: [{ label: "Room rent in the Price Book", to: "/hospital/price-book?view=__ROOM_RENT__" }], sheets: ["roomRent", "rateListRent"] },
+    links: [{ label: "Room rent in the Price Book", to: "/hospital/price-book?view=__ROOM_RENT__" }], inWorkbook: true },
   { key: "staff", title: "Staff & logins", what: "Everyone who works here; a login for those who use Dolphin.",
-    links: [{ label: "Staff Directory", to: "/hospital/staff" }, { label: "Logins & roles", to: "/hospital/users" }], sheets: ["staff"] },
+    links: [{ label: "Staff Directory", to: "/hospital/staff" }, { label: "Logins & roles", to: "/hospital/users" }], inWorkbook: true },
   { key: "doctors", title: "Doctor fees", what: "Each doctor's OPD and ward-visit fee and OPD days.",
-    links: [{ label: "Doctors", to: "/hospital/doctors" }, { label: "Doctor fees in the Price Book", to: "/hospital/price-book?view=__DOCTORS__" }], sheets: ["doctorFees"] },
+    links: [{ label: "Doctors", to: "/hospital/doctors" }, { label: "Doctor fees in the Price Book", to: "/hospital/price-book?view=__DOCTORS__" }], inWorkbook: true },
   { key: "charges", title: "Services & charges", what: "Procedures, consumables, lab tests and scans, with prices.",
-    links: [{ label: "Schedule of Charges", to: "/hospital/soc" }, { label: "Price Book", to: "/hospital/price-book" }], sheets: ["rateCard", "labTests", "radiology", "surgeryGrades"] },
+    links: [{ label: "Schedule of Charges", to: "/hospital/soc" }, { label: "Price Book", to: "/hospital/price-book" }], inWorkbook: true },
   { key: "insurance", title: "Insurance & TPA", what: "Insurers, TPAs and schemes, and the rate card each bills by.",
-    links: [{ label: "Insurance & TPA", to: "/hospital/insurance" }, { label: "Insurer rate cards", to: "/hospital/price-book?view=__RATE_CARDS__" }], sheets: ["payers", "rateListPrices"] },
+    links: [{ label: "Insurance & TPA", to: "/hospital/insurance" }, { label: "Insurer rate cards", to: "/hospital/price-book?view=__RATE_CARDS__" }], inWorkbook: true },
   { key: "pharmacy", title: "Medicines & stock", what: "Suppliers, the medicine list with prices, and stock on the shelf today.",
-    links: [{ label: "Medicines", to: "/hospital/medicines" }], sheets: ["suppliers", "medicines", "openingStock"] },
+    links: [{ label: "Medicines", to: "/hospital/medicines" }], inWorkbook: true },
   { key: "packages", title: "Packages", what: "What each package includes (the package itself is a charge).",
-    links: [{ label: "Schedule of Charges", to: "/hospital/soc" }], sheets: ["packages"] },
+    links: [{ label: "Schedule of Charges", to: "/hospital/soc" }], inWorkbook: true },
 ];
 
 const STATE = {
@@ -59,30 +53,22 @@ const STATE = {
 
 export default function SetupCenter() {
   const navigate = useNavigate();
-  const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
   const stepKey = STEPS.some((s) => s.key === params.get("step")) ? params.get("step")! : STEPS[0].key;
   const step = STEPS.find((s) => s.key === stepKey)!;
-  const [sheetPick, setSheetPick] = useState<Record<string, string>>({});
-  const [logins, setLogins] = useState<NewLogin[]>([]);
 
   const statusQ = useQuery<Status[]>({ queryKey: ["setup-status"], queryFn: async () => (await axiosInstance.get("/hospital/setup-import/status")).data.data });
-  const { data: sheets = [] } = useQuery<SheetInfo[]>({ queryKey: ["setup-import-sheets"], queryFn: async () => (await axiosInstance.get("/hospital/setup-import/sheets")).data.data });
   const statusOf = (k: string) => statusQ.data?.find((s) => s.key === k);
   const st = statusOf(step.key);
-  const stepSheets = step.sheets.map((k) => sheets.find((s) => s.key === k)).filter(Boolean) as SheetInfo[];
-  const usable = stepSheets.filter((s) => s.allowed);
-  const sheet = usable.find((s) => s.key === sheetPick[step.key]) ?? usable[0];
   const done = (statusQ.data ?? []).filter((s) => s.state === "done").length;
 
   return (
     <Box>
       <PageHeader
         title="Setup Center"
-        subtitle={statusQ.data ? `${done} of ${STEPS.length} steps done. Work down the list: type or paste many rows at once, and fix what is marked.` : "Everything the hospital needs before its first patient, step by step."}
+        subtitle={statusQ.data ? `${done} of ${STEPS.length} steps done. Work down the list: open each page and fix what is marked.` : "Everything the hospital needs before its first patient, step by step."}
         actions={<Button variant="outlined" startIcon={<UploadFileRounded />} onClick={() => navigate("/hospital/setup-import")} sx={{ textTransform: "none" }}>Upload a filled workbook</Button>}
       />
-      <NewLoginsPanel logins={logins} />
       {statusQ.isError && <ErrorState message={apiErrorText(statusQ.error)} onRetry={() => statusQ.refetch()} />}
 
       <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0,1fr)", md: "280px minmax(0,1fr)" }, gap: 2.5, alignItems: "start" }}>
@@ -132,26 +118,10 @@ export default function SetupCenter() {
             ))}
           </Stack>
 
-          {step.sheets.length > 0 && (
-            <Box sx={{ mt: 3 }}>
-              <Typography sx={{ fontWeight: 700, mb: 1 }}>Add many at once</Typography>
-              {stepSheets.length > 1 && (
-                <ToggleButtonGroup exclusive size="small" value={sheet?.key ?? ""} onChange={(_, v) => v && setSheetPick({ ...sheetPick, [step.key]: v })} sx={{ mb: 1.5, flexWrap: "wrap" }}>
-                  {stepSheets.map((s) => (
-                    <ToggleButton key={s.key} value={s.key} disabled={!s.allowed} sx={{ textTransform: "none", px: 1.75 }}>{s.title}</ToggleButton>
-                  ))}
-                </ToggleButtonGroup>
-              )}
-              {sheet ? (
-                <ListGrid key={sheet.key} sheetKey={sheet.key} title={sheet.title} notes={sheet.notes}
-                  onAdded={() => { qc.invalidateQueries({ queryKey: ["setup-status"] }); }}
-                  onLogins={(l) => setLogins((all) => [...all, ...l])} />
-              ) : (
-                <Alert severity="info">
-                  {stepSheets.length ? `Only ${stepSheets[0].module ? `hospitals with the ${stepSheets[0].module} module, and ` : ""}the hospital admin can add these lists.` : "Loading..."}
-                </Alert>
-              )}
-            </Box>
+          {step.inWorkbook && (
+            <Typography variant="body2" sx={{ color: "text.secondary", mt: 2 }}>
+              Many rows at once: fill this list in the workbook and use Upload a filled workbook.
+            </Typography>
           )}
         </Paper>
       </Box>
