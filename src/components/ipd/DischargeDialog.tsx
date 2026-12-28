@@ -496,7 +496,7 @@ export default function DischargeDialog({ open, onClose, onDone, admissionId }: 
               </Box>
               {claimOpen ? (
                 <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>
-                  Kept aside for the insurance claim, not taken off the bill. Once the payer settles, use it on what is left from the admissions list, and refund the rest.
+                  Kept aside for the claim, not taken off the bill. Once the payer settles, use it on what is left from the admissions list, and refund the rest.
                 </Typography>
               ) : (
                 <Box sx={{ display: "flex", justifyContent: "space-between" }}>
