@@ -18,6 +18,8 @@ type Health = {
   databaseBytes: number | null;
   serverUpSeconds: number;
   updaterDesk?: { available: boolean; lastSeenAt: string | null; ip: string | null };
+  /** Servers taking time from an updater desk only (engine no-internet.ps1). */
+  clock?: { state?: string; movedLast24hSeconds?: number; heldSince?: string | null } | null;
 };
 
 const gb = (b: number) => `${(b / 1024 ** 3).toFixed(1)} GB`;
@@ -100,6 +102,15 @@ export default function ServerHealthDialog({ onClose }: { onClose: () => void })
           value={!h.backup?.usb ? "None yet - plug in the DOLPHIN-USB drive" : h.backup.usb.ok ? `${ago(h.backup.usb.at, now)} (${when(h.backup.usb.at)})` : `FAILED: ${h.backup.usb.message ?? ""}`}
           tone={!h.backup?.usb ? "warn" : h.backup.usb.ok ? "ok" : "bad"}
         />
+        {h.clock?.state && (
+          <Row
+            label="Clock"
+            value={h.clock.state === "HELD"
+              ? `Held since ${when(h.clock.heldSince)}: it moved ${Math.round(Math.abs(h.clock.movedLast24hSeconds ?? 0) / 60)} minutes in a day. Check the updater desk PC's clock`
+              : "Taking time from the updater desk"}
+            tone={h.clock.state === "HELD" ? "warn" : "ok"}
+          />
+        )}
         <Row
           label="Disk mirror"
           value={!h.mirror ? "Not used on this server" : h.mirror.state === "healthy" ? "Both disks working" : h.mirror.state === "rebuilding" ? "Copying onto the new disk" : "ONE DISK HAS FAILED - replace it soon"}
