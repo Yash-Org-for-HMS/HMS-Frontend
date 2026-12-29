@@ -12,7 +12,7 @@ import {
   Box, Drawer, List, Typography, Divider, ListItem, ListItemButton, ListItemIcon, ListItemText, useTheme, useMediaQuery, Badge,
 } from "@mui/material";
 import {
-  DashboardRounded, AccountCircleRounded, CalendarTodayRounded, PersonAddRounded, QueueRounded, ReceiptRounded, MedicalServicesRounded, ApartmentRounded, CallSplitRounded, AssessmentRounded, LocalHotelRounded, HotelRounded, NotificationsRounded, HealthAndSafetyRounded, LockRounded, EventNoteRounded, WorkRounded, FolderSharedRounded, EventAvailableRounded, Inventory2Rounded,
+  DashboardRounded, AccountCircleRounded, CalendarTodayRounded, PersonAddRounded, QueueRounded, QrCode2Rounded, ReceiptRounded, MedicalServicesRounded, ApartmentRounded, CallSplitRounded, AssessmentRounded, LocalHotelRounded, HotelRounded, NotificationsRounded, HealthAndSafetyRounded, LockRounded, EventNoteRounded, WorkRounded, FolderSharedRounded, EventAvailableRounded, Inventory2Rounded,
 } from "@mui/icons-material";
 import { useHospitalAuth } from "@/providers/HospitalAuthContext";
 import { assetUrl } from "@/utils/assetUrl";
@@ -88,6 +88,7 @@ export default function ReceptionLayout() {
         { text: "All Patients", icon: <AccountCircleRounded />, path: "/reception/patients" },
         { text: "Appointments", icon: <CalendarTodayRounded />, path: "/reception/appointments" },
         { text: "Patient Queue", icon: <QueueRounded />, path: "/reception/queue" },
+        { text: "ABHA tokens", icon: <QrCode2Rounded />, path: "/reception/abha-tokens" },
       ],
     },
     {

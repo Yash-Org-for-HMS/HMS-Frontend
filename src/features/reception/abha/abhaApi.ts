@@ -113,3 +113,24 @@ export function abhaNumberFromScan(text: string): string | null {
   return m ? m[0] : null;
 }
 
+
+/** ABDM Scan and Register (M1): tokens from patients who scanned the counter QR. */
+export interface ShareToken {
+  shareTokenId: string;
+  counterId: string;
+  tokenNumber: number;
+  status: "WAITING" | "SEEN";
+  newPatient: boolean;
+  matchedBy: string;
+  abhaAddress: string;
+  createdAt: string;
+  seenAt: string | null;
+  patient: { patientId: string; uhidNumber: string; name: string; phone: string } | null;
+}
+
+export const abhaShareApi = {
+  tokens: async (): Promise<ShareToken[]> => (await axiosInstance.get("/reception/abha-share/tokens")).data.data,
+  markSeen: async (id: string) => (await axiosInstance.post(`/reception/abha-share/tokens/${id}/seen`)).data.data,
+  qr: async (counter: string): Promise<{ url: string; counterId: string; branchName: string; sandbox: boolean }> =>
+    (await axiosInstance.get("/reception/abha-share/qr", { params: { counter } })).data.data,
+};

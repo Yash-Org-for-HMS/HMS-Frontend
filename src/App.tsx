@@ -115,6 +115,7 @@ const OtCaseBilling = lazy(() => import("@/features/ipd/OtCaseBilling"));
 const OtBillPrint = lazy(() => import("@/features/ipd/OtBillPrint"));
 const OtReports = lazy(() => import("@/features/ipd/OtReports"));
 const QueueDashboard = lazy(() => import("@/features/reception/QueueDashboard"));
+const AbhaTokensPage = lazy(() => import("@/features/reception/abha/AbhaTokensPage"));
 const Billing = lazy(() => import("@/features/billing/Billing"));
 const NotificationsLog = lazy(() => import("@/features/reception/NotificationsLog"));
 const Announcements = lazy(() => import("@/features/announcements/Announcements"));
@@ -453,6 +454,7 @@ function App() {
             <Route path="/reception/ipd/ot-cases/:id" element={elGated(OtCaseBilling, "IPD", "Operating List")} />
 
             <Route path="/reception/queue" element={el(QueueDashboard)} />
+            <Route path="/reception/abha-tokens" element={el(AbhaTokensPage)} />
             <Route path="/reception/billing" element={elGated(Billing, "Billing", "Billing")} />
             <Route path="/reception/claims" element={el(ClaimsList)} />
             <Route path="/reception/claims/reports" element={el(ClaimReports)} />
