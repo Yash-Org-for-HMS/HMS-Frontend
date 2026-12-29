@@ -26,6 +26,7 @@ import VitalsModal from "./VitalsModal";
 import CheckoutDialog from "@/components/reception/CheckoutDialog";
 import { useSocket } from "@/hooks/useSocket";
 import PageHeader from "@/components/layout/PageHeader";
+import AbhaCounterChip from "./abha/AbhaCounterChip";
 import { QUEUE_POLL_MS, QUEUE_LIVE_FALLBACK_MS } from "@/constants/intervals";
 import { refetchUnlessFresh, isOpdQueueEvent } from "@/utils/liveRefresh";
 import { SEMANTIC, NEUTRAL, BRAND } from "@/styles/accents";
@@ -277,6 +278,8 @@ export default function QueueDashboard({ readOnly = false }: { readOnly?: boolea
         subtitle="Monitor and manage today's patient queue"
         actions={
           <>
+          {/* Patients who scanned in at the counter with their ABHA app (reception only). */}
+          {!readOnly && <AbhaCounterChip />}
           {/* Only worth showing when there is more than one doctor to choose
               between - a single-doctor clinic gets a control that can only ever
               say what the screen already shows. */}
