@@ -39,12 +39,15 @@ const mb = (b: number) => `${(b / 1024 ** 2).toFixed(1)} MB`;
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "-");
 
 /**
- * Releases for hospital servers (hospital server mode, Phase 4). dolphin-deploy
- * builds, stores and publishes them from the cloud box (no upload here); this
- * page lists them and can publish one again - to test servers first, then to
- * every server not on hold. Each server downloads it, checks it, prepares it
- * by day and installs at 03:00 (or now), going back by itself if it fails.
+ * Releases for hospital servers (hospital server mode, Phase 4). Linux ones are
+ * built on the cloud box by dolphin-deploy; Windows ones on the office PC by
+ * publish-windows-release.ps1, then stored and signed by the cloud (no upload
+ * here). This page lists them and can publish one again - to test servers
+ * first, then to every server not on hold; each server gets only releases for
+ * its own platform. Each server downloads it, checks it, prepares it by day
+ * and installs at 03:00 (or now), going back by itself if it fails.
  */
+const isWindows = (name: string) => name.endsWith("-win-x64");
 export default function ReleasesTab() {
   const toast = useToast();
   const qc = useQueryClient();
@@ -60,9 +63,10 @@ export default function ReleasesTab() {
   });
 
   const publish = useMutation({
-    mutationFn: async () => (await axiosInstance.post(`/server-releases/${publishing!.serverReleaseId}/publish`, { scope, installMode: mode })).data.data as { servers: number },
+    mutationFn: async () => (await axiosInstance.post(`/server-releases/${publishing!.serverReleaseId}/publish`, { scope, installMode: mode })).data.data as { servers: number; otherPlatform?: number },
     onSuccess: (d) => {
-      toast.success(`Published to ${d.servers} server${d.servers === 1 ? "" : "s"}`);
+      const other = d.otherPlatform ? ` (${d.otherPlatform} on the other platform left as they are)` : "";
+      toast.success(`Published to ${d.servers} server${d.servers === 1 ? "" : "s"}${other}`);
       setPublishing(null);
       qc.invalidateQueries({ queryKey: ["server-releases", "servers"] });
     },
@@ -82,9 +86,9 @@ export default function ReleasesTab() {
 
 
       <Alert severity="info" sx={{ borderRadius: 3 }}>
-        New releases come from the cloud update itself: after <b>dolphin-deploy</b> updates the cloud, it asks whether to send
-        the same version to hospital servers (test / all / no). To send the live version later, run <b>dolphin-release</b> on
-        the cloud server. No file to build or upload.
+        After <b>dolphin-deploy</b> updates the cloud, send the same version to Windows hospital servers from the office PC:
+        <b> publish-windows-release.ps1 -Scope test</b>, then <b>-Scope all</b>. It builds the Windows release there and the
+        cloud signs it. Each server only gets releases for its own platform (Windows or Linux).
       </Alert>
 
       <Paper elevation={2} sx={{ p: 2.5, borderRadius: 3, border: "1px solid", borderColor: "divider" }}>
@@ -101,7 +105,8 @@ export default function ReleasesTab() {
                 {releases.data.map((r) => (
                   <TableRow key={r.serverReleaseId}>
                     <TableCell sx={{ fontFamily: "monospace", fontSize: 12, overflowWrap: "anywhere" }}>
-                      {r.name} {r.testOnly && <Chip size="small" label="Test servers only" sx={{ ml: 1 }} />}
+                      {r.name} <Chip size="small" variant="outlined" label={isWindows(r.name) ? "Windows" : "Linux"} sx={{ ml: 1 }} />
+                      {r.testOnly && <Chip size="small" label="Test servers only" sx={{ ml: 1 }} />}
                     </TableCell>
                     <TableCell sx={{ whiteSpace: "nowrap" }}>{mb(r.sizeBytes)}</TableCell>
                     <TableCell sx={{ whiteSpace: "nowrap" }}>{when(r.createdAt)}</TableCell>

@@ -61,7 +61,7 @@ export default function SiteChip() {
   let tip = "Dolphin runs on this hospital's own server. Internet: connected.";
   if (!info.internet) {
     label = "Hospital server - internet off";
-    tip = "Everything inside the hospital keeps working. Waiting for the internet: SMS, AI suggestions, access from outside, updates.";
+    tip = "Everything inside the hospital keeps working. Waiting for the internet: SMS, AI suggestions, updates and the licence renewal.";
   } else if (lowLicence) {
     label = `Hospital server - licence ${lic.daysLeft} day${lic.daysLeft === 1 ? "" : "s"}`;
     tip = `The licence renews by itself while the server has internet. It ends on ${ends}. If it does not renew, contact Dolphin support.`;
