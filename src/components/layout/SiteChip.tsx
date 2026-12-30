@@ -9,6 +9,8 @@ type SiteInfo =
   | {
       mode: "server";
       internet: boolean;
+      /** Kept off the internet on purpose (USB or updater desk): no warning for that. */
+      offline?: boolean;
       licence: { ok: boolean; daysLeft?: number; validUntil?: string | null; reason?: string };
     };
 
@@ -59,14 +61,20 @@ export default function SiteChip() {
 
   let label = "Hospital server";
   let tip = "Dolphin runs on this hospital's own server. Internet: connected.";
-  if (!info.internet) {
+  if (info.offline && lowLicence) {
+    label = `Hospital server - licence ${lic.daysLeft} day${lic.daysLeft === 1 ? "" : "s"}`;
+    tip = `The licence ends on ${ends}. Ask Dolphin support for a new licence file, or check the updater desk PC is on.`;
+  } else if (info.offline) {
+    label = "Hospital server - offline";
+    tip = "This server is kept off the internet on purpose. Updates and the licence come by USB stick or the updater desk.";
+  } else if (!info.internet) {
     label = "Hospital server - internet off";
     tip = "Everything inside the hospital keeps working. Waiting for the internet: SMS, AI suggestions, updates and the licence renewal.";
   } else if (lowLicence) {
     label = `Hospital server - licence ${lic.daysLeft} day${lic.daysLeft === 1 ? "" : "s"}`;
     tip = `The licence renews by itself while the server has internet. It ends on ${ends}. If it does not renew, contact Dolphin support.`;
   }
-  const warn = !info.internet || lowLicence;
+  const warn = lowLicence || (!info.internet && !info.offline);
 
   return (
     <>
