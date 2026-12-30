@@ -5,10 +5,12 @@ import PageHeader from "@/components/layout/PageHeader";
 import OverviewTab from "./OverviewTab";
 import ReleasesTab from "./ReleasesTab";
 import AddServerTab from "./AddServerTab";
+import DownloadsTab from "./DownloadsTab";
 
 const TABS = [
   { key: "overview", label: "Overview" },
   { key: "releases", label: "Releases" },
+  { key: "downloads", label: "Downloads" },
   { key: "add", label: "Add a server" },
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
@@ -45,6 +47,7 @@ export default function HospitalServersPage() {
       </Box>
       {tab === "overview" && <OverviewTab />}
       {tab === "releases" && <ReleasesTab />}
+      {tab === "downloads" && <DownloadsTab />}
       {tab === "add" && <AddServerTab />}
     </PageContainer>
   );
