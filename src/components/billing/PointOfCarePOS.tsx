@@ -356,7 +356,6 @@ export default function PointOfCarePOS({ open, onClose, onSuccess, onPaid, patie
           <MenuItem value="Cash">Cash</MenuItem>
           <MenuItem value="Credit Card">Credit Card</MenuItem>
           <MenuItem value="UPI">UPI / Mobile App</MenuItem>
-          <MenuItem value="Insurance">Insurance</MenuItem>
         </TextField>
         
       </DialogContent>
