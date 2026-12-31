@@ -1,10 +1,13 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Box, Paper, Stack, Typography, Button, CircularProgress, Alert, AlertTitle,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
 } from "@mui/material";
-import { OpenInNewRounded } from "@mui/icons-material";
+import {
+  OpenInNewRounded, WorkspacePremiumRounded, ReceiptLongRounded, CheckCircleRounded,
+  CreditCardRounded, AccountBalanceRounded,
+} from "@mui/icons-material";
 import PageHeader from "@/components/layout/PageHeader";
 import PageContainer from "@/components/layout/PageContainer";
 import { axiosInstance } from "@/api/axios";
@@ -12,7 +15,7 @@ import { getApiErrorMessage } from "@/utils/apiError";
 import { useToast } from "@/providers/ToastContext";
 import SoftChip from "@/components/SoftChip";
 import { formatINR } from "@/utils/format";
-import { SEMANTIC, NEUTRAL, alpha } from "@/styles/accents";
+import { BRAND, SEMANTIC, NEUTRAL, alpha } from "@/styles/accents";
 
 /**
  * What this hospital owes, and how to pay it.
@@ -85,6 +88,35 @@ function headline(d: Subscription): { severity: "success" | "info" | "warning" |
   }
 }
 
+/** The chip beside the plan name and the stripe along the top of its card. */
+const STATUS: Record<Health, { label: string; color: string }> = {
+  NO_PLAN: { label: "No plan", color: NEUTRAL.muted },
+  CURRENT: { label: "Active", color: SEMANTIC.success },
+  DUE: { label: "Payment due", color: SEMANTIC.info },
+  OVERDUE: { label: "Overdue", color: SEMANTIC.warning },
+  SUSPENDED: { label: "Suspended", color: SEMANTIC.danger },
+};
+
+const card = { border: `1px solid ${NEUTRAL.line}`, boxShadow: "none", borderRadius: 3 } as const;
+const label = { fontSize: "0.75rem", fontWeight: 700, color: NEUTRAL.muted, textTransform: "uppercase", letterSpacing: "0.04em" } as const;
+
+function PayWay({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
+  return (
+    <Stack direction="row" spacing={1.5}>
+      <Box sx={{
+        width: 36, height: 36, borderRadius: 2, flexShrink: 0, display: "grid", placeItems: "center",
+        bgcolor: alpha(BRAND.action, 0.08), color: BRAND.action,
+      }}>
+        {icon}
+      </Box>
+      <Box>
+        <Typography variant="body2" sx={{ fontWeight: 700 }}>{title}</Typography>
+        <Typography variant="body2" sx={{ color: NEUTRAL.textSecondary }}>{children}</Typography>
+      </Box>
+    </Stack>
+  );
+}
+
 export default function MySubscription() {
   const toast = useToast();
   const qc = useQueryClient();
@@ -118,6 +150,13 @@ export default function MySubscription() {
   }
 
   const note = headline(data);
+  const status = STATUS[data.health];
+  const annual = data.billingCycle === "ANNUAL";
+  // The oldest unpaid invoice is the one the big button pays; the rest are in the table.
+  const nextUnpaid = data.invoices
+    .filter((i) => i.status === "UNPAID")
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
+  const startPay = (id: string) => { setOpening(id); pay.mutate(id); };
 
   return (
     <PageContainer>
@@ -135,38 +174,84 @@ export default function MySubscription() {
         </Alert>
       )}
 
-      <Paper sx={{ p: 3, mb: 2.5 }}>
-        <Stack direction="row" spacing={4} flexWrap="wrap" useFlexGap>
-          <Box>
-            <Typography variant="caption" sx={{ color: NEUTRAL.muted, fontWeight: 700, display: "block" }}>PLAN</Typography>
-            <Typography sx={{ fontWeight: 700, fontSize: "1rem" }}>{data.plan?.name ?? "-"}</Typography>
+      <Paper sx={{ ...card, mb: 2.5, overflow: "hidden" }}>
+        <Box sx={{ height: 4, bgcolor: status.color }} />
+        <Stack direction="row" alignItems="center" spacing={3} sx={{ p: 3 }} flexWrap="wrap" useFlexGap>
+          <Box sx={{
+            width: 56, height: 56, borderRadius: 2.5, flexShrink: 0, display: "grid", placeItems: "center",
+            bgcolor: alpha(BRAND.action, 0.1), color: BRAND.action,
+          }}>
+            <WorkspacePremiumRounded sx={{ fontSize: 30 }} />
           </Box>
-          <Box>
-            <Typography variant="caption" sx={{ color: NEUTRAL.muted, fontWeight: 700, display: "block" }}>BILLED</Typography>
-            <Typography sx={{ fontWeight: 700, fontSize: "1rem" }}>
-              {data.billingCycle === "ANNUAL" ? "Annually" : "Monthly"}
-              {data.plan?.price != null && (
-                <Typography component="span" sx={{ color: NEUTRAL.muted, fontWeight: 500, ml: 0.75 }}>
-                  · {money(data.plan.price)}
-                </Typography>
-              )}
+
+          <Box sx={{ flex: 1, minWidth: 220 }}>
+            <Typography sx={label}>Current plan</Typography>
+            <Stack direction="row" alignItems="center" spacing={1.25} sx={{ mt: 0.25 }}>
+              <Typography sx={{ fontWeight: 800, fontSize: "1.5rem", letterSpacing: "-0.01em", lineHeight: 1.2 }}>
+                {data.plan?.name ?? "No plan"}
+              </Typography>
+              <SoftChip label={status.label} color={status.color} bg={alpha(status.color, 0.12)} />
+            </Stack>
+            <Typography variant="body2" sx={{ color: NEUTRAL.textSecondary, mt: 0.5 }}>
+              {data.plan?.price != null
+                ? <><b style={{ color: NEUTRAL.textPrimary }}>{money(data.plan.price)}</b> {annual ? "a year, billed annually" : "a month, billed monthly"}</>
+                : annual ? "Billed annually" : "Billed monthly"}
             </Typography>
           </Box>
-          <Box>
-            <Typography variant="caption" sx={{ color: NEUTRAL.muted, fontWeight: 700, display: "block" }}>OUTSTANDING</Typography>
-            <Typography sx={{ fontWeight: 700, fontSize: "1rem", color: data.outstanding > 0 ? SEMANTIC.danger : SEMANTIC.success }}>
+
+          <Box sx={{ pl: 3, borderLeft: `1px solid ${NEUTRAL.line}`, minWidth: 200 }}>
+            <Typography sx={label}>Outstanding</Typography>
+            <Typography sx={{
+              fontWeight: 800, fontSize: "1.5rem", lineHeight: 1.2, mt: 0.25, fontVariantNumeric: "tabular-nums",
+              color: data.outstanding > 0 ? SEMANTIC.dangerDark : NEUTRAL.textPrimary,
+            }}>
               {money(data.outstanding)}
             </Typography>
+            {nextUnpaid ? (
+              <Typography variant="body2" sx={{ color: nextUnpaid.isOverdue ? SEMANTIC.dangerDark : NEUTRAL.textSecondary, mt: 0.5 }}>
+                {nextUnpaid.isOverdue ? "Was due" : "Due"} {day(nextUnpaid.dueDate)}
+              </Typography>
+            ) : (
+              <Stack direction="row" alignItems="center" spacing={0.5} sx={{ mt: 0.5, color: SEMANTIC.successDark }}>
+                <CheckCircleRounded sx={{ fontSize: 16 }} />
+                <Typography variant="body2" sx={{ fontWeight: 600 }}>All paid up</Typography>
+              </Stack>
+            )}
           </Box>
+
+          {nextUnpaid && (
+            <Button
+              variant="contained"
+              size="large"
+              endIcon={<OpenInNewRounded />}
+              disabled={pay.isPending}
+              onClick={() => startPay(nextUnpaid.subscriptionInvoiceId)}
+            >
+              {opening === nextUnpaid.subscriptionInvoiceId && pay.isPending ? "Opening…" : `Pay ${money(nextUnpaid.amount)}`}
+            </Button>
+          )}
         </Stack>
       </Paper>
 
-      <Paper sx={{ p: 0, overflow: "hidden" }}>
-        <Typography sx={{ fontWeight: 700, p: 2.5, pb: 1.5 }}>Invoices</Typography>
+      <Box sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 320px", gap: 2.5, alignItems: "start" }}>
+      <Paper sx={{ ...card, overflow: "hidden" }}>
+        <Stack direction="row" alignItems="center" spacing={1} sx={{ px: 2.5, py: 2, borderBottom: `1px solid ${NEUTRAL.line}` }}>
+          <ReceiptLongRounded sx={{ fontSize: 20, color: NEUTRAL.muted }} />
+          <Typography sx={{ fontWeight: 700 }}>Invoices</Typography>
+          {data.invoices.length > 0 && (
+            <Typography variant="body2" sx={{ color: NEUTRAL.muted }}>· {data.invoices.length}</Typography>
+          )}
+        </Stack>
         {data.invoices.length === 0 ? (
-          <Typography variant="body2" sx={{ color: NEUTRAL.muted, px: 2.5, pb: 2.5 }}>
-            Nothing has been invoiced yet.
-          </Typography>
+          <Stack alignItems="center" spacing={1} sx={{ py: 6, px: 3, textAlign: "center" }}>
+            <Box sx={{ width: 48, height: 48, borderRadius: "50%", display: "grid", placeItems: "center", bgcolor: NEUTRAL.subtle }}>
+              <ReceiptLongRounded sx={{ color: NEUTRAL.muted }} />
+            </Box>
+            <Typography sx={{ fontWeight: 700 }}>No invoices yet</Typography>
+            <Typography variant="body2" sx={{ color: NEUTRAL.muted, maxWidth: 360 }}>
+              Your invoices will show here when your provider raises them. You can pay each one from this page.
+            </Typography>
+          </Stack>
         ) : (
           <TableContainer>
             <Table size="small">
@@ -209,7 +294,7 @@ export default function MySubscription() {
                             variant={inv.isOverdue ? "contained" : "outlined"}
                             endIcon={<OpenInNewRounded sx={{ fontSize: 16 }} />}
                             disabled={pay.isPending}
-                            onClick={() => { setOpening(inv.subscriptionInvoiceId); pay.mutate(inv.subscriptionInvoiceId); }}
+                            onClick={() => startPay(inv.subscriptionInvoiceId)}
                           >
                             {opening === inv.subscriptionInvoiceId && pay.isPending ? "Opening…" : "Pay now"}
                           </Button>
@@ -229,10 +314,23 @@ export default function MySubscription() {
         )}
       </Paper>
 
-      <Typography variant="caption" sx={{ color: NEUTRAL.muted, display: "block", mt: 2 }}>
-        Payments are handled by Razorpay. If online payment is not switched on, pay by bank transfer
-        and your provider will record it against the invoice.
-      </Typography>
+      <Paper sx={{ ...card, p: 2.5 }}>
+        <Typography sx={{ fontWeight: 700, mb: 2 }}>How to pay</Typography>
+        <Stack spacing={2}>
+          <PayWay icon={<CreditCardRounded sx={{ fontSize: 20 }} />} title="Pay online">
+            Press Pay on an invoice. Razorpay opens in a new tab for card, UPI or net banking.
+          </PayWay>
+          <PayWay icon={<AccountBalanceRounded sx={{ fontSize: 20 }} />} title="Bank transfer">
+            If online payment is not switched on, pay by bank transfer. Your provider records it against the invoice.
+          </PayWay>
+        </Stack>
+        {data.graceDays > 0 && (
+          <Typography variant="caption" sx={{ display: "block", color: NEUTRAL.muted, mt: 2, pt: 2, borderTop: `1px solid ${NEUTRAL.line}` }}>
+            Access continues for {data.graceDays} days after an invoice's due date.
+          </Typography>
+        )}
+      </Paper>
+      </Box>
     </PageContainer>
   );
 }
