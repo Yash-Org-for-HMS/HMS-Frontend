@@ -397,11 +397,14 @@ export default function AppointmentsList({ readOnly = false }: { readOnly?: bool
                         {readOnly ? null : <>
                         {appt.statusLabel === 'Scheduled' && (
                           <>
+                            {/* Checked in on its day only: a later booking joined today's queue (Dec 31 audit M15). */}
+                            {!dayjs(appt.appointmentDate).isAfter(dayjs(), 'day') && (
                             <Tooltip title="Check In">
                               <IconButton size="small" onClick={() => setActionDialog({ open: true, type: 'checkin', appt })} sx={{ color: "text.secondary", "&:hover": { color: SEMANTIC.success, bgcolor: "rgba(16,185,129,0.08)" } }}>
                                 <CheckCircleRounded fontSize="small" />
                               </IconButton>
                             </Tooltip>
+                            )}
                             <Tooltip title="Reschedule - change the time, date or doctor">
                               <IconButton size="small" onClick={() => navigate(`/reception/appointments/${appt.appointmentId}/edit`)} sx={{ color: "text.secondary", "&:hover": { color: SEMANTIC.info, bgcolor: "rgba(59,130,246,0.08)" } }}>
                                 <EditCalendarRounded fontSize="small" />
