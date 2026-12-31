@@ -2,12 +2,13 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Box, Grid, Paper, Typography, Chip, IconButton, Menu, MenuItem, ListItemText, Dialog, DialogTitle, DialogContent,
+  Box, Grid, Typography, IconButton, Menu, MenuItem, ListItemText, Dialog, DialogTitle, DialogContent,
   DialogActions, Button, TextField, Table, TableHead, TableRow, TableCell, TableBody, Tooltip,
   RadioGroup, FormControlLabel, Radio,
 } from "@mui/material";
 import {
   DnsRounded, WifiRounded, ReportProblemRounded, ErrorRounded, SystemUpdateAltRounded, MoreVertRounded,
+  ScienceRounded, PauseCircleRounded, SyncAltRounded, WifiOffRounded, CloudDownloadRounded, TaskAltRounded,
 } from "@mui/icons-material";
 import StatCard from "@/components/StatCard";
 import { SEMANTIC, BRAND } from "@/styles/accents";
@@ -15,7 +16,8 @@ import { axiosInstance } from "@/api/axios";
 import { useToast } from "@/providers/ToastContext";
 import { getApiErrorMessage } from "@/utils/apiError";
 import ServerAlertsCard from "../ServerAlertsCard";
-import { ago, day, when, ONLINE_MS, UPDATE_LABEL, type ServerRow } from "./types";
+import { ago, day, when, releaseInfo, shownUpdateState, headSx, bodySx, ONLINE_MS, UPDATE_LABEL, UPDATE_TONE, type ServerRow } from "./types";
+import { SectionCard, StatusPill, DotValue, FlagIcon, TwoLine, type Tone } from "./parts";
 
 /** One download of the hospital's data is allowed and not used yet. */
 const downloadOpen = (s: ServerRow, now: number) =>
@@ -141,84 +143,115 @@ export default function OverviewTab() {
   return (
     <Box sx={{ display: "grid", gap: 2.5 }}>
       <Grid container spacing={2}>
-        <Grid size={{ xs: 6, md: 2.4 }}><StatCard layout="horizontal" icon={<DnsRounded />} label="Servers" value={rows.length} color={BRAND.action}
+        <Grid size={{ xs: 6, md: 2.4 }}><StatCard icon={<DnsRounded />} label="Servers" value={rows.length} color={BRAND.action}
           info="Hospital servers with an active key. A server is a hospital (or branch) that runs Dolphin on its own machine." /></Grid>
-        <Grid size={{ xs: 6, md: 2.4 }}><StatCard layout="horizontal" icon={<WifiRounded />} label="Online" value={online} color={SEMANTIC.success}
+        <Grid size={{ xs: 6, md: 2.4 }}><StatCard icon={<WifiRounded />} label="Online" value={online} color={SEMANTIC.success}
           info="Reported in the last 15 minutes. Each server reports every 5 minutes while its internet works; inside the hospital it keeps working either way." /></Grid>
-        <Grid size={{ xs: 6, md: 2.4 }}><StatCard layout="horizontal" icon={<ReportProblemRounded />} label="Need attention" value={flagged} color={flagged ? SEMANTIC.warning : SEMANTIC.success}
+        <Grid size={{ xs: 6, md: 2.4 }}><StatCard icon={<ReportProblemRounded />} label="Need attention" value={flagged} color={flagged ? SEMANTIC.warning : SEMANTIC.success}
           info="Servers with any problem from their last report: silent, a backup failed or is old, a disk failed or is filling up, licence or certificate not renewing, or an update that failed." /></Grid>
-        <Grid size={{ xs: 6, md: 2.4 }}><StatCard layout="horizontal" icon={<ErrorRounded />} label="Urgent" value={urgent} color={urgent ? SEMANTIC.danger : SEMANTIC.success}
+        <Grid size={{ xs: 6, md: 2.4 }}><StatCard icon={<ErrorRounded />} label="Urgent" value={urgent} color={urgent ? SEMANTIC.danger : SEMANTIC.success}
           info="Servers with a red problem: silent 6 hours or more, a backup failed or none for 36 hours, a mirror disk failed, disk under 10% free, licence ended, or certificate ending within 3 days." /></Grid>
-        <Grid size={{ xs: 12, md: 2.4 }}><StatCard layout="horizontal" icon={<SystemUpdateAltRounded />} label="Updates waiting" value={waiting} color={SEMANTIC.info}
+        <Grid size={{ xs: 12, md: 2.4 }}><StatCard icon={<SystemUpdateAltRounded />} label="Updates waiting" value={waiting} color={SEMANTIC.info}
           info="Servers with a published release not installed yet: downloading, prepared and waiting for 03:00, or failed. See the Releases tab." /></Grid>
       </Grid>
 
       <ServerAlertsCard />
 
-      <Paper elevation={2} sx={{ p: 2.5, borderRadius: 3, border: "1px solid", borderColor: "divider" }}>
-        <Typography sx={{ fontWeight: 600, mb: 1 }}>All servers</Typography>
+      <SectionCard title="All servers" sub={rows.length ? `${rows.length} server${rows.length === 1 ? "" : "s"} · refreshes every 30 seconds` : undefined}>
         {!rows.length ? (
-          <Typography variant="body2" sx={{ color: "text.secondary" }}>
-            No hospital runs on its own server yet. Connect one from the "Add a server" tab.
-          </Typography>
+          <Box sx={{ py: 4, textAlign: "center" }}>
+            <DnsRounded sx={{ fontSize: 36, color: "text.disabled" }} />
+            <Typography sx={{ fontWeight: 600, mt: 1 }}>No hospital runs on its own server yet</Typography>
+            <Typography variant="body2" sx={{ color: "text.secondary", mt: 0.5 }}>Connect one from the "Add a server" tab.</Typography>
+          </Box>
         ) : (
           <Box sx={{ overflowX: "auto" }}>
             <Table size="small">
-              <TableHead>
+              <TableHead sx={headSx}>
                 <TableRow>
-                  <TableCell>Hospital</TableCell><TableCell>Server</TableCell><TableCell>Last heard</TableCell><TableCell>Backup</TableCell>
-                  <TableCell>Disk free</TableCell><TableCell>Mirror</TableCell><TableCell>Licence</TableCell><TableCell>Certificate</TableCell>
-                  <TableCell>Version</TableCell><TableCell>Update</TableCell><TableCell />
+                  <TableCell>Hospital and server</TableCell><TableCell>Status</TableCell><TableCell>Backup</TableCell><TableCell>Disks</TableCell>
+                  <TableCell>Licence</TableCell><TableCell>Update</TableCell><TableCell>Notes</TableCell><TableCell />
                 </TableRow>
               </TableHead>
-              <TableBody>
+              <TableBody sx={bodySx}>
                 {rows.map((s) => {
-                  const live = s.lastSeenAt && now - new Date(s.lastSeenAt).getTime() < ONLINE_MS;
+                  const live = !!s.lastSeenAt && now - new Date(s.lastSeenAt).getTime() < ONLINE_MS;
                   const free = s.diskFreeBytes != null && s.diskTotalBytes ? Math.round((100 * s.diskFreeBytes) / s.diskTotalBytes) : null;
-                  const up = s.updateState ? UPDATE_LABEL[s.updateState] : null;
+                  const shown = shownUpdateState(s);
+                  const up = shown ? UPDATE_LABEL[shown] : null;
                   const red = (code: string) => s.alerts.some((a) => a.code === code && a.level === "critical");
                   const amber = (code: string) => s.alerts.some((a) => a.code === code);
+                  const critical = s.alerts.filter((a) => a.level === "critical").length;
+                  const status: { tone: Tone; label: string } = !s.lastSeenAt
+                    ? { tone: "none", label: "Never reported" }
+                    : critical ? { tone: "bad", label: `${critical} urgent` }
+                    : s.alerts.length ? { tone: "warn", label: `${s.alerts.length} to check` }
+                    : live ? { tone: "ok", label: "Online" }
+                    : { tone: "warn", label: "Silent" };
+                  const backupBad = red("BACKUP_FAILED") || red("BACKUP_OLD") || red("NO_BACKUP");
+                  const licenceTone: Tone = amber("LICENCE_ENDED") ? "bad" : amber("LICENCE_SOON") ? "warn" : s.licenceValidUntil ? "ok" : "none";
+                  const certTone = amber("CERT_SOON") || amber("CERT_ENDING");
+                  const ver = s.version ? releaseInfo(s.version) : null;
                   return (
                     <TableRow key={s.hospitalServerId} hover>
-                      <TableCell>
-                        {s.hospital.hospitalName}
-                        <Typography component="span" variant="caption" sx={{ color: "text.secondary", ml: 0.5 }}>{s.hospital.hospitalCode}</Typography>
+                      <TableCell sx={{ minWidth: 200 }}>
+                        <TwoLine main={s.hospital.hospitalName} sub={`${s.hospital.hospitalCode} · ${s.name}`} />
                       </TableCell>
                       <TableCell>
-                        {s.name}
-                        {s.isTest && <Chip size="small" label="Test" sx={{ ml: 1 }} />}
-                        {s.holdUpdates && <Chip size="small" label="On hold" color="warning" variant="outlined" sx={{ ml: 1 }} />}
-                        {downloadOpen(s, now) && (
-                          <Tooltip title={`Its setup page may download the hospital's data once, until ${when(s.dataDownloadAllowedUntil)}`}>
-                            <Chip size="small" label="Data download allowed" color="warning" sx={{ ml: 1 }} />
+                        <StatusPill tone={status.tone} label={status.label} title={s.alerts.map((a) => a.message).join(" · ") || undefined} />
+                        <Typography variant="caption" sx={{ display: "block", color: "text.secondary", mt: 0.5, whiteSpace: "nowrap" }}>
+                          {s.lastSeenAt ? `Heard ${ago(s.lastSeenAt, now)}` : "Not heard yet"}
+                        </Typography>
+                      </TableCell>
+                      <TableCell>
+                        <DotValue
+                          tone={!s.lastBackupAt ? "none" : backupBad ? "bad" : s.lastBackupOk === false ? "bad" : "ok"}
+                          value={s.lastBackupAt ? (s.lastBackupOk === false ? "Failed" : ago(s.lastBackupAt, now)) : "None yet"}
+                          sub={s.lastBackupAt && s.lastBackupOk === false ? ago(s.lastBackupAt, now) : undefined}
+                        />
+                      </TableCell>
+                      <TableCell>
+                        <DotValue
+                          tone={s.mirrorState === "degraded" || red("DISK_FULL") ? "bad" : amber("DISK_LOW") || s.mirrorState === "rebuilding" ? "warn" : free != null ? "ok" : "none"}
+                          value={free != null ? `${free}% free` : "-"}
+                          sub={s.mirrorState === "healthy" ? "Both disks fine" : s.mirrorState === "degraded" ? "One disk failed" : s.mirrorState === "rebuilding" ? "Rebuilding" : undefined}
+                        />
+                      </TableCell>
+                      <TableCell>
+                        <DotValue tone={licenceTone} value={day(s.licenceValidUntil)}
+                          sub={s.certificateValidUntil ? <Box component="span" sx={{ color: certTone ? "warning.main" : undefined }}>Certificate {day(s.certificateValidUntil)}</Box> : undefined} />
+                      </TableCell>
+                      <TableCell>
+                        {up ? <StatusPill tone={UPDATE_TONE[up.color]} label={up.label} title={s.updateMessage ?? undefined} /> : s.version ? <StatusPill tone="none" label="Up to date" /> : <Typography variant="body2" sx={{ color: "text.disabled" }}>-</Typography>}
+                        {s.version && (
+                          <Tooltip title={s.version}>
+                            <Typography variant="caption" sx={{ display: "block", color: "text.secondary", mt: 0.5, whiteSpace: "nowrap" }}>
+                              {ver?.built ? `Build ${ver.built}` : s.version.slice(0, 28)}
+                            </Typography>
                           </Tooltip>
                         )}
-                        {s.offlineLicenceUntil && (
-                          <Tooltip title={`Offline server, PC code ${s.offlineMachineCode ?? "-"}. Its licence file runs until ${day(s.offlineLicenceUntil)}`}>
-                            <Chip size="small" variant="outlined" color="info" label={`Offline licence until ${day(s.offlineLicenceUntil)}`} sx={{ ml: 1 }} />
-                          </Tooltip>
-                        )}
-                        {s.updaterKeyHint && (
-                          <Tooltip title={`No internet on the server: an updater desk carries its updates, licence and reports. Desk last seen: ${s.updaterSeenAt ? ago(s.updaterSeenAt, now) : "never"}`}>
-                            <Chip size="small" variant="outlined" color="info" label="Updater desk" sx={{ ml: 1 }} />
-                          </Tooltip>
-                        )}
-                        {s.dataDownloadedAt && <Tooltip title={`Hospital data downloaded ${when(s.dataDownloadedAt)}`}><Chip size="small" variant="outlined" label="Data downloaded" sx={{ ml: 1 }} /></Tooltip>}
                       </TableCell>
-                      <TableCell sx={{ whiteSpace: "nowrap" }}>
-                        <Chip size="small" variant="outlined" color={!s.lastSeenAt ? "default" : live ? "success" : "warning"} label={s.lastSeenAt ? ago(s.lastSeenAt, now) : "never"} />
+                      <TableCell>
+                        <Box sx={{ display: "flex", gap: 0.5, flexWrap: "wrap", maxWidth: 150 }}>
+                          {s.isTest && <FlagIcon icon={<ScienceRounded />} tone="info" title="Test server - gets releases first" />}
+                          {s.holdUpdates && <FlagIcon icon={<PauseCircleRounded />} tone="warn" title="Updates on hold - skipped when a release goes to all servers" />}
+                          {s.updaterKeyHint && (
+                            <FlagIcon icon={<SyncAltRounded />} tone="info"
+                              title={`Updater desk: no internet on the server, one desk carries its updates, licence and reports. Desk last seen: ${s.updaterSeenAt ? ago(s.updaterSeenAt, now) : "never"}`} />
+                          )}
+                          {s.offlineLicenceUntil && (
+                            <FlagIcon icon={<WifiOffRounded />} tone="info"
+                              title={`Offline licence until ${day(s.offlineLicenceUntil)} (PC code ${s.offlineMachineCode ?? "-"})`} />
+                          )}
+                          {downloadOpen(s, now) && (
+                            <FlagIcon icon={<CloudDownloadRounded />} tone="warn" title={`Data download allowed once, until ${when(s.dataDownloadAllowedUntil)}`} />
+                          )}
+                          {s.dataDownloadedAt && <FlagIcon icon={<TaskAltRounded />} tone="ok" title={`Hospital data downloaded ${when(s.dataDownloadedAt)}`} />}
+                          {!s.isTest && !s.holdUpdates && !s.updaterKeyHint && !s.offlineLicenceUntil && !downloadOpen(s, now) && !s.dataDownloadedAt && (
+                            <Typography variant="caption" sx={{ color: "text.disabled" }}>-</Typography>
+                          )}
+                        </Box>
                       </TableCell>
-                      <TableCell sx={{ whiteSpace: "nowrap", color: red("BACKUP_FAILED") || red("BACKUP_OLD") || red("NO_BACKUP") ? "error.main" : undefined }}>
-                        {s.lastBackupAt ? `${s.lastBackupOk === false ? "FAILED " : ""}${ago(s.lastBackupAt, now)}` : "-"}
-                      </TableCell>
-                      <TableCell sx={{ color: red("DISK_FULL") ? "error.main" : amber("DISK_LOW") ? "warning.main" : undefined }}>{free != null ? `${free}%` : "-"}</TableCell>
-                      <TableCell sx={{ whiteSpace: "nowrap", color: s.mirrorState === "degraded" ? "error.main" : undefined }}>
-                        {s.mirrorState === "healthy" ? "Both disks" : s.mirrorState === "degraded" ? "ONE FAILED" : s.mirrorState === "rebuilding" ? "Rebuilding" : "-"}
-                      </TableCell>
-                      <TableCell sx={{ whiteSpace: "nowrap", color: amber("LICENCE_SOON") || amber("LICENCE_ENDED") ? "warning.main" : undefined }}>{day(s.licenceValidUntil)}</TableCell>
-                      <TableCell sx={{ whiteSpace: "nowrap", color: amber("CERT_SOON") || amber("CERT_ENDING") ? "warning.main" : undefined }}>{day(s.certificateValidUntil)}</TableCell>
-                      <TableCell sx={{ fontFamily: "monospace", fontSize: 12, maxWidth: 200, overflowWrap: "anywhere" }}>{s.version ?? "-"}</TableCell>
-                      <TableCell>{up ? <Tooltip title={s.updateMessage ?? ""}><Chip size="small" variant="outlined" color={up.color} label={up.label} /></Tooltip> : "-"}</TableCell>
                       <TableCell align="right">
                         <IconButton size="small" aria-label={`Actions for ${s.name}`} onClick={(e) => setMenu({ el: e.currentTarget, s })}><MoreVertRounded fontSize="small" /></IconButton>
                       </TableCell>
@@ -229,7 +262,7 @@ export default function OverviewTab() {
             </Table>
           </Box>
         )}
-      </Paper>
+      </SectionCard>
 
       <Menu anchorEl={menu?.el} open={!!menu} onClose={() => setMenu(null)}>
         {menu && [

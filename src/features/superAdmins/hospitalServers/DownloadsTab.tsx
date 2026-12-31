@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Box, Paper, Typography, Button, Alert, Table, TableHead, TableRow, TableCell, TableBody, Chip, IconButton, Tooltip } from "@mui/material";
+import { Box, Typography, Button, Alert, Table, TableHead, TableRow, TableCell, TableBody, IconButton, Tooltip } from "@mui/material";
 import { DownloadRounded, LinkRounded, ContentCopyRounded } from "@mui/icons-material";
 import { axiosInstance } from "@/api/axios";
 import { useToast } from "@/providers/ToastContext";
 import { getApiErrorMessage } from "@/utils/apiError";
+import { releaseInfo, headSx, bodySx } from "./types";
+import { IntroStrip, SectionCard, StatusPill } from "./parts";
 
 type Setup = { serverSetupId: string; name: string; version: string; releaseName: string; sha256: string; sizeBytes: number; createdAt: string };
 type Link = { code: string; expiresAt: string; setup: Setup };
@@ -40,11 +42,12 @@ export default function DownloadsTab() {
 
   return (
     <Box sx={{ display: "grid", gap: 2.5 }}>
-      <Typography variant="body2" sx={{ color: "text.secondary", maxWidth: 780 }}>
-        The installer for Windows hospital servers (online, updater desk and USB-only). It holds no secret: the hospital still
-        needs its server key or licence file from you. At the hospital, make a <b>one-time link</b> here on your own phone or
-        laptop and type it on the hospital PC, so you never sign in as super admin on their computer.
-      </Typography>
+      <IntroStrip>
+        The installer for Windows hospital servers (online, updater desk and fully offline). It holds no secret: the hospital
+        still needs its server key or licence file from you. At the hospital, make a <b>one-time link</b> here on your own
+        phone or laptop and type it on the hospital PC, so you never sign in as super admin on their computer. A fully
+        offline PC has no internet: use <b>Download here</b> and carry the Setup on a USB stick.
+      </IntroStrip>
 
       {link && (
         <Alert severity="success" sx={{ borderRadius: 3 }} onClose={() => setLink(null)}>
@@ -63,51 +66,69 @@ export default function DownloadsTab() {
         </Alert>
       )}
 
-      <Paper elevation={2} sx={{ p: 2.5, borderRadius: 3, border: "1px solid", borderColor: "divider" }}>
-        <Typography sx={{ fontWeight: 600, mb: 1 }}>Dolphin-Setup.exe</Typography>
+      <SectionCard title="Dolphin-Setup.exe" sub="The office PC makes a new one after each live deploy; the last 3 are kept. Windows warns &quot;unknown publisher&quot; until the Setup is code-signed.">
         {setups.isLoading ? (
           <Typography variant="body2" sx={{ color: "text.secondary" }}>Loading...</Typography>
         ) : !latest ? (
           <Typography variant="body2" sx={{ color: "text.secondary" }}>
-            None here yet. The office PC uploads one after each deploy (publish-windows-release.ps1 -Scope none -MakeSetup -Upload).
+            None here yet. The office PC uploads one after each deploy (its hourly Auto Setup, or publish-windows-release.ps1 -Scope none -MakeSetup -Upload).
           </Typography>
         ) : (
           <Box sx={{ overflowX: "auto" }}>
             <Table size="small">
-              <TableHead>
+              <TableHead sx={headSx}>
                 <TableRow><TableCell>Setup</TableCell><TableCell>Size</TableCell><TableCell>Made</TableCell><TableCell>Fingerprint (SHA-256)</TableCell><TableCell /></TableRow>
               </TableHead>
-              <TableBody>
-                {rows.map((s, i) => (
-                  <TableRow key={s.serverSetupId}>
-                    <TableCell>
-                      <Typography sx={{ fontFamily: "monospace", fontSize: 13 }}>{s.name}</Typography>
-                      {i === 0 && <Chip size="small" color="success" variant="outlined" label="Latest" sx={{ mt: 0.5 }} />}
-                      <Typography variant="caption" sx={{ display: "block", color: "text.secondary", overflowWrap: "anywhere" }}>{s.releaseName}</Typography>
-                    </TableCell>
-                    <TableCell sx={{ whiteSpace: "nowrap" }}>{mb(s.sizeBytes)}</TableCell>
-                    <TableCell sx={{ whiteSpace: "nowrap" }}>{when(s.createdAt)}</TableCell>
-                    <TableCell sx={{ fontFamily: "monospace", fontSize: 12 }}>{s.sha256.slice(0, 16)}...</TableCell>
-                    <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
-                      <Button size="small" startIcon={<LinkRounded />} disabled={makeLink.isPending} onClick={() => makeLink.mutate({ serverSetupId: s.serverSetupId, now: false })} sx={{ textTransform: "none" }}>
-                        Get a download link
-                      </Button>
-                      <Button size="small" startIcon={<DownloadRounded />} disabled={makeLink.isPending} onClick={() => makeLink.mutate({ serverSetupId: s.serverSetupId, now: true })} sx={{ textTransform: "none" }}>
-                        Download here
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
+              <TableBody sx={bodySx}>
+                {rows.map((s, i) => {
+                  const info = releaseInfo(s.releaseName);
+                  return (
+                    <TableRow key={s.serverSetupId} hover>
+                      <TableCell sx={{ minWidth: 260 }}>
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                          <Typography variant="body2" sx={{ fontWeight: 600 }}>Dolphin Setup {s.version}</Typography>
+                          {i === 0 && <StatusPill tone="ok" label="Latest" />}
+                        </Box>
+                        <Tooltip title={`${s.name} · ${s.releaseName}`}>
+                          <Typography variant="caption" sx={{ display: "block", color: "text.secondary" }}>
+                            {info.built ? `${info.platform} build ${info.built}` : s.releaseName}
+                          </Typography>
+                        </Tooltip>
+                      </TableCell>
+                      <TableCell sx={{ whiteSpace: "nowrap" }}>{mb(s.sizeBytes)}</TableCell>
+                      <TableCell sx={{ whiteSpace: "nowrap" }}>{when(s.createdAt)}</TableCell>
+                      <TableCell>
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+                          <Tooltip title={s.sha256}>
+                            <Typography sx={{ fontFamily: "monospace", fontSize: 12, color: "text.secondary" }}>{s.sha256.slice(0, 12)}...</Typography>
+                          </Tooltip>
+                          <Tooltip title="Copy the full fingerprint">
+                            <IconButton size="small" aria-label="Copy the fingerprint" onClick={() => { void navigator.clipboard?.writeText(s.sha256); toast.success("Fingerprint copied"); }}>
+                              <ContentCopyRounded sx={{ fontSize: 15 }} />
+                            </IconButton>
+                          </Tooltip>
+                        </Box>
+                      </TableCell>
+                      <TableCell align="right">
+                        <Box sx={{ display: "inline-flex", gap: 1 }}>
+                          <Button size="small" variant="contained" disableElevation startIcon={<LinkRounded />} disabled={makeLink.isPending}
+                            onClick={() => makeLink.mutate({ serverSetupId: s.serverSetupId, now: false })} sx={{ textTransform: "none", fontWeight: 600, borderRadius: 2, whiteSpace: "nowrap" }}>
+                            Get a download link
+                          </Button>
+                          <Button size="small" variant="outlined" startIcon={<DownloadRounded />} disabled={makeLink.isPending}
+                            onClick={() => makeLink.mutate({ serverSetupId: s.serverSetupId, now: true })} sx={{ textTransform: "none", fontWeight: 600, borderRadius: 2, whiteSpace: "nowrap" }}>
+                            Download here
+                          </Button>
+                        </Box>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           </Box>
         )}
-      </Paper>
-
-      <Alert severity="info" sx={{ borderRadius: 3 }}>
-        A USB-only hospital PC has no internet: download the Setup here onto a USB stick instead. Windows warns
-        &quot;unknown publisher&quot; until the Setup is code-signed.
-      </Alert>
+      </SectionCard>
     </Box>
   );
 }
