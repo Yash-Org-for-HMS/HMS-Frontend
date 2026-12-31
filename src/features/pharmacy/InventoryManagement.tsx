@@ -9,6 +9,7 @@ import {
 } from "@mui/material";
 import { AddRounded, ShoppingCartRounded, CheckCircleRounded, EditRounded, SearchRounded, TuneRounded, PersonSearchRounded, AssignmentReturnRounded, SwapHorizRounded } from "@mui/icons-material";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useQuery } from "@tanstack/react-query";
 import { axiosInstance } from "@/api/axios";
 import Mascot from "@/components/Mascot";
 import ErrorState from "@/components/ErrorState";
@@ -113,6 +114,13 @@ export default function InventoryManagement() {
   // Writing off or recounting a batch - the only path that changes a quantity
   // without a sale or a delivery behind it.
   const [adjustItem, setAdjustItem] = useState<any>(null);
+  // Re-dating or renaming a batch is the in-charge's or the admin's (Dec 31 audit M17).
+  const { data: rights } = useQuery<{ canChangePrices: boolean }>({
+    queryKey: ["medicine-price-rights"],
+    queryFn: async () => (await axiosInstance.get("/pharmacy/medicines/price-rights")).data.data,
+    staleTime: 5 * 60 * 1000,
+  });
+  const canCorrectBatch = !!rights?.canChangePrices;
   // Recall trace: which patients hold units from a batch.
   const [traceItem, setTraceItem] = useState<any>(null);
   // Sending a batch back to the supplier for credit, rather than writing it off.
@@ -489,11 +497,13 @@ export default function InventoryManagement() {
                       </TableCell>
                       <TableCell>{getSupplierName(inv.supplierId)}</TableCell>
                       <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
+                        {canCorrectBatch && (
                         <Tooltip title="Correct batch no. / expiry date">
                           <IconButton size="small" onClick={() => setEditInvItem(inv)}>
                             <EditRounded fontSize="small" />
                           </IconButton>
                         </Tooltip>
+                        )}
                         <Tooltip title="Write off, recount, or see this batch history">
                           <IconButton size="small" onClick={() => setAdjustItem(inv)}>
                             <TuneRounded fontSize="small" />
