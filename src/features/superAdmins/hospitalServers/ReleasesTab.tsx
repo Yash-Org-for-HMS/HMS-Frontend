@@ -8,6 +8,7 @@ import { PublishRounded } from "@mui/icons-material";
 import { axiosInstance } from "@/api/axios";
 import { useToast } from "@/providers/ToastContext";
 import { getApiErrorMessage } from "@/utils/apiError";
+import ErrorState from "@/components/ErrorState";
 import { releaseInfo, shownUpdateState, headSx, bodySx, UPDATE_TONE } from "./types";
 import { IntroStrip, SectionCard, StatusPill, TwoLine } from "./parts";
 
@@ -88,7 +89,9 @@ export default function ReleasesTab() {
       </IntroStrip>
 
       <SectionCard title="Releases" sub="Newest first. Publish sends one to test servers first, then to all.">
-        {!releases.data?.length ? (
+        {releases.isError ? (
+          <ErrorState title="Couldn't load the releases" message={getApiErrorMessage(releases.error, "The list did not load. Check you are still signed in, then try again.")} onRetry={() => releases.refetch()} />
+        ) : !releases.data?.length ? (
           <Typography variant="body2" sx={{ color: "text.secondary" }}>None yet. The first one appears after a deploy that sends to hospital servers.</Typography>
         ) : (
           <Box sx={{ overflowX: "auto" }}>
@@ -141,7 +144,9 @@ export default function ReleasesTab() {
       </SectionCard>
 
       <SectionCard title="Where each server's update stands">
-        {!rows.length ? (
+        {servers.isError ? (
+          <ErrorState title="Couldn't load the servers" message={getApiErrorMessage(servers.error, "The list did not load. Check you are still signed in, then try again.")} onRetry={() => servers.refetch()} />
+        ) : !rows.length ? (
           <Typography variant="body2" sx={{ color: "text.secondary" }}>No hospital server is connected yet (see the "Add a server" tab).</Typography>
         ) : (
           <Box sx={{ overflowX: "auto" }}>

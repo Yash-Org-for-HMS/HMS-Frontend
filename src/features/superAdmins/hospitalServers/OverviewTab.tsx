@@ -15,6 +15,7 @@ import { SEMANTIC, BRAND } from "@/styles/accents";
 import { axiosInstance } from "@/api/axios";
 import { useToast } from "@/providers/ToastContext";
 import { getApiErrorMessage } from "@/utils/apiError";
+import ErrorState from "@/components/ErrorState";
 import ServerAlertsCard from "../ServerAlertsCard";
 import { ago, day, when, releaseInfo, shownUpdateState, headSx, bodySx, ONLINE_MS, UPDATE_LABEL, UPDATE_TONE, type ServerRow } from "./types";
 import { SectionCard, StatusPill, DotValue, FlagIcon, TwoLine, type Tone } from "./parts";
@@ -158,7 +159,9 @@ export default function OverviewTab() {
       <ServerAlertsCard />
 
       <SectionCard title="All servers" sub={rows.length ? `${rows.length} server${rows.length === 1 ? "" : "s"} · refreshes every 30 seconds` : undefined}>
-        {!rows.length ? (
+        {q.isError ? (
+          <ErrorState title="Couldn't load the servers" message={getApiErrorMessage(q.error, "The list did not load. Check you are still signed in, then try again.")} onRetry={() => q.refetch()} />
+        ) : !rows.length ? (
           <Box sx={{ py: 4, textAlign: "center" }}>
             <DnsRounded sx={{ fontSize: 36, color: "text.disabled" }} />
             <Typography sx={{ fontWeight: 600, mt: 1 }}>No hospital runs on its own server yet</Typography>

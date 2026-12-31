@@ -5,6 +5,7 @@ import { DownloadRounded, LinkRounded, ContentCopyRounded } from "@mui/icons-mat
 import { axiosInstance } from "@/api/axios";
 import { useToast } from "@/providers/ToastContext";
 import { getApiErrorMessage } from "@/utils/apiError";
+import ErrorState from "@/components/ErrorState";
 import { releaseInfo, headSx, bodySx } from "./types";
 import { IntroStrip, SectionCard, StatusPill } from "./parts";
 
@@ -69,6 +70,9 @@ export default function DownloadsTab() {
       <SectionCard title="Dolphin-Setup.exe" sub="The office PC makes a new one after each live deploy; the last 3 are kept. Windows warns &quot;unknown publisher&quot; until the Setup is code-signed.">
         {setups.isLoading ? (
           <Typography variant="body2" sx={{ color: "text.secondary" }}>Loading...</Typography>
+        ) : setups.isError ? (
+          // A failed load is not "none here": say so, with a way to try again.
+          <ErrorState title="Couldn't load the Setups" message={getApiErrorMessage(setups.error, "The list did not load. Check you are still signed in, then try again.")} onRetry={() => setups.refetch()} />
         ) : !latest ? (
           <Typography variant="body2" sx={{ color: "text.secondary" }}>
             None here yet. The office PC uploads one after each deploy (its hourly Auto Setup, or publish-windows-release.ps1 -Scope none -MakeSetup -Upload).
