@@ -11,6 +11,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { axiosInstance } from "@/api/axios";
 import { getApiErrorMessage } from "@/utils/apiError";
 import { useToast } from "@/providers/ToastContext";
+import { useAskReason } from "@/providers/ConfirmContext";
+import { withConsultReason, ReasonCancelled } from "@/features/doctor/withConsultReason";
 import HeartbeatLoader from "@/components/HeartbeatLoader";
 import { ListSkeleton } from "@/components/TableRowsSkeleton";
 
@@ -107,6 +109,7 @@ export default function DiagnosisPanel({
   onChanged?: () => void;
 }) {
   const toast = useToast();
+  const askReason = useAskReason();
   const qc = useQueryClient();
 
   const [term, setTerm] = useState("");
@@ -171,7 +174,9 @@ export default function DiagnosisPanel({
         target = { ...encounter, consultationId: fresh };
       }
 
-      await axiosInstance.post("/clinical/diagnoses", {
+      // Another doctor's or a completed visit needs a reason (Dec 31 audit M10).
+      await withConsultReason(askReason, (reason) => axiosInstance.post("/clinical/diagnoses", {
+        reason,
         encounterType: target.encounterType,
         consultationId: target.consultationId ?? undefined,
         admissionId: target.admissionId ?? undefined,
@@ -184,11 +189,12 @@ export default function DiagnosisPanel({
         rank: hasPrimary ? "SECONDARY" : "PRIMARY",
         certainty,
         presentOnAdmission: target.encounterType === "IPD" ? poa : undefined,
-      });
+      }));
       setPicked(null);
       setTerm("");
       refresh();
     } catch (err) {
+      if (err instanceof ReasonCancelled) return;
       toast.error(getApiErrorMessage(err, "Could not add the diagnosis"));
     } finally {
       setBusy(false);
@@ -196,15 +202,15 @@ export default function DiagnosisPanel({
   };
 
   const makePrimary = useMutation({
-    mutationFn: (rowId: string) => axiosInstance.put(`/clinical/diagnoses/${rowId}`, { rank: "PRIMARY" }),
+    mutationFn: (rowId: string) => withConsultReason(askReason, (reason) => axiosInstance.put(`/clinical/diagnoses/${rowId}`, { rank: "PRIMARY", reason })),
     onSuccess: refresh,
-    onError: (err) => toast.error(getApiErrorMessage(err, "Could not change the primary diagnosis")),
+    onError: (err) => err instanceof ReasonCancelled || toast.error(getApiErrorMessage(err, "Could not change the primary diagnosis")),
   });
 
   const remove = useMutation({
-    mutationFn: (rowId: string) => axiosInstance.delete(`/clinical/diagnoses/${rowId}`),
+    mutationFn: (rowId: string) => withConsultReason(askReason, (reason) => axiosInstance.delete(`/clinical/diagnoses/${rowId}`, { data: { reason } })),
     onSuccess: refresh,
-    onError: (err) => toast.error(getApiErrorMessage(err, "Could not remove the diagnosis")),
+    onError: (err) => err instanceof ReasonCancelled || toast.error(getApiErrorMessage(err, "Could not remove the diagnosis")),
   });
 
   return (

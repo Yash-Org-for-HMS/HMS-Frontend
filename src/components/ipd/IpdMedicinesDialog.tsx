@@ -16,7 +16,7 @@ import {
 } from "@mui/icons-material";
 import { axiosInstance } from "@/api/axios";
 import { useToast } from "@/providers/ToastContext";
-import { useConfirm } from "@/providers/ConfirmContext";
+import { useAskReason } from "@/providers/ConfirmContext";
 import HeartbeatLoader from "../HeartbeatLoader";
 import StayPackageDialog from "./StayPackageDialog";
 import SoftChip from "../SoftChip";
@@ -52,7 +52,7 @@ const emptyForm = { medicine: null as PrescribableMedicine | null, quantity: "1"
 
 export default function IpdMedicinesDialog({ open, onClose, admission, orderOnly = false }: Props) {
   const toast = useToast();
-  const confirm = useConfirm();
+  const askReason = useAskReason();
   const qc = useQueryClient();
   const [form, setForm] = useState(emptyForm);
   const [search, setSearch] = useState("");
@@ -145,18 +145,19 @@ export default function IpdMedicinesDialog({ open, onClose, admission, orderOnly
   };
 
   const remove = async (m: any) => {
-    const ok = await confirm({
+    // A stopped medicine needs its reason on record (Dec 31 audit M11).
+    const reason = await askReason({
       title: m.status === "REQUESTED" ? "Retract request" : "Stop medicine",
       message: m.status === "REQUESTED"
         ? `Retract the request for ${m.medicineName || "this medicine"}? It hasn't been dispensed yet.`
         : `Stop ${m.medicineName || "this medicine"}? Doses already given stay on the bill; the unused stock is returned.`,
+      label: "Reason",
       confirmText: m.status === "REQUESTED" ? "Retract" : "Stop",
-      destructive: true,
     });
-    if (!ok) return;
+    if (!reason) return;
     setBusyId(m.ipMedOrderId);
     try {
-      await axiosInstance.delete(`/ipd/admissions/${admission.admissionId}/medications/${m.ipMedOrderId}`);
+      await axiosInstance.delete(`/ipd/admissions/${admission.admissionId}/medications/${m.ipMedOrderId}`, { data: { reason } });
       toast.success(m.status === "REQUESTED" ? "Request retracted" : "Medicine stopped");
       afterChange();
     } catch (err: unknown) {

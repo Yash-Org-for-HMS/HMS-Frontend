@@ -19,7 +19,7 @@ import { ListSkeleton } from "../TableRowsSkeleton";
 import ErrorState from "../ErrorState";
 import Mascot from "../Mascot";
 import { useToast } from "@/providers/ToastContext";
-import { useConfirm } from "@/providers/ConfirmContext";
+import { useConfirm, useAskReason } from "@/providers/ConfirmContext";
 import axios from "axios";
 import { useHospitalAuth } from "@/providers/HospitalAuthContext";
 import dayjs, { Dayjs } from "dayjs";
@@ -100,6 +100,7 @@ function printCertificate(opts: { hospitalName: string; patientName: string; pat
 export default function VaccinationsSection({ patientId, patientName, patientUhid, patientDob, readOnly = false }: { patientId: string; patientName: string; patientUhid: string; patientDob: string | null; readOnly?: boolean }) {
   const toast = useToast();
   const confirm = useConfirm();
+  const askReason = useAskReason();
   const { hospital } = useHospitalAuth();
   const qc = useQueryClient();
   // Administering a priced vaccine raises a real invoice - the sibling
@@ -220,8 +221,11 @@ export default function VaccinationsSection({ patientId, patientName, patientUhi
   };
 
   const undo = async (row: Row) => {
+    // Undoing wipes the date, giver and batch, so the reason is kept (Dec 31 audit M12).
+    const reason = await askReason({ title: "Undo dose", message: `Mark ${row.vaccineName} (${row.doseLabel}) as not given? The date, giver and batch are cleared.`, label: "Reason", confirmText: "Undo" });
+    if (!reason) return;
     try {
-      await axiosInstance.put(`/vaccination/records/${row.patientVaccinationId}/undo`, {});
+      await axiosInstance.put(`/vaccination/records/${row.patientVaccinationId}/undo`, { reason });
       toast.success(`${row.vaccineName} (${row.doseLabel}) reverted to pending`);
       refetch();
     } catch (err: unknown) {
