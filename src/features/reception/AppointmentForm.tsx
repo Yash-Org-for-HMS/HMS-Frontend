@@ -65,7 +65,8 @@ export default function AppointmentForm({ isEmbedded = false, prefilledPatientId
   const { id } = useParams();
   const [searchParams] = useSearchParams();
   const initialPatientId = searchParams.get("patientId") || "";
-  const initialDate = dateProp || searchParams.get("date") || new Date().toISOString().split('T')[0];
+  // Local date, not UTC: before 05:30 IST a new booking opened on yesterday (Dec 31 audit M24).
+  const initialDate = dateProp || searchParams.get("date") || todayLocal();
   const initialTime = searchParams.get("time") || "";
   const initialDoctorId = doctorIdProp || searchParams.get("doctorId") || "";
   const followUpOf = searchParams.get("followUpOf") || "";
@@ -161,7 +162,8 @@ export default function AppointmentForm({ isEmbedded = false, prefilledPatientId
     if (!apptData) return;
     const appt = apptData;
     const dateObj = new Date(appt.appointmentDate);
-    const dateStr = dateObj.toISOString().split('T')[0];
+    // The appointment's local day - a 00:00-05:30 booking opened on the day before.
+    const dateStr = `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, "0")}-${String(dateObj.getDate()).padStart(2, "0")}`;
     const timeStr = dateObj.toLocaleTimeString("en-US", { hour12: false, hour: '2-digit', minute: '2-digit' });
     const existingReason = appt.reason || "";
     let parsedType = "Standard Visit";

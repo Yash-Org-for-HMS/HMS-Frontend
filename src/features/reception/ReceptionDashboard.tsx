@@ -1,4 +1,5 @@
 import { SEMANTIC, BRAND } from "@/styles/accents";
+import dayjs from "dayjs";
 import { useEnabledModules } from "@/hooks/useEnabledModules";
 import { alpha } from "@mui/material/styles";
 import { formatINRAuto } from "@/utils/format";
@@ -101,7 +102,8 @@ export default function ReceptionDashboard() {
   const canDo = (...roles: string[]) => !deskOnly || hasRole(user, ...roles);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const today = new Date().toISOString().slice(0, 10);
+  // The local (IST) date: toISOString gave yesterday until 05:30 (Dec 31 audit M23).
+  const today = dayjs().format("YYYY-MM-DD");
 
   // Live updates: refresh the dashboard whenever the queue changes elsewhere.
   // Lab and radiology work changes nothing here, so it is skipped; a reconnect
@@ -155,7 +157,17 @@ export default function ReceptionDashboard() {
   // Today's bills - to surface anything still owed (best-effort; ignore errors).
   const { data: billsToday } = useQuery({
     queryKey: ["dashboard-bills-today", today],
-    queryFn: async () => (await axiosInstance.get("/reception/billing/invoices", { params: { from: today, to: today, limit: 100 } })).data,
+    // Every page of today's bills: one page of 100 under-counted a busy day and
+    // could say "all settled" with bills still owing (Dec 31 audit M23).
+    queryFn: async () => {
+      const rows: unknown[] = [];
+      for (let page = 1; page <= 50; page++) {
+        const res = (await axiosInstance.get("/reception/billing/invoices", { params: { from: today, to: today, limit: 100, page } })).data;
+        rows.push(...(res?.data || []));
+        if (!res?.meta || page >= Number(res.meta.totalPages ?? 1)) break;
+      }
+      return { data: rows };
+    },
     retry: 0,
   });
   const outstandingRows = (billsToday?.data || []).filter((r: any) => Number(r.balance) > 0.005);

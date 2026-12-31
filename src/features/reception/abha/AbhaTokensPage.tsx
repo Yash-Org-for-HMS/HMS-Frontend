@@ -11,6 +11,7 @@ import PageHeader from "@/components/layout/PageHeader";
 import { TableRowsSkeleton } from "@/components/TableRowsSkeleton";
 import { useToast } from "@/providers/ToastContext";
 import { getApiErrorMessage } from "@/utils/apiError";
+import ErrorState from "@/components/ErrorState";
 import { abhaApi, abhaShareApi, type ShareToken } from "./abhaApi";
 
 /**
@@ -76,7 +77,14 @@ export default function AbhaTokensPage() {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {tokens.isLoading ? (
+                {status.isError || tokens.isError ? (
+                  // A failed load said "No scans yet today" while patients who scanned waited unseen (Dec 31 audit M25).
+                  <TableRow>
+                    <TableCell colSpan={6}>
+                      <ErrorState title="Could not load the scans" message={getApiErrorMessage(status.error ?? tokens.error)} onRetry={() => { status.refetch(); tokens.refetch(); }} />
+                    </TableCell>
+                  </TableRow>
+                ) : tokens.isLoading ? (
                   <TableRowsSkeleton rows={4} columns={6} />
                 ) : rows.length === 0 ? (
                   <TableRow>

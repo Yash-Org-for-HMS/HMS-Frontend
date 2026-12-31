@@ -12,6 +12,7 @@ import PageHeader from "@/components/layout/PageHeader";
 import { useHospitalAuth } from "@/providers/HospitalAuthContext";
 import { useToast } from "@/providers/ToastContext";
 import { getApiErrorMessage } from "@/utils/apiError";
+import ErrorState from "@/components/ErrorState";
 import { formatINR } from "@/utils/format";
 import InlinePrice from "./priceBook/InlinePrice";
 import SpecialPricesDrawer from "./priceBook/SpecialPricesDrawer";
@@ -124,7 +125,7 @@ export default function PriceBook() {
     queryFn: async () => (await axiosInstance.get("/hospital/branches")).data.data,
   });
   const branches = (branchData?.branches ?? []).filter((b) => (b.status ?? "active") === "active");
-  const { data: items = [], isLoading } = useQuery<Item[]>({
+  const { data: items = [], isLoading, isError: itemsFailed, error: itemsError, refetch: refetchItems } = useQuery<Item[]>({
     queryKey: ["price-book-items", activeCat],
     queryFn: async () => (await axiosInstance.get(`/hospital/soc/categories/${activeCat}/items`)).data.data,
     enabled: !!activeCat && !roomRentOpen,
@@ -227,7 +228,9 @@ export default function PriceBook() {
                   </TableHead>
                   <TableBody>
                     {isLoading && <TableRow><TableCell colSpan={5} align="center" sx={{ py: 3 }}><CircularProgress size={22} /></TableCell></TableRow>}
-                    {!isLoading && rows.length === 0 && <TableRow><TableCell colSpan={5} sx={{ color: "text.secondary", py: 3 }}>{search ? `Nothing matches "${search}".` : "No items in this list."}</TableCell></TableRow>}
+                    {/* A failed load read "No items in this list", and charges were re-created (Dec 31 audit M25). */}
+                    {itemsFailed && <TableRow><TableCell colSpan={5}><ErrorState title="Could not load this list" message={getApiErrorMessage(itemsError)} onRetry={() => refetchItems()} /></TableCell></TableRow>}
+                    {!isLoading && !itemsFailed && rows.length === 0 && <TableRow><TableCell colSpan={5} sx={{ color: "text.secondary", py: 3 }}>{search ? `Nothing matches "${search}".` : "No items in this list."}</TableCell></TableRow>}
                     {pageRows.map((it) => (
                       <PriceRow key={it.chargeItemId} item={it} edit={edits[it.chargeItemId] ?? {}} branchId={branchMode ? branchId : null}
                         onEdit={(p) => setEdit(it.chargeItemId, p)} onSpecial={() => setSpecialItem(it)} onRoomRent={() => switchCategory(ROOM_RENT_ID)} />
