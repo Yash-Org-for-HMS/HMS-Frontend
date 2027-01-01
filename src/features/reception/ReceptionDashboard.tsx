@@ -18,6 +18,7 @@ import { axiosInstance } from "@/api/axios";
 import { apiGetList } from "@/api/client";
 import Mascot from "@/components/Mascot";
 import ErrorState from "@/components/ErrorState";
+import KpiInfo from "@/components/KpiInfo";
 import { useHospitalAuth } from "@/providers/HospitalAuthContext";
 import { hasRole, menuPathsFor } from "@/constants/roles";
 import type { QueueTokenRow } from "./queue.types";
@@ -56,8 +57,10 @@ const inr = (n: any) => formatINRAuto(n);
 const fmtWait = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`);
 
 // Clickable "needs attention" card.
-function ActionCard({ icon, label, value, sub, color, onClick }: {
+function ActionCard({ icon, label, value, sub, color, onClick, info }: {
   icon: React.ReactNode; label: string; value: string; sub: string; color: string; onClick: () => void;
+  /** What the number counts - every tile carries its (i). */
+  info: string;
 }) {
   return (
     <Paper elevation={0} onClick={onClick}
@@ -69,7 +72,10 @@ function ActionCard({ icon, label, value, sub, color, onClick }: {
       <Box sx={{ width: 48, height: 48, borderRadius: 2.5, bgcolor: `${color}1a`, color, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{icon}</Box>
       <Box sx={{ minWidth: 0, flex: 1 }}>
         <Typography variant="h5" sx={{ fontWeight: 800, color: "text.primary", lineHeight: 1.1 }} noWrap>{value}</Typography>
-        <Typography variant="body2" sx={{ color: "text.primary", fontWeight: 600 }} noWrap>{label}</Typography>
+        <Box sx={{ display: "flex", alignItems: "center", minWidth: 0 }}>
+          <Typography variant="body2" sx={{ color: "text.primary", fontWeight: 600 }} noWrap>{label}</Typography>
+          <KpiInfo text={info} label={label} />
+        </Box>
         <Typography variant="caption" sx={{ color }} noWrap>{sub}</Typography>
       </Box>
       <ArrowForwardRounded sx={{ color: "text.disabled", fontSize: 18 }} />
@@ -77,7 +83,7 @@ function ActionCard({ icon, label, value, sub, color, onClick }: {
   );
 }
 
-function MiniStat({ icon, title, value, loading, prefix, sub }: any) {
+function MiniStat({ icon, title, value, loading, prefix, sub, info }: any) {
   return (
     <Paper elevation={0} sx={{ p: 2, borderRadius: 3, border: "1px solid", borderColor: "divider", bgcolor: "background.paper", display: "flex", alignItems: "center", gap: 1.5 }}>
       <Box sx={{ width: 38, height: 38, borderRadius: 2, bgcolor: alpha(ACCENT, 0.1), color: ACCENT, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{icon}</Box>
@@ -87,7 +93,10 @@ function MiniStat({ icon, title, value, loading, prefix, sub }: any) {
             {prefix}{typeof value === "number" ? value.toLocaleString("en-IN") : value}
           </Typography>
         )}
-        <Typography variant="caption" sx={{ color: "text.secondary", fontWeight: 600, display: "block" }}>{title}</Typography>
+        <Box sx={{ display: "flex", alignItems: "center" }}>
+          <Typography variant="caption" sx={{ color: "text.secondary", fontWeight: 600 }}>{title}</Typography>
+          {info && <KpiInfo text={info} label={title} />}
+        </Box>
         {sub && <Typography variant="caption" sx={{ color: "text.secondary", display: "block", lineHeight: 1.3 }}>{sub}</Typography>}
       </Box>
     </Paper>
@@ -214,26 +223,29 @@ export default function ReceptionDashboard() {
           sub={waiting === 0 ? "Queue is clear" : `avg wait ${fmtWait(avgWait)}`}
           color={waiting === 0 ? SEMANTIC.success : avgWait >= 20 ? SEMANTIC.danger : SEMANTIC.warning}
           onClick={() => navigate("/reception/queue")}
+          info="Patients in today's OPD queue waiting for vitals or for the doctor. Below: how long they have waited on average since their token was issued."
         />
         <ActionCard
           icon={<ReceiptLongRounded />} label="Unpaid bills today" value={billsToday ? String(outstandingCount) : "-"}
           sub={outstandingCount === 0 ? "All settled today" : `${inr(outstandingDue)} to collect`}
           color={outstandingCount === 0 ? SEMANTIC.success : SEMANTIC.danger}
           onClick={() => navigate("/reception/billing")}
+          info="Bills made today that still have money owing. Below: the total still to collect on them. Older unpaid bills are in Billing."
         />
         <ActionCard
           icon={<HotelRounded />} label="Beds available" value={bedsAvail == null ? "-" : String(bedsAvail)}
           sub={beds ? `${beds.occupied}/${beds.totalBeds} occupied` : "IPD"}
           color={bedsAvail == null ? ACCENT : bedsAvail === 0 ? SEMANTIC.danger : bedsAvail <= 2 ? SEMANTIC.warning : SEMANTIC.success}
           onClick={() => navigate("/reception/ipd/beds")}
+          info="Beds free to take a patient right now. Below: beds occupied out of all beds."
         />
       </Box>
 
       {/* KPI strip */}
       <Box sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(2, 1fr)", md: "repeat(4, 1fr)" }, gap: 2, mb: 2.5 }}>
-        <MiniStat icon={<CalendarTodayRounded fontSize="small" />} title="Appointments" value={stats?.todaysAppointments || 0} loading={loading} />
-        <MiniStat icon={<CheckCircleRounded fontSize="small" />} title="Completed" value={stats?.completedVisits || 0} loading={loading} />
-        <MiniStat icon={<AccessTimeRounded fontSize="small" />} title="Avg wait" value={stats ? fmtWait(avgWait) : "0m"} loading={loading} />
+        <MiniStat icon={<CalendarTodayRounded fontSize="small" />} title="Appointments" value={stats?.todaysAppointments || 0} loading={loading} info="All appointments for today, including any cancelled or not yet arrived." />
+        <MiniStat icon={<CheckCircleRounded fontSize="small" />} title="Completed" value={stats?.completedVisits || 0} loading={loading} info="Today's appointments the doctor has finished." />
+        <MiniStat icon={<AccessTimeRounded fontSize="small" />} title="Avg wait" value={stats ? fmtWait(avgWait) : "0m"} loading={loading} info="Average time the patients now in the queue have waited since their token was issued. 0m when nobody is waiting." />
         {/* "Revenue today" read as "what today's work earned", so a quiet day
             with an old bill settled on it looked inexplicable - ₹41,000 against
             no appointments. It is money taken today against bills of ANY date,
@@ -241,6 +253,7 @@ export default function ReceptionDashboard() {
         <MiniStat
           icon={<CurrencyRupeeRounded fontSize="small" />}
           title="Collected today"
+          info="All money received today (bill payments and IPD advances), minus refunds paid out today. Includes payments on old bills. Same figure as the hospital dashboard, so a day that paid back more than it took shows below zero."
           value={inr(stats?.todaysRevenue || 0)}
           loading={loading}
           sub={

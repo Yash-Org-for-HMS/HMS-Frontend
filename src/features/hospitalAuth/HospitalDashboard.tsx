@@ -290,7 +290,7 @@ export default function HospitalDashboard() {
                 : "on bills of any date"
             }
             icon={<CurrencyRupeeRounded />} color={SEMANTIC.success} loading={opsLoading}
-            info="All money received today (bill payments and IPD advances), minus refunds paid out today. Counts payments on old bills too, not just today's bills. The arrow compares with the same weekday last week. Matches the Day Book."
+            info="All money received today (bill payments and IPD advances), minus refunds paid out today. Counts payments on old bills too, not just today's bills. The arrow compares with the same weekday last week. Matches the Day Book, so a day that paid back more than it took shows below zero."
             onClick={() => navigate("/hospital/reports?view=day-book")}
           />
         </Grid>

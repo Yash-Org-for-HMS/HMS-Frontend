@@ -138,7 +138,7 @@ export default function DeskHome() {
       {show.billing && !billing.isError && (
         <Section title="Billing" subtitle="Final bills to make, bills still owed, and stays running without an advance.">
           <Grid container spacing={2} sx={{ mb: 2 }}>
-            <Grid size={tile}><StatCard icon={<CurrencyRupeeRounded />} label="Collected today" info="All money received today (bill payments and IPD advances), minus refunds paid out today. Includes payments on old bills. Same figure as the hospital dashboard." color={SEMANTIC.success} loading={billing.isLoading}
+            <Grid size={tile}><StatCard icon={<CurrencyRupeeRounded />} label="Collected today" info="All money received today (bill payments and IPD advances), minus refunds paid out today. Includes payments on old bills. Same figure as the hospital dashboard, so a day that paid back more than it took shows below zero." color={SEMANTIC.success} loading={billing.isLoading}
               value={inr(billing.data?.collectedToday)} onClick={() => navigate("/reception/billing")} /></Grid>
             <Grid size={tile}><StatCard icon={<ReceiptLongRounded />} label="Unpaid bills" info="Issued bills that still have money owing, of any date. Below: the total still owed. Draft and cancelled bills are left out." color={SEMANTIC.warning} loading={billing.isLoading}
               value={billing.data?.unpaidBills.count ?? 0} sub={`${inr(billing.data?.unpaidBills.totalDue)} due`} onClick={() => navigate("/reception/billing")} /></Grid>

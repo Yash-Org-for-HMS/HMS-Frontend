@@ -1,3 +1,4 @@
+import dayjs from "dayjs";
 import { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import {
@@ -1682,11 +1683,10 @@ interface VarianceReport {
 }
 
 /** The last 30 days, which is the window these reports default to. */
+// Local calendar days, as the other reports pick them: toISOString is UTC, so
+// from midnight to 05:30 the default end date was yesterday (Dec 31 audit, low).
 function defaultRange(): { from: string; to: string } {
-  const to = new Date();
-  const from = new Date(to.getTime() - 30 * 86400000);
-  const iso = (d: Date) => d.toISOString().slice(0, 10);
-  return { from: iso(from), to: iso(to) };
+  return { from: dayjs().subtract(30, "day").format("YYYY-MM-DD"), to: dayjs().format("YYYY-MM-DD") };
 }
 
 /**
