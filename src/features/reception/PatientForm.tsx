@@ -132,11 +132,18 @@ export default function PatientForm({ isModal = false, onSuccess, onCancel }: Pa
     .map((a) => a.trim())
     .filter(Boolean);
 
+  // Taking an allergy off a patient needs a reason (the server refuses without
+  // one and keeps it in the audit trail): a cleared field would otherwise hide
+  // a real allergy from the medicine checks with no trace.
+  const [allergyReason, setAllergyReason] = useState("");
+
   const { data: patientData, isLoading: patientLoading, isError: patientIsError, error: patientError, refetch: refetchPatient } = useQuery({
     queryKey: ["patient-edit", id],
     queryFn: async () => (await axiosInstance.get(`/reception/patients/${id}`)).data.data,
     enabled: isEditing && !!id,
   });
+  const savedAllergies = String(patientData?.allergies ?? "").split(",").map((a) => a.trim()).filter(Boolean);
+  const allergiesRemoved = isEditing ? savedAllergies.filter((a) => !allergyList.some((b) => b.toLowerCase() === a.toLowerCase())) : [];
 
   // Seed the form with the existing patient when editing.
   useEffect(() => {
@@ -261,10 +268,15 @@ export default function PatientForm({ isModal = false, onSuccess, onCancel }: Pa
       return;
     }
 
+    if (allergiesRemoved.length && !allergyReason.trim()) {
+      toast.error("Say why the allergy is being removed.");
+      return;
+    }
+
     setLoading(true);
     try {
       if (isEditing && id) {
-        await axiosInstance.put(`/reception/patients/${id}`, formData);
+        await axiosInstance.put(`/reception/patients/${id}`, { ...formData, ...(allergiesRemoved.length ? { allergyChangeReason: allergyReason.trim() } : {}) });
         setDirty(false);
         toast.success("Patient updated successfully.");
         if (isModal && onSuccess) {
@@ -549,6 +561,15 @@ export default function PatientForm({ isModal = false, onSuccess, onCancel }: Pa
             />
           )}
         />
+        {allergiesRemoved.length > 0 && (
+          <TextField
+            fullWidth size="small" required sx={{ ...fieldSx, mt: 1.5 }}
+            label={`Reason for removing ${allergiesRemoved.join(", ")}`}
+            value={allergyReason}
+            onChange={(e) => setAllergyReason(e.target.value)}
+            inputProps={{ maxLength: 200 }}
+          />
+        )}
       </Grid>
       {formData.referredByType === "INTERNAL" ? (
         <Grid size={{ xs: 12, sm: 6 }}>

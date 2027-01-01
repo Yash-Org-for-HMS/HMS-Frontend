@@ -100,6 +100,9 @@ export default function VitalsModal({ open, onClose, appointmentId, patientId, p
   const vitalsReadUrl = readUrl || `/reception/appointments/${appointmentId}/vitals`;
   const [form, setForm] = useState(defaultVitals);
   const [saving, setSaving] = useState(false);
+  // After the visit, changing a reading already taken needs a reason (the server
+  // refuses without one and keeps it in the audit trail).
+  const [changeReason, setChangeReason] = useState("");
   const [success, setSuccess] = useState(false);
   const toast = useToast();
 
@@ -136,6 +139,7 @@ export default function VitalsModal({ open, onClose, appointmentId, patientId, p
     if (!open) {
       setForm(defaultVitals);
       setSuccess(false);
+      setChangeReason("");
       return;
     }
     if (existingVitals) {
@@ -180,6 +184,7 @@ export default function VitalsModal({ open, onClose, appointmentId, patientId, p
         weightKg: reading(form.weightKg),
         bloodSugarLevel: reading(form.bloodSugarLevel),
         painScale: Number(form.painScale) || 0,
+        ...(existingVitals?.visitClosed && changeReason.trim() ? { reason: changeReason.trim() } : {}),
       });
       setSuccess(true);
       toast.success("Vitals saved successfully");
@@ -370,6 +375,16 @@ export default function VitalsModal({ open, onClose, appointmentId, patientId, p
                 "& .MuiInputLabel-root.Mui-focused": { color: "primary.main" },
               }}
             />
+            {existingVitals?.visitClosed && !readonly && (
+              <TextField
+                fullWidth size="small" sx={{ mt: 2 }}
+                label="Reason for changing a reading (the visit is over)"
+                helperText="Needed only when a reading already taken is changed."
+                value={changeReason}
+                onChange={(e) => setChangeReason(e.target.value)}
+                inputProps={{ maxLength: 200 }}
+              />
+            )}
           </>
         )}
       </DialogContent>
