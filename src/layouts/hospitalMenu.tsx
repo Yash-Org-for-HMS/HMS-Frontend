@@ -135,3 +135,53 @@ export function visibleHospitalMenu(user: RoleHolder | null | undefined, menu: H
     }];
   });
 }
+
+/**
+ * The sidebar's find box: only the pages whose name (or address, so "soc" or
+ * "gst" finds them too) has what was typed, each under its category. A typed
+ * category name keeps all of its pages. Empty = the menu as it is.
+ */
+/** Words people use for a page that its name does not say ("rates" for the price lists). */
+const FIND_WORDS: Record<string, string> = {
+  "/hospital/profile": "hospital name address gst logo registration licence",
+  "/hospital/settings": "sms messages timings tax hospital settings",
+  "/hospital/module-access": "features plan",
+  "/hospital/subscription": "plan invoice payment pay dolphin bill renew licence",
+  "/hospital/departments": "speciality specialty opd",
+  "/hospital/facility-setup": "beds rooms floors wards building icu",
+  "/hospital/theatres": "ot operation theatre surgery",
+  "/hospital/staff": "employees nurses add staff people hr",
+  "/hospital/doctors": "consultant fees opd hours schedule",
+  "/hospital/users": "login password user access roles permissions",
+  "/hospital/soc": "rates prices charges tariff services lab radiology fees",
+  "/hospital/price-book": "rates prices tariff",
+  "/hospital/insurance": "tpa insurer rate list cashless claims corporate cghs",
+  "/hospital/medicines": "drugs pharmacy formulary",
+  "/hospital/vaccines": "immunisation immunization",
+  "/hospital/form-builder": "forms templates",
+  "/hospital/lookups": "dropdown options lists masters",
+  "/hospital/appointments": "booking opd visits",
+  "/hospital/queue": "token waiting",
+  "/hospital/ipd/admissions": "inpatient admit discharge ipd",
+  "/hospital/ipd/beds": "occupancy beds ward",
+  "/hospital/ipd/ot-schedule": "surgery theatre ot",
+  "/hospital/billing": "invoices bills payments collections",
+  "/hospital/refund-approvals": "refunds void approve",
+  "/hospital/stock-write-offs": "expired damaged stock approve",
+  "/hospital/store-room": "stores inventory consumables indent",
+  "/hospital/financials": "revenue income analytics money",
+  "/hospital/gst-report": "tax gstr",
+  "/hospital/audit-logs": "history who changed activity log",
+};
+
+export function filterHospitalMenu(items: SidebarNavItem[], typed: string): SidebarNavItem[] {
+  const q = typed.trim().toLowerCase();
+  if (!q) return items;
+  const hit = (x: { text: string; path: string }) =>
+    x.text.toLowerCase().includes(q) || x.path.toLowerCase().includes(q) || (FIND_WORDS[x.path] ?? "").includes(q);
+  return items.flatMap((item): SidebarNavItem[] => {
+    if (!item.children?.length) return hit(item) ? [item] : [];
+    const kids = item.text.toLowerCase().includes(q) ? item.children : item.children.filter(hit);
+    return kids.length ? [{ ...item, children: kids }] : [];
+  });
+}

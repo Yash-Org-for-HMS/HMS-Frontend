@@ -53,6 +53,7 @@ export default function SidebarNav({
   currentPath,
   onNavigate,
   isLocked,
+  openAll = false,
   sx,
 }: {
   items: SidebarNavItem[];
@@ -61,6 +62,8 @@ export default function SidebarNav({
   onNavigate: (path: string) => void;
   /** Whether this entry's module is unavailable to the tenant. */
   isLocked?: (item: SidebarNavItem) => boolean;
+  /** Every group open (the hospital admin's find box, showing what matched). */
+  openAll?: boolean;
   /** Extra styling for the <List> - panels differ only in padding. */
   sx?: SxProps<Theme>;
 }) {
@@ -68,7 +71,7 @@ export default function SidebarNav({
   // is open while it holds the current page.
   const [chosen, setChosen] = useState<Record<string, boolean>>({});
   const activeGroup = items.find((i) => i.children?.some((c) => isOn(currentPath, c)))?.text;
-  const isGroupOpen = (text: string) => chosen[text] ?? text === activeGroup;
+  const isGroupOpen = (text: string) => openAll || (chosen[text] ?? text === activeGroup);
   const toggle = (text: string) => setChosen((prev) => ({ ...prev, [text]: !isGroupOpen(text) }));
 
   return (

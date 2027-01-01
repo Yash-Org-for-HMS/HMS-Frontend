@@ -9,11 +9,12 @@ import { ThemeProvider } from "@mui/material/styles";
 import { createPanelTheme } from "@/theme";
 const hospitalTheme = createPanelTheme(BRAND.action, BRAND.actionDark);
 import {
-  Box, Drawer, Divider, useTheme, useMediaQuery,
+  Box, Drawer, Divider, useTheme, useMediaQuery, InputBase, IconButton, Typography,
 } from "@mui/material";
+import { SearchRounded, CloseRounded } from "@mui/icons-material";
 import { useHospitalAuth } from "@/providers/HospitalAuthContext";
 import { isAdminUser } from "@/constants/roles";
-import { visibleHospitalMenu } from "./hospitalMenu";
+import { visibleHospitalMenu, filterHospitalMenu } from "./hospitalMenu";
 import { useEnabledModules } from "@/hooks/useEnabledModules";
 import SidebarProductHeader from "@/components/layout/SidebarProductHeader";
 import TopBar, { TopBarSpacer } from "@/components/layout/TopBar";
@@ -64,6 +65,11 @@ export default function HospitalLayout() {
     isAdmin && !!hospitalProfile && !profileComplete && location.pathname !== "/hospital/profile";
 
   const [mobileOpen, setMobileOpen] = useState(false);
+  // The find box: the menu shows only what matches, every group open.
+  const [find, setFind] = useState("");
+  const shownItems = filterHospitalMenu(visibleMenuItems, find);
+  const go = (path: string) => { setFind(""); navigate(path); if (isMobile) setMobileOpen(false); };
+  const firstMatch = shownItems[0] ? (shownItems[0].children?.[0]?.path ?? shownItems[0].path) : null;
 
   const handleDrawerToggle = () => {
     setMobileOpen(!mobileOpen);
@@ -80,13 +86,47 @@ export default function HospitalLayout() {
       }}
     >
       <SidebarProductHeader compact />
-      
-      <SidebarNav
-        items={visibleMenuItems}
-        currentPath={location.pathname}
-        onNavigate={(path) => { navigate(path); if (isMobile) setMobileOpen(false); }}
-        isLocked={isLocked}
-      />
+
+      {/* Find a page: type a few letters, Enter opens the first match, Esc clears. */}
+      <Box sx={{ px: 2, pt: 1.5 }}>
+        <Box sx={{
+          display: "flex", alignItems: "center", gap: 0.75, px: 1.25, py: 0.5, borderRadius: 2,
+          border: "1px solid", borderColor: find ? "primary.main" : "divider", bgcolor: "background.default",
+        }}>
+          <SearchRounded sx={{ fontSize: 18, color: "text.secondary" }} />
+          <InputBase
+            value={find}
+            onChange={(e) => setFind(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setFind("");
+              if (e.key === "Enter" && firstMatch) go(firstMatch);
+            }}
+            placeholder="Find a page"
+            inputProps={{ "aria-label": "Find a page in the menu" }}
+            sx={{ flex: 1, fontSize: "0.875rem" }}
+          />
+          {find && (
+            <IconButton size="small" aria-label="Clear" onClick={() => setFind("")} sx={{ p: 0.25 }}>
+              <CloseRounded sx={{ fontSize: 16 }} />
+            </IconButton>
+          )}
+        </Box>
+      </Box>
+
+      {find && !shownItems.length ? (
+        <Typography variant="body2" sx={{ px: 3, py: 2, color: "text.secondary", flex: 1 }}>
+          No page matches "{find.trim()}".
+        </Typography>
+      ) : (
+        <SidebarNav
+          items={shownItems}
+          currentPath={location.pathname}
+          onNavigate={go}
+          isLocked={isLocked}
+          openAll={!!find.trim()}
+          sx={{ pt: 1 }}
+        />
+      )}
       
       <Divider sx={{ borderColor: "divider" }} />
 

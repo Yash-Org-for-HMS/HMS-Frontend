@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { RoleHolder } from "@/constants/roles";
-import { visibleHospitalMenu } from "./hospitalMenu";
+import { visibleHospitalMenu, filterHospitalMenu } from "./hospitalMenu";
 
 /**
  * Grouping the menu by category must not change who sees which page: each page
@@ -32,5 +32,37 @@ describe("the category menu keeps each page's own access rule", () => {
   it("an HR admin sees only the pages its role lists", () => {
     const m = menu(as("HR_ADMIN", ["/hospital/dashboard", "/hospital/staff", "/hospital/organogram"]));
     expect(m).toEqual({ Dashboard: "/hospital/dashboard", People: ["/hospital/staff", "/hospital/organogram"] });
+  });
+});
+
+describe("the sidebar find box", () => {
+  const all = visibleHospitalMenu(as("H_ADMIN"));
+  const found = (typed: string) => Object.fromEntries(filterHospitalMenu(all, typed).map((e) => [e.text, e.children ? e.children.map((c) => c.text) : e.path]));
+
+  it("shows only matching pages, each under its group", () => {
+    expect(found("subs")).toEqual({ Hospital: ["Subscription"] });
+    expect(found("REFUND")).toEqual({ Billing: ["Refund Approvals"] });
+  });
+
+  it("finds by address too, and a group name keeps all its pages", () => {
+    expect(found("soc")).toEqual({ Pricing: ["Schedule of Charges"] });
+    expect(Object.keys(found("people"))).toEqual(["People"]);
+    expect((found("people").People as string[]).length).toBe(all.find((e) => e.text === "People")!.children!.length);
+  });
+
+  it("empty shows the whole menu, nothing matching shows nothing", () => {
+    expect(filterHospitalMenu(all, "  ")).toBe(all);
+    expect(filterHospitalMenu(all, "zzzz")).toEqual([]);
+  });
+});
+
+describe("the sidebar find box knows everyday words", () => {
+  const all = visibleHospitalMenu(as("H_ADMIN"));
+  const names = (typed: string) => filterHospitalMenu(all, typed).flatMap((e) => (e.children ? e.children.map((c) => c.text) : [e.text]));
+
+  it("finds pages by what people call them", () => {
+    expect(names("rate")).toEqual(expect.arrayContaining(["Schedule of Charges", "Price Book", "Insurance & TPA"]));
+    expect(names("password")).toEqual(["Logins & roles"]);
+    expect(names("expired")).toEqual(["Stock write-offs"]);
   });
 });
