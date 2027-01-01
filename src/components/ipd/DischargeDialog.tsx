@@ -172,7 +172,9 @@ export default function DischargeDialog({ open, onClose, onDone, admissionId }: 
   const pendingTax = pendingCharges.reduce((s, c) => s + changedTax(c), 0);
   const taxTotal = pendingTax + extras.reduce((s, e, i) => s + extraAmount(e, i) * ((e.taxPercent || 0) / 100), 0);
   const total = bedCharge + nursingCharge - packageBedCovered + pendingTotal + extrasTotal + taxTotal;
-  const deposit = Number(detail?.depositBalance || 0);
+  // A refund already asked for is promised away, so it is not used on the bill
+  // (the server's completeDischarge takes it off the same way).
+  const deposit = Math.max(0, Number(detail?.depositBalance || 0) - Number(detail?.refundPending || 0));
   // With a claim still open the advance is kept aside, not put on the bill: the
   // payer is claimed the whole bill, and the advance is used on what it leaves
   // (from the admissions list) once it settles. The server decides the same way.
