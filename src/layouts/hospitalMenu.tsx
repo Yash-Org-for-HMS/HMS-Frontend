@@ -102,6 +102,8 @@ export const HOSPITAL_MENU: HospitalMenuEntry[] = [
     // Admin-only by design: raising a refund and approving it have to be
     // different people, so this never appears for the desk that raises them.
     { text: "Refund Approvals", path: "/hospital/refund-approvals", adminOnly: true, module: "Billing" },
+    // The store raises these on Ward Stock; admins decide here.
+    { text: "Stock write-offs", path: "/hospital/stock-write-offs", adminOnly: true, module: "IPD" },
   ] },
   { text: "Store room", icon: <Inventory2Rounded />, section: DAILY, page: { text: "Store room", path: "/hospital/store-room", adminOnly: true } },
 

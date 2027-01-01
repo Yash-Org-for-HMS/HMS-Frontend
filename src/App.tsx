@@ -88,6 +88,7 @@ const ScheduleOfCharges = lazy(() => import("@/features/hospitalAuth/settings/Sc
 const PriceBook = lazy(() => import("@/features/hospitalAuth/settings/PriceBook"));
 const FormTemplatesList = lazy(() => import("@/features/hospitalAuth/formBuilder/FormTemplatesList"));
 const RefundApprovals = lazy(() => import("@/features/billing/RefundApprovals"));
+const StockWriteOffApprovals = lazy(() => import("@/features/pharmacy/StockWriteOffApprovals"));
 const FormBuilder = lazy(() => import("@/features/hospitalAuth/formBuilder/FormBuilder"));
 const AuditLogs = lazy(() => import("@/features/hospitalAuth/settings/AuditLogs"));
 const FinancialDashboard = lazy(() => import("@/features/billing/FinancialDashboard"));
@@ -347,6 +348,7 @@ function App() {
             <Route path="/hospital/financials" element={elGated(FinancialDashboard, "Billing", "Financial Analytics")} />
             <Route path="/hospital/gst-report" element={elGated(GstReport, "Billing", "GST Report")} />
             <Route path="/hospital/refund-approvals" element={elGated(RefundApprovals, "Billing", "Refund Approvals")} />
+            <Route path="/hospital/stock-write-offs" element={elGated(StockWriteOffApprovals, "IPD", "Stock write-offs")} />
             <Route path="/hospital/reports" element={el(Reports)} />
             {/* The Reports hub NOW carries both of these, as a "Nursing" and an
                 "Insurance" group - the arrangement lab and pharmacy already had,

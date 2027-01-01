@@ -145,7 +145,7 @@ export function WriteOffDialog({ item, onClose, onDone }: {
 }
 
 /** Write-offs over the limit, waiting on an admin. Admins decide them here. */
-export function WriteOffsWaiting({ onDecided }: { onDecided: () => void }) {
+export function WriteOffsWaiting({ onDecided, showEmpty = false }: { onDecided: () => void; showEmpty?: boolean }) {
   const toast = useToast();
   const qc = useQueryClient();
   const [turningDown, setTurningDown] = useState<WriteOffRow | null>(null);
@@ -171,7 +171,11 @@ export function WriteOffsWaiting({ onDecided }: { onDecided: () => void }) {
 
   if (isError) return <Box sx={{ mb: 2.5 }}><ErrorState message={apiErrorText(error)} onRetry={() => refetch()} /></Box>;
   const rows = data?.rows ?? [];
-  if (!rows.length) return null;
+  if (!rows.length) {
+    return showEmpty && data
+      ? <Alert severity="success" sx={{ mb: 2.5 }}>Nothing waiting. Write-offs over {formatINR(data.approvalLimit)} wait here until you approve or turn them down.</Alert>
+      : null;
+  }
 
   return (
     <Paper variant="outlined" sx={{ mb: 2.5, p: 2, borderColor: SEMANTIC.warning, bgcolor: `${SEMANTIC.warning}0d` }}>
