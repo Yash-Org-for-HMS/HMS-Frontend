@@ -13,6 +13,8 @@ import PageContainer from "@/components/layout/PageContainer";
 import { axiosInstance } from "@/api/axios";
 import { getApiErrorMessage } from "@/utils/apiError";
 import { usePrintWindow } from "@/utils/usePrintWindow";
+import { getSiteMode } from "@/api/siteMode";
+import ServerSubscription from "./ServerSubscription";
 import { useToast } from "@/providers/ToastContext";
 import SoftChip from "@/components/SoftChip";
 import { formatINR } from "@/utils/format";
@@ -124,9 +126,14 @@ export default function MySubscription() {
   const qc = useQueryClient();
   const [opening, setOpening] = useState<string | null>(null);
 
+  // On the hospital's own server the invoices are not here (they live in the
+  // cloud): that page shows the licence instead (ServerSubscription).
+  const site = useQuery({ queryKey: ["site-mode"], queryFn: getSiteMode, staleTime: Infinity });
+  const onServer = site.data === "server";
   const { data, isLoading, error } = useQuery<Subscription>({
     queryKey: ["my-subscription"],
     queryFn: async () => (await axiosInstance.get("/hospital/subscription")).data.data,
+    enabled: site.isFetched && !onServer,
   });
 
   const pay = useMutation({
@@ -156,7 +163,8 @@ export default function MySubscription() {
     onError: (e) => toast.error(getApiErrorMessage(e, "Could not check the payment.")),
   });
 
-  if (isLoading) {
+  if (onServer) return <ServerSubscription />;
+  if (!site.isFetched || isLoading) {
     return <PageContainer><Box sx={{ display: "flex", justifyContent: "center", py: 8 }}><CircularProgress /></Box></PageContainer>;
   }
   if (error || !data) {

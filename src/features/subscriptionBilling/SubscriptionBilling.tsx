@@ -5,12 +5,12 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Box, Grid, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tabs, Tab,
   Chip, Button, TextField, MenuItem, Pagination, Dialog, DialogTitle, DialogContent,
-  DialogActions, Tooltip, IconButton,
+  DialogActions, Tooltip, IconButton, Typography,
 } from "@mui/material";
 import {
   AutorenewRounded, PaymentsRounded, BlockRounded, TrendingUpRounded,
   AccountBalanceWalletRounded, PendingActionsRounded, WarningAmberRounded, PrintRounded, SettingsRounded, EventRepeatRounded,
-  ManageSearchRounded,
+  ManageSearchRounded, LinkRounded,
 } from "@mui/icons-material";
 import { axiosInstance } from "@/api/axios";
 import { getApiErrorMessage, apiErrorText } from "@/utils/apiError";
@@ -120,6 +120,24 @@ export default function SubscriptionBilling() {
     onSuccess: () => { toast.success("Invoice voided"); refreshAll(); },
     onError: (err) => toast.error(getApiErrorMessage(err, "Failed to void invoice")),
   });
+  // A Razorpay link to send by WhatsApp or email: how a hospital on its own
+  // server (which cannot reach this billing) pays online. Same link every time.
+  const [linkFor, setLinkFor] = useState<{ invoiceNumber: string; hospitalName: string; url: string } | null>(null);
+  const linkMutation = useMutation({
+    mutationFn: async (inv: SubscriptionInvoiceListRow) =>
+      ({ inv, url: (await axiosInstance.post(`/payment-gateway/invoices/${inv.subscriptionInvoiceId}/link`)).data.data?.url as string }),
+    onSuccess: ({ inv, url }) => {
+      if (!url) { toast.error("No payment link came back"); return; }
+      setLinkFor({ invoiceNumber: inv.invoiceNumber, hospitalName: inv.hospitalName, url });
+      refreshAll();
+    },
+    onError: (err) => toast.error(getApiErrorMessage(err, "Could not make a payment link")),
+  });
+  const copyLink = async () => {
+    if (!linkFor) return;
+    try { await navigator.clipboard.writeText(linkFor.url); toast.success("Payment link copied"); }
+    catch { toast.info("Select the link and copy it"); }
+  };
   // A payment the webhook missed: ask Razorpay, and record it if it was paid.
   const checkMutation = useMutation({
     mutationFn: async (id: string) => (await axiosInstance.post(`/payment-gateway/invoices/${id}/check`)).data.data as { state: string; linkStatus?: string },
@@ -268,6 +286,13 @@ export default function SubscriptionBilling() {
                             <Button size="small" variant="contained" startIcon={<PaymentsRounded />} onClick={() => { setPayTarget(inv); setPayMethod("Cash"); setPayReference(""); }} sx={{ bgcolor: SEMANTIC.success, "&:hover": { bgcolor: SEMANTIC.successDark } }}>
                               Pay
                             </Button>
+                            <Tooltip title="Payment link - to send to the hospital">
+                              <span>
+                                <IconButton size="small" disabled={linkMutation.isPending} onClick={() => linkMutation.mutate(inv)}>
+                                  <LinkRounded fontSize="small" />
+                                </IconButton>
+                              </span>
+                            </Tooltip>
                             {inv.paymentLinkId && (
                               <Tooltip title="Check with Razorpay - records it if the hospital paid online">
                                 <span>
@@ -308,6 +333,21 @@ export default function SubscriptionBilling() {
           was paid. Reachable from the row so checking a reference does not mean
           opening a print tab. */}
       <SubscriptionInvoiceDialog invoiceId={detailFor} open={!!detailFor} onClose={() => setDetailFor(null)} />
+
+      {/* Payment link to send to the hospital */}
+      <Dialog open={!!linkFor} onClose={() => setLinkFor(null)} maxWidth="sm" fullWidth>
+        <DialogTitle>Payment link - {linkFor?.invoiceNumber}</DialogTitle>
+        <DialogContent dividers>
+          <Typography variant="body2" sx={{ mb: 1.5 }}>
+            Send this to {linkFor?.hospitalName} by WhatsApp or email. They pay by card, UPI or net banking, and the invoice turns Paid here by itself. A hospital on its own server gets its licence renewed on its next check-in.
+          </Typography>
+          <TextField fullWidth size="small" value={linkFor?.url ?? ""} slotProps={{ input: { readOnly: true } }} onFocus={(e) => e.target.select()} />
+        </DialogContent>
+        <DialogActions sx={{ p: 2 }}>
+          <Button onClick={() => setLinkFor(null)} color="inherit">Close</Button>
+          <Button variant="contained" startIcon={<LinkRounded />} onClick={copyLink}>Copy link</Button>
+        </DialogActions>
+      </Dialog>
 
       {/* Record payment dialog */}
       <Dialog open={!!payTarget} onClose={() => setPayTarget(null)} maxWidth="xs" fullWidth>
