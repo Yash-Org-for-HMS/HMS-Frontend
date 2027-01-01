@@ -53,6 +53,8 @@ export const HOSPITAL_MENU: HospitalMenuEntry[] = [
     { text: "Settings", path: "/hospital/settings", adminOnly: true, needs: ["H_ADMIN"] },
     { text: "Branches", path: "/hospital/branches", adminOnly: true, needs: ["H_ADMIN"] },
     { text: "Modules", path: "/hospital/module-access", adminOnly: true, needs: ["H_ADMIN"] },
+    // The plan, its bills and Pay now. The server serves it to H_ADMIN only.
+    { text: "Subscription", path: "/hospital/subscription", adminOnly: true, needs: ["H_ADMIN"] },
     { text: "Branch settings", path: "/hospital/branch-settings", adminOnly: true, needs: ["B_ADMIN"] },
   ] },
   // Backend restricts wards and theatres strictly to H_ADMIN/B_ADMIN (requireRole,

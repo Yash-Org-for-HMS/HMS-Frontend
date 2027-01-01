@@ -16,7 +16,7 @@ describe("the category menu keeps each page's own access rule", () => {
   it("the hospital admin gets every category and the pages it had", () => {
     const m = menu(as("H_ADMIN"));
     expect(Object.keys(m)).toEqual(["Dashboard", "Setup Center", "Hospital", "Facility", "People", "Pricing", "Catalogs", "Patients", "IPD", "Billing", "Store room", "Reports"]);
-    expect(m.Hospital).toEqual(["/hospital/profile", "/hospital/settings", "/hospital/branches", "/hospital/module-access"]);
+    expect(m.Hospital).toEqual(["/hospital/profile", "/hospital/settings", "/hospital/branches", "/hospital/module-access", "/hospital/subscription"]);
     expect(m.People).toEqual(["/hospital/staff", "/hospital/doctors", "/hospital/organogram", "/hospital/users"]);
     expect(m.Pricing).toContain("/hospital/insurance");
   });
