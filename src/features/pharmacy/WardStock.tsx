@@ -27,6 +27,7 @@ import StoreIndents from "@/features/wardIndents/StoreIndents";
 import { useNavigate } from "react-router-dom";
 import { useHospitalAuth } from "@/providers/HospitalAuthContext";
 import { hasAction } from "@/constants/roles";
+import { WriteOffDialog, WriteOffsWaiting } from "./StoreWriteOffs";
 
 /**
  * Ward stock: what each ward holds, and how it got there.
@@ -1467,6 +1468,7 @@ function StoreTab() {
   const qc = useQueryClient();
   const toast = useToast();
   const [receiving, setReceiving] = useState<StockItem | null>(null);
+  const [writingOff, setWritingOff] = useState<StockItem | null>(null);
   const [adding, setAdding] = useState(false);
   const [q, setQ] = useState("");
 
@@ -1484,6 +1486,8 @@ function StoreTab() {
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ["ward-stock-items"] });
     qc.invalidateQueries({ queryKey: ["ward-stock-wards"] });
+    qc.invalidateQueries({ queryKey: ["ward-stock-write-offs"] });
+    qc.invalidateQueries({ queryKey: ["ward-stock-batches"] });
   };
 
   const rows = useMemo(() => {
@@ -1504,6 +1508,8 @@ function StoreTab() {
           Add item
         </Button>
       </Box>
+
+      <WriteOffsWaiting onDecided={refresh} />
 
       {isError ? (
         <ErrorState message={apiErrorText(error)} onRetry={() => refetch()} />
@@ -1571,6 +1577,15 @@ function StoreTab() {
                           </Button>
                         </Tooltip>
                       )}
+                      {/* Expired, damaged, lost or miscounted: off the books with a reason
+                          (Dec 31 audit M19). Medicines are adjusted in Pharmacy > Inventory. */}
+                      {i.source !== "MEDICINE" && i.inStore > 0 && (
+                        <Tooltip title="Take expired, damaged, lost or miscounted stock off the books">
+                          <Button size="small" variant="outlined" color="error" onClick={() => setWritingOff(i)} sx={{ textTransform: "none", whiteSpace: "nowrap" }}>
+                            Write off
+                          </Button>
+                        </Tooltip>
+                      )}
                       <Tooltip title={i.heldInWards > 0 ? "Wards still hold some of these" : "Stop stocking it"}>
                         <span>
                           <IconButton size="small" disabled={i.heldInWards > 0 || remove.isPending} onClick={() => remove.mutate(i.stockItemId)}>
@@ -1588,6 +1603,7 @@ function StoreTab() {
       )}
 
       {receiving && <ReceiveDialog item={receiving} onClose={() => setReceiving(null)} onDone={refresh} />}
+      {writingOff && <WriteOffDialog item={writingOff} onClose={() => setWritingOff(null)} onDone={refresh} />}
       {adding && <AddItemDialog onClose={() => setAdding(false)} onDone={refresh} />}
     </Box>
   );
@@ -1680,6 +1696,8 @@ interface VarianceReport {
     lastCountedAt: string | null; neverCounted: boolean;
   }>;
   totals: { counts: number; lines: number; off: number; unitsShort: number; unitsOver: number; shortValue: string; wardsNeverCounted: number };
+  /** Taken off the central store's books in the window, by reason (Dec 31 audit M19). */
+  writeOffs?: { count: number; units: number; value: string; waiting: number; byReason: Array<{ reason: string; label: string; units: number; value: string }> };
 }
 
 /** The last 30 days, which is the window these reports default to. */
@@ -1900,7 +1918,8 @@ function ConsumptionView({ data }: { data: ConsumptionReport }) {
 }
 
 function VarianceView({ data }: { data: VarianceReport }) {
-  if (!data.wards.length) return <Empty>No ward holds stock yet, so there is nothing to count.</Empty>;
+  const w = data.writeOffs;
+  if (!data.wards.length && !w?.count && !w?.waiting) return <Empty>No ward holds stock yet, so there is nothing to count.</Empty>;
   return (
     <Box>
       <Box sx={{ display: "flex", gap: 1.5, mb: 2, flexWrap: "wrap" }}>
@@ -1964,6 +1983,41 @@ function VarianceView({ data }: { data: VarianceReport }) {
           </TableBody>
         </Table>
       </TableContainer>
+
+      {/* The central store's own losses: written off with a reason, not found short on a ward. */}
+      {w && (w.count > 0 || w.waiting > 0) && (
+        <Box sx={{ mt: 3 }}>
+          <Typography variant="subtitle2" sx={{ fontWeight: 800, mb: 1 }}>Written off from the central store</Typography>
+          <Box sx={{ display: "flex", gap: 1.5, mb: 1.5, flexWrap: "wrap" }}>
+            <Stat label="Write-offs" value={w.count} />
+            <Stat label="Units" value={w.units} color={SEMANTIC.danger} />
+            <Stat label="List value" value={formatINRAuto(w.value)} color={SEMANTIC.danger} />
+            {w.waiting > 0 && <Stat label="Waiting for approval" value={w.waiting} color={SEMANTIC.warning} />}
+          </Box>
+          {w.byReason.length > 0 && (
+            <TableContainer component={Paper} variant="outlined" sx={{ overflowX: "auto", maxWidth: 520 }}>
+              <Table size="small">
+                <TableHead>
+                  <TableRow>
+                    <TableCell sx={{ fontWeight: 700 }}>Reason</TableCell>
+                    <TableCell sx={{ fontWeight: 700 }} align="right">Units</TableCell>
+                    <TableCell sx={{ fontWeight: 700 }} align="right">List value</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {w.byReason.map((r) => (
+                    <TableRow key={r.reason} hover>
+                      <TableCell>{r.label}</TableCell>
+                      <TableCell align="right" sx={{ fontVariantNumeric: "tabular-nums" }}>{r.units}</TableCell>
+                      <TableCell align="right" sx={{ fontVariantNumeric: "tabular-nums" }}>{formatINRAuto(r.value)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          )}
+        </Box>
+      )}
     </Box>
   );
 }
