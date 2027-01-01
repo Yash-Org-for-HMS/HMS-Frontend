@@ -143,6 +143,18 @@ export default function MySubscription() {
     onError: (e) => toast.error(getApiErrorMessage(e, "Could not start the payment.")),
     onSettled: () => setOpening(null),
   });
+  // Paid on Razorpay but still showing unpaid (the confirmation did not reach
+  // us): ask Razorpay directly, and record it if it was paid.
+  const check = useMutation({
+    mutationFn: async (id: string) =>
+      (await axiosInstance.post(`/hospital/subscription/invoices/${id}/check`)).data.data as { state: string },
+    onSuccess: (r) => {
+      if (r.state === "NOT_PAID") toast.info("Razorpay has no payment for this invoice yet. If you just paid, try again in a minute.");
+      else toast.success("Payment found - this invoice is now paid");
+      qc.invalidateQueries({ queryKey: ["my-subscription"] });
+    },
+    onError: (e) => toast.error(getApiErrorMessage(e, "Could not check the payment.")),
+  });
 
   if (isLoading) {
     return <PageContainer><Box sx={{ display: "flex", justifyContent: "center", py: 8 }}><CircularProgress /></Box></PageContainer>;
@@ -308,6 +320,11 @@ export default function MySubscription() {
                             onClick={() => startPay(inv.subscriptionInvoiceId)}
                           >
                             {opening === inv.subscriptionInvoiceId && pay.isPending ? "Opening…" : "Pay now"}
+                          </Button>
+                        )}
+                        {unpaid && inv.paymentLinkUrl && (
+                          <Button size="small" disabled={check.isPending} onClick={() => check.mutate(inv.subscriptionInvoiceId)} sx={{ ml: 1 }}>
+                            {check.isPending && check.variables === inv.subscriptionInvoiceId ? "Checking…" : "I've paid - check"}
                           </Button>
                         )}
                         {inv.paidAt && (

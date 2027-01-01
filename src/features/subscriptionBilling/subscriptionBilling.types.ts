@@ -26,6 +26,8 @@ export interface SubscriptionInvoiceListRow {
   dueDate: string;
   paidAt: string | null;
   notes: string | null;
+  /** Set once the hospital pressed Pay: there is a Razorpay link to check. */
+  paymentLinkId?: string | null;
   /** PAID | PENDING | OVERDUE | SUSPENDED | VOID */
   phase: string;
   graceEndsAt: string | null;

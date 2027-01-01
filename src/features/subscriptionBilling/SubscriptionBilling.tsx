@@ -10,6 +10,7 @@ import {
 import {
   AutorenewRounded, PaymentsRounded, BlockRounded, TrendingUpRounded,
   AccountBalanceWalletRounded, PendingActionsRounded, WarningAmberRounded, PrintRounded, SettingsRounded, EventRepeatRounded,
+  ManageSearchRounded,
 } from "@mui/icons-material";
 import { axiosInstance } from "@/api/axios";
 import { getApiErrorMessage, apiErrorText } from "@/utils/apiError";
@@ -118,6 +119,15 @@ export default function SubscriptionBilling() {
     mutationFn: (id: string) => axiosInstance.post(`/subscription-billing/invoices/${id}/void`),
     onSuccess: () => { toast.success("Invoice voided"); refreshAll(); },
     onError: (err) => toast.error(getApiErrorMessage(err, "Failed to void invoice")),
+  });
+  // A payment the webhook missed: ask Razorpay, and record it if it was paid.
+  const checkMutation = useMutation({
+    mutationFn: async (id: string) => (await axiosInstance.post(`/payment-gateway/invoices/${id}/check`)).data.data as { state: string; linkStatus?: string },
+    onSuccess: (r) => {
+      if (r.state === "NOT_PAID") toast.info(`Not paid at Razorpay yet (link ${r.linkStatus || "open"})`);
+      else { toast.success(r.state === "PAID_NOW" ? "Paid at Razorpay - recorded now" : "Already paid"); refreshAll(); }
+    },
+    onError: (err) => toast.error(getApiErrorMessage(err, "Could not check with Razorpay")),
   });
 
   const openSettings = async () => {
@@ -258,6 +268,15 @@ export default function SubscriptionBilling() {
                             <Button size="small" variant="contained" startIcon={<PaymentsRounded />} onClick={() => { setPayTarget(inv); setPayMethod("Cash"); setPayReference(""); }} sx={{ bgcolor: SEMANTIC.success, "&:hover": { bgcolor: SEMANTIC.successDark } }}>
                               Pay
                             </Button>
+                            {inv.paymentLinkId && (
+                              <Tooltip title="Check with Razorpay - records it if the hospital paid online">
+                                <span>
+                                  <IconButton size="small" disabled={checkMutation.isPending} onClick={() => checkMutation.mutate(inv.subscriptionInvoiceId)}>
+                                    <ManageSearchRounded fontSize="small" />
+                                  </IconButton>
+                                </span>
+                              </Tooltip>
+                            )}
                             <Tooltip title="Move due date (more time to pay)">
                               <IconButton size="small" onClick={() => { setDueTarget(inv); setNewDue(dayAfter(inv.dueDate)); setDueReason(""); }}><EventRepeatRounded fontSize="small" /></IconButton>
                             </Tooltip>
