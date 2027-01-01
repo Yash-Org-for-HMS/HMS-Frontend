@@ -422,6 +422,7 @@ function App() {
           </Route>
           {/* Full-page printables, rendered outside the layout shell. */}
           <Route path="/hospital/ipd/ot-cases/:id/bill/print" element={el(OtBillPrint)} />
+          <Route path="/hospital/subscription/invoices/:id/print" element={elp(SubscriptionInvoicePrint, { source: "hospital" })} />
         </Route>
 
         {/* ── Reception Panel Routes ─────────────────────── */}

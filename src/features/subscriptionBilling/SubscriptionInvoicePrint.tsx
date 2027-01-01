@@ -21,7 +21,12 @@ interface SubscriptionPaymentRow {
   recordedByName?: string | null;
 }
 
-export default function SubscriptionInvoicePrint() {
+/**
+ * source "hospital": a hospital admin opening its own invoice (Hospital >
+ * Subscription), read through the tenant endpoint that only serves that
+ * hospital's invoices. Default: the super admin's billing console.
+ */
+export default function SubscriptionInvoicePrint({ source = "platform" }: { source?: "platform" | "hospital" }) {
   const { id } = useParams();
   const [inv, setInv] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -31,7 +36,7 @@ export default function SubscriptionInvoicePrint() {
   useEffect(() => {
     (async () => {
       try {
-        const res = await axiosInstance.get(`/subscription-billing/invoices/${id}`);
+        const res = await axiosInstance.get(source === "hospital" ? `/hospital/subscription/invoices/${id}` : `/subscription-billing/invoices/${id}`);
         setInv(res.data.data);
       } catch (err: unknown) {
         setError(getApiErrorMessage(err, "Failed to load this invoice"));
@@ -39,7 +44,7 @@ export default function SubscriptionInvoicePrint() {
         setLoading(false);
       }
     })();
-  }, [id, attempt]);
+  }, [id, attempt, source]);
 
   useAutoPrint(!loading && !!inv);
 

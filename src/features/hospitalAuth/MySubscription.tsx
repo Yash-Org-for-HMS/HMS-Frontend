@@ -12,6 +12,7 @@ import PageHeader from "@/components/layout/PageHeader";
 import PageContainer from "@/components/layout/PageContainer";
 import { axiosInstance } from "@/api/axios";
 import { getApiErrorMessage } from "@/utils/apiError";
+import { usePrintWindow } from "@/utils/usePrintWindow";
 import { useToast } from "@/providers/ToastContext";
 import SoftChip from "@/components/SoftChip";
 import { formatINR } from "@/utils/format";
@@ -119,6 +120,7 @@ function PayWay({ icon, title, children }: { icon: ReactNode; title: string; chi
 
 export default function MySubscription() {
   const toast = useToast();
+  const openPrint = usePrintWindow();
   const qc = useQueryClient();
   const [opening, setOpening] = useState<string | null>(null);
 
@@ -287,7 +289,16 @@ export default function MySubscription() {
                           bg={alpha(inv.status === "PAID" ? SEMANTIC.success : inv.isOverdue ? SEMANTIC.danger : SEMANTIC.warning, 0.12)}
                         />
                       </TableCell>
-                      <TableCell align="right">
+                      <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
+                        {/* The A4 invoice in a new tab; the browser's print dialog saves it as PDF. */}
+                        <Button
+                          size="small"
+                          startIcon={<ReceiptLongRounded sx={{ fontSize: 16 }} />}
+                          onClick={() => openPrint(`/hospital/subscription/invoices/${inv.subscriptionInvoiceId}/print`)}
+                          sx={{ mr: 1 }}
+                        >
+                          View / Download
+                        </Button>
                         {unpaid && (
                           <Button
                             size="small"
