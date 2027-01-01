@@ -3,7 +3,7 @@ import {
   Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField, MenuItem, Typography, Box, Alert, Stack,
 } from "@mui/material";
 import { CloudOffRounded, PrintRounded } from "@mui/icons-material";
-import { formatINRAuto } from "@/utils/format";
+import { formatINRAuto, formatDateTime } from "@/utils/format";
 
 const inr = formatINRAuto;
 
@@ -73,7 +73,7 @@ export default function OfflineCollectDialog({ open, onClose, title, patientName
           <Stack spacing={1}>
             <Typography sx={{ fontWeight: 700 }}>{inr(done.total)} collected by {done.method.label}</Typography>
             <Typography variant="body2" sx={{ color: "text.secondary" }}>
-              Saved on this computer at {done.at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. The bill and receipt are made when the network is back.
+              Saved on this computer at {done.at.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}. The bill and receipt are made when the network is back.
             </Typography>
           </Stack>
         )}
@@ -106,7 +106,7 @@ function printSlip(s: { patientName: string; lines: { name: string; amount: numb
 <style>body{font:13px system-ui,sans-serif;margin:16px}h1{font-size:15px;margin:0 0 4px}table{width:100%;border-collapse:collapse}td{padding:2px 0}
 .t td{border-top:1px solid #000;font-weight:700;padding-top:4px}.n{margin-top:12px;font-size:12px}</style></head><body>
 <h1>Payment received - receipt to follow</h1>
-<div>${esc(s.patientName)}</div><div>${esc(s.at.toLocaleString())}</div><br>
+<div>${esc(s.patientName)}</div><div>${esc(formatDateTime(s.at))}</div><br>
 <table>${rows}<tr class="t"><td>Paid by ${esc(s.method)}</td><td style="text-align:right">${esc(inr(s.total))}</td></tr></table>
 <div class="n">Taken while the hospital network was down. The bill and receipt will be issued when the network is back.</div>
 </body></html>`);

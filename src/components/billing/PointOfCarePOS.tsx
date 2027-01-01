@@ -1,3 +1,4 @@
+import { formatINR } from "@/utils/format";
 import React, { useState } from "react";
 import { getApiErrorMessage, apiErrorText } from "@/utils/apiError";
 import { useQuery } from "@tanstack/react-query";
@@ -235,17 +236,17 @@ export default function PointOfCarePOS({ open, onClose, onSuccess, onPaid, patie
         <Box sx={{ display: "flex", justifyContent: "space-between", mb: 1 }}>
           <Typography variant="body1">{item?.description}</Typography>
           <Box sx={{ textAlign: "right" }}>
-            {priceChanged && <Typography variant="caption" sx={{ textDecoration: "line-through", color: "text.secondary", mr: 1 }}>₹{Number(item?.amount || 0).toFixed(2)}</Typography>}
-            <Typography component="span" variant="body1" fontWeight="600" color={priceChanged ? "warning.dark" : undefined}>₹{grossAmount.toFixed(2)}</Typography>
+            {priceChanged && <Typography variant="caption" sx={{ textDecoration: "line-through", color: "text.secondary", mr: 1 }}>{formatINR(Number(item?.amount || 0))}</Typography>}
+            <Typography component="span" variant="body1" fontWeight="600" color={priceChanged ? "warning.dark" : undefined}>{formatINR(grossAmount)}</Typography>
           </Box>
         </Box>
         {(item?.medicines ?? []).map((m) => (
           <Box key={m.lineId} sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1 }}>
             <Typography variant="body2" color="text.secondary">{m.description} x {m.quantity}</Typography>
             <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
-              {medChanges[m.lineId] && <Typography variant="caption" sx={{ textDecoration: "line-through", color: "text.secondary" }}>₹{m.mrp.toFixed(2)}</Typography>}
+              {medChanges[m.lineId] && <Typography variant="caption" sx={{ textDecoration: "line-through", color: "text.secondary" }}>{formatINR(m.mrp)}</Typography>}
               <Typography variant="body2" sx={{ fontWeight: 600, color: medChanges[m.lineId] ? "warning.dark" : undefined }} title={medChanges[m.lineId]?.reason}>
-                ₹{(medChanges[m.lineId]?.price ?? m.mrp).toFixed(2)} each
+                {formatINR((medChanges[m.lineId]?.price ?? m.mrp))} each
               </Typography>
               <IconButton size="small" aria-label="Change price" title="Lower this medicine's price on this bill" sx={{ p: 0.25 }} onClick={() => setMedChange(m)}>
                 <EditRounded sx={{ fontSize: 14 }} />
@@ -317,27 +318,27 @@ export default function PointOfCarePOS({ open, onClose, onSuccess, onPaid, patie
 
         <Box sx={{ display: "flex", justifyContent: "space-between", mb: 1 }}>
           <Typography variant="body2" color="text.secondary">Gross Total (before GST):</Typography>
-          <Typography variant="body2">₹{grossAmount.toFixed(2)}</Typography>
+          <Typography variant="body2">{formatINR(grossAmount)}</Typography>
         </Box>
         <Box sx={{ display: "flex", justifyContent: "space-between", mb: discountGstShare > 0 ? 0 : 1 }}>
           <Typography variant="body2" color="error.main">Discount:</Typography>
-          <Typography variant="body2" color="error.main">-₹{discountBeforeGst.toFixed(2)}</Typography>
+          <Typography variant="body2" color="error.main">-{formatINR(discountBeforeGst)}</Typography>
         </Box>
         {discountGstShare > 0 && (
           <Typography variant="caption" color="text.secondary" sx={{ display: "block", textAlign: "right", mb: 1 }}>
-            ₹{discountAmount.toFixed(2)} off MRP, incl. GST ₹{discountGstShare.toFixed(2)}
+            {formatINR(discountAmount)} off MRP, incl. GST {formatINR(discountGstShare)}
           </Typography>
         )}
         <Box sx={{ display: "flex", justifyContent: "space-between", mb: 2 }}>
           <Typography variant="body2" color="text.secondary">GST (CGST + SGST):</Typography>
-          <Typography variant="body2">₹{taxAmount.toFixed(2)}</Typography>
+          <Typography variant="body2">{formatINR(taxAmount)}</Typography>
         </Box>
 
         <Divider sx={{ my: 2 }} />
 
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 3 }}>
           <Typography variant="h6" fontWeight="700">Net Payable:</Typography>
-          <Typography variant="h6" fontWeight="700" color={usePreview && !previewReady ? "text.secondary" : "primary.main"}>₹{netAmount.toFixed(2)}</Typography>
+          <Typography variant="h6" fontWeight="700" color={usePreview && !previewReady ? "text.secondary" : "primary.main"}>{formatINR(netAmount)}</Typography>
         </Box>
         {/* The server's bill; until it answers an estimate, and what it refuses is said here. */}
         {previewRefused && !discountTooHigh ? (
@@ -367,7 +368,7 @@ export default function PointOfCarePOS({ open, onClose, onSuccess, onPaid, patie
           disabled={loading || netAmount < 0 || discountTooHigh || reasonMissing || missingPrice || (changing && !changeValid) || (usePreview && !previewReady)}
           startIcon={loading ? <HeartbeatLoader size={22} /> : <ReceiptLongRounded />}
         >
-          Confirm & Collect ₹{netAmount.toFixed(2)}
+          Confirm & Collect {formatINR(netAmount)}
         </Button>
       </DialogActions>
     </Dialog>

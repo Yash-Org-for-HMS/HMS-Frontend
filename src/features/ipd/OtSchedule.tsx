@@ -1,3 +1,4 @@
+import { formatLongDate } from "@/utils/format";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { usePanelBase } from "./panelBase";
@@ -309,7 +310,7 @@ export default function OtSchedule({ readOnly: readOnlyProp = false }: { readOnl
         <Button size="small" onClick={() => setDate(isoDay(new Date()))} sx={{ textTransform: "none" }} startIcon={<EventRounded />}>Today</Button>
         <Box sx={{ flex: 1 }} />
         <Typography variant="body2" sx={{ color: "text.secondary" }}>
-          {new Date(date + "T12:00:00").toLocaleDateString([], { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
+          {formatLongDate(date + "T12:00:00")}
         </Typography>
       </Paper>
 

@@ -1,3 +1,4 @@
+import { formatDateTime } from "@/utils/format";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -171,7 +172,7 @@ export default function PaymentGatewaySettings() {
           />
           {data.verifiedAt && (
             <Typography variant="caption" sx={{ color: NEUTRAL.muted }}>
-              Credentials verified {new Date(data.verifiedAt).toLocaleString()}
+              Credentials verified {formatDateTime(data.verifiedAt)}
             </Typography>
           )}
         </Stack>

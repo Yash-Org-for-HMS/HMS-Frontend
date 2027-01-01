@@ -397,8 +397,8 @@ export default function GenerateInvoice({ patientId: initialPatientId }: { patie
                                 return (
                                   <Box key={l.lineId} sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
                                     <Typography variant="caption" sx={{ color: "text.secondary" }}>{l.description} x {l.quantity} @</Typography>
-                                    {ch && <Typography variant="caption" sx={{ textDecoration: "line-through", color: "text.secondary" }}>₹{medMrp(l).toFixed(2)}</Typography>}
-                                    <Typography variant="caption" sx={{ fontWeight: 700, color: ch ? "warning.dark" : "text.secondary" }} title={ch?.reason}>₹{(ch?.price ?? medMrp(l)).toFixed(2)}</Typography>
+                                    {ch && <Typography variant="caption" sx={{ textDecoration: "line-through", color: "text.secondary" }}>{formatINR(medMrp(l))}</Typography>}
+                                    <Typography variant="caption" sx={{ fontWeight: 700, color: ch ? "warning.dark" : "text.secondary" }} title={ch?.reason}>{formatINR((ch?.price ?? medMrp(l)))}</Typography>
                                     <Tooltip title="Lower this medicine's price on this bill">
                                       <IconButton size="small" aria-label="Change price" sx={{ p: 0.25 }}
                                         onClick={() => setMedChange({ key: medKey(item, l), name: l.description, mrp: medMrp(l) })}>
@@ -427,8 +427,8 @@ export default function GenerateInvoice({ patientId: initialPatientId }: { patie
                           ) : changes[item.id] ? (
                             <Tooltip title={`Changed on this bill: ${changes[item.id].reason}`}>
                               <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
-                                {item.amount > 0 && <Typography component="span" variant="caption" sx={{ textDecoration: "line-through", color: "text.secondary" }}>₹{item.amount.toFixed(2)}</Typography>}
-                                <Typography component="span" variant="body2" fontWeight={700} color="warning.dark">₹{changes[item.id].price.toFixed(2)}</Typography>
+                                {item.amount > 0 && <Typography component="span" variant="caption" sx={{ textDecoration: "line-through", color: "text.secondary" }}>{formatINR(item.amount)}</Typography>}
+                                <Typography component="span" variant="body2" fontWeight={700} color="warning.dark">{formatINR(changes[item.id].price)}</Typography>
                                 <IconButton size="small" aria-label="Change price" onClick={() => setChangeItem(item)}><EditRounded fontSize="inherit" /></IconButton>
                               </Box>
                             </Tooltip>
@@ -440,7 +440,7 @@ export default function GenerateInvoice({ patientId: initialPatientId }: { patie
                             <Tooltip title={item.blocked}><Typography variant="body2" color="warning.dark">Can't bill yet</Typography></Tooltip>
                           ) : (
                             <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
-                              ₹{item.amount.toFixed(2)}
+                              {formatINR(item.amount)}
                               {canChangePrice(item) && (
                                 <Tooltip title="Change price on this bill"><IconButton size="small" aria-label="Change price" onClick={() => setChangeItem(item)}><EditRounded fontSize="inherit" /></IconButton></Tooltip>
                               )}
@@ -462,7 +462,7 @@ export default function GenerateInvoice({ patientId: initialPatientId }: { patie
               
               <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 2 }}>
                 <Typography color="text.secondary">Gross Amount (before GST)</Typography>
-                <Typography fontWeight={600} sx={{ color: previewReady ? undefined : "text.secondary" }}>₹{grossAmount.toFixed(2)}</Typography>
+                <Typography fontWeight={600} sx={{ color: previewReady ? undefined : "text.secondary" }}>{formatINR(grossAmount)}</Typography>
               </Box>
 
               <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
@@ -494,10 +494,10 @@ export default function GenerateInvoice({ patientId: initialPatientId }: { patie
                 <Box sx={{ mb: 2 }}>
                   <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
                     <Typography color="text.secondary">Discount (before GST)</Typography>
-                    <Typography fontWeight={600}>-₹{preview.discountAmount.toFixed(2)}</Typography>
+                    <Typography fontWeight={600}>-{formatINR(preview.discountAmount)}</Typography>
                   </Box>
                   <Typography variant="caption" color="text.secondary" sx={{ display: 'block', textAlign: 'right' }}>
-                    ₹{preview.discountGiven.toFixed(2)} off MRP, incl. GST ₹{preview.discountGstShare.toFixed(2)}
+                    {formatINR(preview.discountGiven)} off MRP, incl. GST {formatINR(preview.discountGstShare)}
                   </Typography>
                 </Box>
               )}
@@ -506,12 +506,12 @@ export default function GenerateInvoice({ patientId: initialPatientId }: { patie
 
               <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
                 <Typography color="text.secondary">GST (CGST + SGST)</Typography>
-                <Typography fontWeight={600} sx={{ color: previewReady ? undefined : "text.secondary" }}>₹{taxAmount.toFixed(2)}</Typography>
+                <Typography fontWeight={600} sx={{ color: previewReady ? undefined : "text.secondary" }}>{formatINR(taxAmount)}</Typography>
               </Box>
               
               <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 4, mt: 2 }}>
                 <Typography variant="h5" fontWeight={800}>Net Total</Typography>
-                <Typography variant="h5" fontWeight={800} color={previewReady ? "primary.main" : "text.secondary"}>{discountTooHigh ? "-" : `₹${netAmount.toFixed(2)}`}</Typography>
+                <Typography variant="h5" fontWeight={800} color={previewReady ? "primary.main" : "text.secondary"}>{discountTooHigh ? "-" : `${formatINR(netAmount)}`}</Typography>
               </Box>
               {/* The figures are the server's bill; until it answers they are an estimate, and what it refuses is said here. */}
               {!online && selectedItemIds.size > 0 ? (
@@ -691,7 +691,7 @@ export default function GenerateInvoice({ patientId: initialPatientId }: { patie
               onChange={e => setPaymentAmount(e.target.value === "" ? "" : Number(e.target.value))}
               inputProps={{ min: 0, max: payableNet, step: "0.01" }}
               error={Number(paymentAmount || 0) > payableNet + 0.005}
-              helperText={Number(paymentAmount || 0) > payableNet + 0.005 ? `Cannot exceed the bill of ₹${payableNet.toFixed(2)}` : undefined}
+              helperText={Number(paymentAmount || 0) > payableNet + 0.005 ? `Cannot exceed the bill of ${formatINR(payableNet)}` : undefined}
             />
             <Autocomplete
               options={paymentMethods}

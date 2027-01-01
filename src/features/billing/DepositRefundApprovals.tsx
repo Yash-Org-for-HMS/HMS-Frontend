@@ -1,3 +1,4 @@
+import { formatINR } from "@/utils/format";
 import { useState } from "react";
 import {
   Box, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
@@ -28,7 +29,8 @@ interface PendingDepositRefund {
   admissionStatus?: string | null;
 }
 
-const inr = (v: unknown) => `₹${Number(v || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+// The shared formatter, not a copy of it (Dec 31 audit, low).
+const inr = (v: unknown) => formatINR(v as number | string | null | undefined);
 
 export default function DepositRefundApprovals() {
   const toast = useToast();

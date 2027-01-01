@@ -1,3 +1,4 @@
+import { formatINR } from "@/utils/format";
 import { printHtml } from "@/utils/printHtml";
 import type { InvoiceDetail, InvoiceItem, UnbilledItem, PaymentMethodRef, HospitalBillingProfile } from "@/types";
 import { useState, useEffect, useRef, type ReactNode } from "react";
@@ -158,24 +159,6 @@ export default function BillingModal({ open, onClose, appointmentId, patientName
   // For printing
   const receiptRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (open && appointmentId) {
-      fetchBillingData();
-    } else {
-      // Reset state on close
-      setInvoice(null);
-      setOtherCharges([]);
-      setPaymentAmount("");
-      setPaymentMethodId("");
-      setTransactionRef("");
-      setOpenSection(null);
-      setShowVoid(false);
-      setVoidReason("");
-      setVoidChoices({});
-      setCancelVisit(true);
-    }
-  }, [open, appointmentId]);
-
   const fetchBillingData = async () => {
     try {
       setLoading(true);
@@ -245,6 +228,24 @@ export default function BillingModal({ open, onClose, appointmentId, patientName
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (open && appointmentId) {
+      fetchBillingData();
+    } else {
+      // Reset state on close
+      setInvoice(null);
+      setOtherCharges([]);
+      setPaymentAmount("");
+      setPaymentMethodId("");
+      setTransactionRef("");
+      setOpenSection(null);
+      setShowVoid(false);
+      setVoidReason("");
+      setVoidChoices({});
+      setCancelVisit(true);
+    }
+  }, [open, appointmentId]);
 
   // Bill the visit at a price given here (this bill only, with a reason).
   const billAtPrice = async (change: PriceChange | null) => {
@@ -503,7 +504,7 @@ export default function BillingModal({ open, onClose, appointmentId, patientName
                 <Typography variant="body2" sx={{ fontWeight: 700 }}>
                   This patient has {otherCharges.length} other unbilled{" "}
                   {otherCharges.length === 1 ? "charge" : "charges"} (
-                  {`₹${otherCharges.reduce((s, c) => s + Number(c.amount || 0), 0).toFixed(2)}`}) not on this invoice.
+                  {`${formatINR(otherCharges.reduce((s, c) => s + Number(c.amount || 0), 0))}`}) not on this invoice.
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
                   {[...new Set(otherCharges.map((c) => c.type))].join(", ")} - this consultation bill won't collect
@@ -562,13 +563,13 @@ export default function BillingModal({ open, onClose, appointmentId, patientName
                   <Box sx={{ display: "flex", justifyContent: "space-between" }}>
                     <Typography variant="body2" color="text.secondary">Invoice total</Typography>
                     <Typography variant="body2" sx={{ fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
-                      ₹{netAmount.toFixed(2)}
+                      {formatINR(netAmount)}
                     </Typography>
                   </Box>
                   <Box sx={{ display: "flex", justifyContent: "space-between" }}>
                     <Typography variant="body2" color="text.secondary">Paid so far</Typography>
                     <Typography variant="body2" sx={{ fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
-                      ₹{netPaid.toFixed(2)}
+                      {formatINR(netPaid)}
                     </Typography>
                   </Box>
                   <Divider sx={{ my: 0.75 }} />
@@ -582,7 +583,7 @@ export default function BillingModal({ open, onClose, appointmentId, patientName
                         color: !isCancelled && balance > 0 ? SEMANTIC.danger : SEMANTIC.success,
                       }}
                     >
-                      ₹{(isCancelled ? 0 : Math.max(balance, 0)).toFixed(2)}
+                      {formatINR((isCancelled ? 0 : Math.max(balance, 0)))}
                     </Typography>
                   </Box>
                 </Box>
@@ -643,7 +644,7 @@ export default function BillingModal({ open, onClose, appointmentId, patientName
                         fontSize: "1rem"
                       }}
                     >
-                      {paying ? "Processing..." : `Collect ₹${Number(paymentAmount || 0).toFixed(2)}`}
+                      {paying ? "Processing..." : `Collect ${formatINR(Number(paymentAmount || 0))}`}
                     </Button>
                   </>
                 ) : (
@@ -732,10 +733,10 @@ export default function BillingModal({ open, onClose, appointmentId, patientName
                           <Box sx={{ flex: 1, minWidth: 0 }}>
                             <Typography variant="body2" noWrap title={l.description ?? ""}>{l.description}</Typography>
                             {l.originalUnitPrice != null && (
-                              <Typography variant="caption" sx={{ color: "warning.dark" }}>Was ₹{Number(l.originalUnitPrice).toFixed(2)} - {l.priceChangeReason}</Typography>
+                              <Typography variant="caption" sx={{ color: "warning.dark" }}>Was {formatINR(Number(l.originalUnitPrice))} - {l.priceChangeReason}</Typography>
                             )}
                           </Box>
-                          <Typography variant="body2" fontWeight={600}>₹{shownUnitPrice(l).toFixed(2)}{l.quantity > 1 ? ` x ${l.quantity}` : ""}</Typography>
+                          <Typography variant="body2" fontWeight={600}>{formatINR(shownUnitPrice(l))}{l.quantity > 1 ? ` x ${l.quantity}` : ""}</Typography>
                           <Button size="small" onClick={() => setPriceLine(l)} sx={{ textTransform: "none" }}>Change</Button>
                         </Box>
                       ))}

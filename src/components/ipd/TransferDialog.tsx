@@ -1,3 +1,4 @@
+import { formatINR } from "@/utils/format";
 import { useState } from "react";
 import { BRAND } from "@/styles/accents";
 import { getApiErrorMessage } from "@/utils/apiError";
@@ -77,7 +78,7 @@ export default function TransferDialog({ open, onClose, onDone, admission }: Pro
               label: b.label,
               // The rate the stay moves onto, as on the admit form.
               secondary: [
-                b.dailyCharge ? rateWithUnit(`₹${Number(b.dailyCharge).toFixed(0)}`, b.billingMode) : null,
+                b.dailyCharge ? rateWithUnit(`${formatINR(Number(b.dailyCharge), 0)}`, b.billingMode) : null,
                 b.status === "RESERVED" ? "reserved" : null,
               ].filter(Boolean).join(" · ") || undefined,
             }))}

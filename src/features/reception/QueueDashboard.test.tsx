@@ -13,6 +13,9 @@ const socket = vi.hoisted(() => ({ handlers: {} as Record<string, (...a: unknown
 vi.mock("@/hooks/useSocket", () => ({
   useSocket: (map: Record<string, (...a: unknown[]) => void>) => { socket.handlers = map; return { connected: socket.connected }; },
 }));
+// The ABHA chip on this screen keeps its own socket subscription; the fake
+// useSocket above holds one map, so the chip is left out of this queue test.
+vi.mock("./abha/AbhaCounterChip", () => ({ default: () => null }));
 vi.mock("@/providers/HospitalAuthContext", () => ({
   useHospitalAuth: () => ({ user: { role: "RECEPTIONIST" }, hospital: { id: "h" }, activeBranchId: "k", availableBranches: [] }),
 }));

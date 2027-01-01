@@ -132,35 +132,6 @@ export function HospitalAuthProvider({ children }: { children: ReactNode }) {
     }
   }, [setActiveBranch, toast]);
 
-  useEffect(() => {
-    // Check if token and user data exist on mount
-    const token = sessionStorage.getItem("hospitalAccessToken");
-    const storedUser = sessionStorage.getItem("hospitalUser");
-    const storedHospital = sessionStorage.getItem("hospitalInfo");
-    const storedBranch = sessionStorage.getItem("hospitalBranch");
-    const storedSession = sessionStorage.getItem("hospitalSessionId");
-
-    if (token && storedUser && storedHospital) {
-      try {
-        setUser(JSON.parse(storedUser));
-        setHospital(JSON.parse(storedHospital));
-        if (storedBranch) setBranch(JSON.parse(storedBranch));
-        if (storedSession) setSessionId(storedSession);
-        void loadBranches();
-      } catch (err) {
-        console.error("Failed to parse hospital user from local storage", err);
-        logout();
-      }
-    } else {
-      // Nobody signed in here: clear what a closed tab left behind.
-      void forgetUnclaimedReads().catch(() => undefined);
-    }
-    setLoading(false);
-    // Mount-only: reads sessionStorage once. loadBranches/logout are stable
-    // (useCallback), so omitting them here doesn't risk a stale closure.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   const login = useCallback((
     token: string,
     refresh: string,
@@ -242,6 +213,35 @@ export function HospitalAuthProvider({ children }: { children: ReactNode }) {
       navigate("/hospital/login");
     }
   }, [sessionId, navigate]);
+
+  useEffect(() => {
+    // Check if token and user data exist on mount
+    const token = sessionStorage.getItem("hospitalAccessToken");
+    const storedUser = sessionStorage.getItem("hospitalUser");
+    const storedHospital = sessionStorage.getItem("hospitalInfo");
+    const storedBranch = sessionStorage.getItem("hospitalBranch");
+    const storedSession = sessionStorage.getItem("hospitalSessionId");
+
+    if (token && storedUser && storedHospital) {
+      try {
+        setUser(JSON.parse(storedUser));
+        setHospital(JSON.parse(storedHospital));
+        if (storedBranch) setBranch(JSON.parse(storedBranch));
+        if (storedSession) setSessionId(storedSession);
+        void loadBranches();
+      } catch (err) {
+        console.error("Failed to parse hospital user from local storage", err);
+        logout();
+      }
+    } else {
+      // Nobody signed in here: clear what a closed tab left behind.
+      void forgetUnclaimedReads().catch(() => undefined);
+    }
+    setLoading(false);
+    // Mount-only: reads sessionStorage once. loadBranches/logout are stable
+    // (useCallback), so omitting them here doesn't risk a stale closure.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // A desk left unattended signs out (security pre-audit, Dec 18 2026).
   useIdleLogout(!!user, logout, sessionId);

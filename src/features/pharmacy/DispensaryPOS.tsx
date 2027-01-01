@@ -1,6 +1,6 @@
 import BatchSelect from "@/components/pharmacy/BatchSelect";
 import { useState, useEffect, useMemo } from "react";
-import { formatDate } from "@/utils/format";
+import { formatDate, formatINR } from "@/utils/format";
 import { prescriptionToCart } from "./prescriptionToCart";
 import type {
   MedicineCatalogRow, MedicineInventoryRow, DispensableMedicine, PendingPrescription,
@@ -195,7 +195,7 @@ export default function DispensaryPOS() {
     return medicines.map((med: MedicineCatalogRow): DispensableMedicine => ({
       ...med,
       inStock: medicineStock[med.medicineId] || 0,
-      label: `${med.medicineName} (${med.genericName}) - ₹${Number(med.sellingPrice).toFixed(2)}`
+      label: `${med.medicineName} (${med.genericName}) - ${formatINR(Number(med.sellingPrice))}`
     }));
   }, [medicines, medicineStock]);
 
@@ -601,7 +601,7 @@ export default function DispensaryPOS() {
                         <Typography variant="caption" color="text.secondary">{option.genericName}</Typography>
                       </Box>
                       <Box textAlign="right">
-                        <Typography variant="body2" fontWeight={600} color={SEMANTIC.success}>₹{Number(option.sellingPrice).toFixed(2)}</Typography>
+                        <Typography variant="body2" fontWeight={600} color={SEMANTIC.success}>{formatINR(Number(option.sellingPrice))}</Typography>
                         <Typography variant="caption" color={option.inStock > 0 ? "text.secondary" : "error"}>
                           Stock: {option.inStock}
                         </Typography>
@@ -674,7 +674,7 @@ export default function DispensaryPOS() {
                             />
                           </Box>
                         </TableCell>
-                        <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>₹{item.unitPrice.toFixed(2)}</TableCell>
+                        <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>{formatINR(item.unitPrice)}</TableCell>
                         <TableCell>
                           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                             <IconButton size="small" onClick={() => updateQuantity(item.medicineId, -1)}><RemoveCircleRounded fontSize="small" /></IconButton>
@@ -682,7 +682,7 @@ export default function DispensaryPOS() {
                             <IconButton size="small" onClick={() => updateQuantity(item.medicineId, 1)} color="primary"><AddCircleRounded fontSize="small" /></IconButton>
                           </Box>
                         </TableCell>
-                        <TableCell align="right" sx={{ fontWeight: 800, color: SEMANTIC.success, fontSize: '1.1rem' }}>₹{(item.quantity * item.unitPrice).toFixed(2)}</TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 800, color: SEMANTIC.success, fontSize: '1.1rem' }}>{formatINR((item.quantity * item.unitPrice))}</TableCell>
                         <TableCell align="right">
                           <IconButton size="small" color="error" onClick={() => removeFromCart(item.medicineId)}>
                             <DeleteRounded fontSize="small" />
@@ -698,11 +698,11 @@ export default function DispensaryPOS() {
               <Box sx={{ flexShrink: 0, p: 1.5, bgcolor: alpha(theme.palette.primary.main, 0.02), borderRadius: 2, border: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4, flexDirection: { xs: 'column', md: 'row' } }}>
                 <Box>
                   <Typography color="text.secondary" variant="body2" sx={{ mb: 0.5 }}>
-                    Taxable: ₹{cartTotal.toFixed(2)} | GST included: ₹{cartTax.toFixed(2)}
+                    Taxable: {formatINR(cartTotal)} | GST included: {formatINR(cartTax)}
                   </Typography>
                   <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1 }}>
                     <Typography variant="h5" fontWeight={800}>Total:</Typography>
-                    <Typography variant="h4" fontWeight={800} color={SEMANTIC.success}>₹{cartGrandTotal.toFixed(2)}</Typography>
+                    <Typography variant="h4" fontWeight={800} color={SEMANTIC.success}>{formatINR(cartGrandTotal)}</Typography>
                   </Box>
                 </Box>
                 
@@ -773,7 +773,7 @@ export default function DispensaryPOS() {
                         )}
                       </TableCell>
                       <TableCell align="right" sx={{ fontWeight: 800, color: SEMANTIC.success }}>
-                        ₹{Number(sale.totalAmount).toFixed(2)}
+                        {formatINR(Number(sale.totalAmount))}
                       </TableCell>
                       <TableCell align="right">
                         {/* Only UNPAID drafts can be edited/cancelled here. A paid+

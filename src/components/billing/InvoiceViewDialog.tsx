@@ -284,7 +284,7 @@ export default function InvoiceViewDialog({ open, invoiceId, onClose, onChanged,
                       <TextField fullWidth size="small" type="number" label="Amount (₹)" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={String(balance.toFixed(2))}
                         inputProps={{ min: 0, max: balance, step: "0.01" }}
                         error={Number(amount) > balance + 0.005}
-                        helperText={Number(amount) > balance + 0.005 ? `Max ₹${balance.toFixed(2)}` : " "} />
+                        helperText={Number(amount) > balance + 0.005 ? `Max ${formatINR(balance)}` : " "} />
                     </Grid>
                     <Grid size={{ xs: 6 }}>
                       <TextField select fullWidth size="small" label="Method" value={methodId} onChange={(e) => setMethodId(e.target.value)}>

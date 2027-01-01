@@ -1,3 +1,4 @@
+import { formatINR } from "@/utils/format";
 import { useState } from "react";
 import { paidTotal, refundedTotal, balanceOf, isSettled } from "@/utils/invoiceMoney";
 import { getApiErrorMessage } from "@/utils/apiError";
@@ -96,7 +97,7 @@ export default function CheckoutDialog({ open, onClose, token, onDone }: Checkou
               ) : !apptId ? (
                 <Chip label="No invoice (walk-in)" size="small" sx={{ bgcolor: "action.hover", color: "text.secondary", fontWeight: 600 }} />
               ) : hasDues ? (
-                <Chip label={`Dues ₹${balance.toFixed(2)}`} size="small" sx={{ bgcolor: "rgba(239,68,68,0.12)", color: SEMANTIC.danger, fontWeight: 700 }} />
+                <Chip label={`Dues ${formatINR(balance)}`} size="small" sx={{ bgcolor: "rgba(239,68,68,0.12)", color: SEMANTIC.danger, fontWeight: 700 }} />
               ) : (
                 <Chip label="Settled" size="small" sx={{ bgcolor: "rgba(16,185,129,0.12)", color: SEMANTIC.success, fontWeight: 700 }} />
               )}
@@ -107,8 +108,8 @@ export default function CheckoutDialog({ open, onClose, token, onDone }: Checkou
                 severity="warning"
                 action={<Button color="inherit" size="small" startIcon={<PaymentRounded />} onClick={() => setShowBilling(true)}>Collect</Button>}
               >
-                Outstanding balance of ₹{balance.toFixed(2)}
-                {unbilledTotal > 0 ? ` - including ₹${unbilledTotal.toFixed(2)} of tests ordered in this visit and not billed yet (${(unbilled?.items ?? []).map((i) => i.type === "LAB" ? "lab" : "scan").filter((v, i, a) => a.indexOf(v) === i).join(", ")})` : ""}.
+                Outstanding balance of {formatINR(balance)}
+                {unbilledTotal > 0 ? ` - including ${formatINR(unbilledTotal)} of tests ordered in this visit and not billed yet (${(unbilled?.items ?? []).map((i) => i.type === "LAB" ? "lab" : "scan").filter((v, i, a) => a.indexOf(v) === i).join(", ")})` : ""}.
                 {" "}Collect payment, or check out with dues.
               </Alert>
             )}

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { QRCodeSVG } from "qrcode.react";
@@ -13,6 +13,9 @@ import { useToast } from "@/providers/ToastContext";
 import { getApiErrorMessage } from "@/utils/apiError";
 import ErrorState from "@/components/ErrorState";
 import { abhaApi, abhaShareApi, type ShareToken } from "./abhaApi";
+import { useSocket } from "@/hooks/useSocket";
+import { QUEUE_POLL_MS, QUEUE_LIVE_FALLBACK_MS } from "@/constants/intervals";
+import { queueEventConcerns, refetchUnlessFresh } from "@/utils/liveRefresh";
 
 /**
  * ABDM Scan and Register (M1): patients scan the counter's QR in their ABHA
@@ -27,6 +30,13 @@ export default function AbhaTokensPage() {
   const toast = useToast();
   const qc = useQueryClient();
   const [qrOpen, setQrOpen] = useState(false);
+  // A scan is pushed as it lands (area "abha"), and a visit booked clears a
+  // token ("opd"): the poll is only the fallback, as on the queue itself - a
+  // fixed 20 s all day undid the socket-aware polling (Dec 31 audit, low).
+  const onQueue = useCallback((p?: unknown) => {
+    if (queueEventConcerns(p, "abha", "opd")) qc.invalidateQueries({ queryKey: ["abha-share-tokens"] });
+  }, [qc]);
+  const { connected } = useSocket({ QUEUE_UPDATED: onQueue, connect: () => refetchUnlessFresh(qc, ["abha-share-tokens"]) });
 
   const status = useQuery({ queryKey: ["abha-status"], queryFn: abhaApi.status, staleTime: 60_000 });
   const live = !!status.data?.enabled;
@@ -34,8 +44,8 @@ export default function AbhaTokensPage() {
     queryKey: ["abha-share-tokens"],
     queryFn: abhaShareApi.tokens,
     enabled: live,
-    // A scan lands without anyone clicking: look again every 20 seconds while the page is open.
-    refetchInterval: 20_000,
+    // A scan lands without anyone clicking: pushed live, polled as the fallback.
+    refetchInterval: connected ? QUEUE_LIVE_FALLBACK_MS : QUEUE_POLL_MS,
   });
   const seen = useMutation({
     mutationFn: (id: string) => abhaShareApi.markSeen(id),

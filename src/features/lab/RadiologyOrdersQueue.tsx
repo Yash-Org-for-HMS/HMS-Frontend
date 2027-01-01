@@ -125,6 +125,13 @@ export default function RadiologyOrdersQueue() {
   // The report as it opened: unchanged, the saved text goes back as it was (an
   // old plain-text report is not rewritten - or "amended" - just by being opened).
   const [notesBaseline, setNotesBaseline] = useState("");
+  // Declared before applyOrder, which sets them (it was reaching forward for them).
+  const [status, setStatus] = useState("PENDING");
+  const [notes, setNotes] = useState("");
+  const [printing, setPrinting] = useState(false);
+  const [reportUrl, setReportUrl] = useState("");
+  // A completed report changed (findings or file) is an amendment: needs a reason.
+  const [amendReason, setAmendReason] = useState("");
 
   // Everything the dialog needs, set in one place - used both when a row is
   // clicked (the row is already in hand) and when arriving by URL (it is not).
@@ -162,13 +169,7 @@ export default function RadiologyOrdersQueue() {
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routeOrderId, orders]);
-  const [status, setStatus] = useState("PENDING");
-  const [notes, setNotes] = useState("");
   const notesChanged = notes !== notesBaseline;
-  const [printing, setPrinting] = useState(false);
-  const [reportUrl, setReportUrl] = useState("");
-  // A completed report changed (findings or file) is an amendment: needs a reason.
-  const [amendReason, setAmendReason] = useState("");
   const wasCompleted = (editOrder?.status || "").toUpperCase() === "COMPLETED";
   const amending = wasCompleted && (notesChanged || reportUrl !== (editOrder?.reportUrl || ""));
   const [saving, setSaving] = useState(false);

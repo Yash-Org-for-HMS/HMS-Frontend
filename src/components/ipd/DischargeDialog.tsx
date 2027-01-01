@@ -421,7 +421,7 @@ export default function DischargeDialog({ open, onClose, onDone, admissionId }: 
               <Box key={i} sx={{ display: "flex", gap: 1, mb: 1 }}>
                 {/* Rate-card rows are priced by the server, so name + amount are read-only here.
                     Picked rows show the CURRENT room-class price so the preview tracks the server. */}
-                <TextField size="small" fullWidth placeholder="Description" value={e.description} disabled={!!e.chargeItemId}
+                <TextField size="small" fullWidth label="Description" value={e.description} disabled={!!e.chargeItemId}
                   onChange={(ev) => setExtras((x) => x.map((r, ri) => ri === i ? { ...r, description: ev.target.value } : r))}
                   error={!e.chargeItemId && extraProblem(e) === "Add a description"}
                   helperText={nursingCharge > 0 && /nursing/i.test(e.description) ? "Nursing is already charged from the bed tariff above" : undefined}
@@ -429,7 +429,7 @@ export default function DischargeDialog({ open, onClose, onDone, admissionId }: 
                 <TextField size="small" type="number" sx={{ width: 80, flexShrink: 0 }} label="Qty" value={e.qty}
                   onChange={(ev) => setExtras((x) => x.map((r, ri) => ri === i ? { ...r, qty: ev.target.value } : r))}
                   error={!qtyOk(e)} slotProps={{ htmlInput: { min: 1, max: 999, step: 1 } }} />
-                <TextField size="small" type="number" sx={{ width: 130, flexShrink: 0 }} placeholder="Amount" value={e.chargeItemId ? String(lineAmount(e)) : e.amount} disabled={!!e.chargeItemId}
+                <TextField size="small" type="number" sx={{ width: 130, flexShrink: 0 }} label="Amount (₹)" value={e.chargeItemId ? String(lineAmount(e)) : e.amount} disabled={!!e.chargeItemId}
                   onChange={(ev) => setExtras((x) => x.map((r, ri) => ri === i ? { ...r, amount: ev.target.value } : r))}
                   error={!e.chargeItemId && extraProblem(e) === "Amount above 0"}
                   helperText={extraInPackage[i] ? "In package - not billed" : coveredUnits[i] > 0 ? `${coveredUnits[i]} in package, ${qtyOf(e) - coveredUnits[i]} billed` : (!e.chargeItemId && extraProblem(e) === "Amount above 0" ? "Must be above 0" : undefined)}

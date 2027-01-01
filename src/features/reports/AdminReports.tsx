@@ -1,3 +1,4 @@
+import { useNow } from "@/hooks/useNow";
 import SmsRounded from "@mui/icons-material/SmsRounded";
 import { TRIALS_OFFERED } from "@/constants/commercial";
 import { SEMANTIC, NEUTRAL, BRAND } from "@/styles/accents";
@@ -269,6 +270,8 @@ function LeadsReport() {
 
 function TrialsReport() {
   const [statusFilter] = useReportParam("status", "all");
+  // Days left, from a clock that ticks rather than one read mid-render.
+  const now = useNow(60_000);
   const { data = [], isLoading, isError, error, refetch } = useQuery({
     queryKey: ["admin-report-trials"],
     queryFn: () => fetchAllRows<TrialRegisterRow>("/trials"),
@@ -285,7 +288,7 @@ function TrialsReport() {
   // that arithmetic to the reader.
   const daysLeft = (t: TrialRegisterRow) => {
     if (!t.trialEndDate) return null;
-    const ms = new Date(t.trialEndDate).getTime() - Date.now();
+    const ms = new Date(t.trialEndDate).getTime() - now;
     return Math.ceil(ms / 86_400_000);
   };
   const remaining = (t: TrialRegisterRow) => {

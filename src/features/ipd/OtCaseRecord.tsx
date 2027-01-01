@@ -1,3 +1,4 @@
+import { formatDateTime } from "@/utils/format";
 import { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useIsNursePanel, usePanelBase } from "./panelBase";
@@ -85,7 +86,7 @@ const itemLabel = (code: string) =>
   code.toLowerCase().replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 
 const clock = (s?: string | null) =>
-  s ? new Date(s).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : null;
+  s ? new Date(s).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : null;
 
 /**
  * An ISO instant as a <input type="datetime-local"> value, in LOCAL time.
@@ -1776,7 +1777,7 @@ function ConsentTab({ id, consents, onSaved, formsPath }: {
                   <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>
                     {c.givenBy === "PATIENT" ? "Given by the patient" : `Given by ${c.giverName} (${c.relationship})`}
                     {c.witnessName ? ` · witnessed by ${c.witnessName}` : ""}
-                    {c.signedAt ? ` · ${new Date(String(c.signedAt)).toLocaleString()}` : ""}
+                    {c.signedAt ? ` · ${formatDateTime(String(c.signedAt))}` : ""}
                   </Typography>
                   {!c.isActive && (
                     <Typography variant="caption" sx={{ color: SEMANTIC.danger, display: "block" }}>

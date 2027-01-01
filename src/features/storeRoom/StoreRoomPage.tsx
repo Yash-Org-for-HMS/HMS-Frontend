@@ -64,11 +64,12 @@ export default function StoreRoomPage() {
     queryKey: ["store-items", activeBranchId ?? "all", showOff],
     queryFn: async () => (await axiosInstance.get("/store-room/items", { params: showOff ? { includeInactive: "true" } : {} })).data.data as Item[],
   });
-  const { data: loans = [], refetch: refetchLoans } = useQuery({
+  const { data: loans = [], refetch: refetchLoans, isError: loansFailed, error: loansError } = useQuery({
     queryKey: ["store-loans", activeBranchId ?? "all"],
     queryFn: async () => (await axiosInstance.get("/store-room/loans")).data.data as Loan[],
   });
-  const { data: requests = [], refetch: refetchRequests } = useQuery({
+  // A failed load says so: an empty list read as "No requests waiting" (Dec 31 audit, low).
+  const { data: requests = [], refetch: refetchRequests, isError: requestsFailed, error: requestsError } = useQuery({
     queryKey: ["store-requests-waiting", activeBranchId ?? "all"],
     queryFn: async () => (await axiosInstance.get("/store-room/requests")).data.data as WaitingRequest[],
     refetchInterval: 60_000,
@@ -99,12 +100,12 @@ export default function StoreRoomPage() {
 
       <Tabs value={view} onChange={(_e, v) => setView(v)} sx={{ mb: 2 }}>
         <Tab value="items" label="Items" sx={{ textTransform: "none" }} />
-        <Tab value="out" label={`Out on issue (${loans.length})`} sx={{ textTransform: "none" }} />
-        <Tab value="requests" label={`Requests (${requests.length})`} sx={{ textTransform: "none", ...(requests.length ? { color: SEMANTIC.warning, fontWeight: 700 } : {}) }} />
+        <Tab value="out" label={`Out on issue (${loansFailed ? "?" : loans.length})`} sx={{ textTransform: "none" }} />
+        <Tab value="requests" label={`Requests (${requestsFailed ? "?" : requests.length})`} sx={{ textTransform: "none", ...(requests.length ? { color: SEMANTIC.warning, fontWeight: 700 } : {}) }} />
       </Tabs>
 
-      {view === "requests" ? <RequestsWaiting requests={requests} canEdit={canEdit} allBranches={allBranches} onChanged={refreshAll} /> :
-      view === "out" ? <OutNow loans={loans} canEdit={canEdit} allBranches={allBranches} onChanged={refreshAll} /> : (
+      {view === "requests" ? (requestsFailed ? <ErrorState message={apiErrorText(requestsError)} onRetry={() => refetchRequests()} /> : <RequestsWaiting requests={requests} canEdit={canEdit} allBranches={allBranches} onChanged={refreshAll} />) :
+      view === "out" ? (loansFailed ? <ErrorState message={apiErrorText(loansError)} onRetry={() => refetchLoans()} /> : <OutNow loans={loans} canEdit={canEdit} allBranches={allBranches} onChanged={refreshAll} />) : (
       <Paper elevation={0} sx={{ borderRadius: 3, border: "1px solid", borderColor: "divider" }}>
         <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ p: 2, alignItems: { md: "center" }, borderBottom: "1px solid", borderColor: "divider" }}>
           <TextField size="small" placeholder="Search items..." value={search} onChange={(e) => setSearch(e.target.value)} sx={{ minWidth: 280 }}

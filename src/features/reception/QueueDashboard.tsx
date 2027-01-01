@@ -1,3 +1,4 @@
+import { useNow } from "@/hooks/useNow";
 import { useState, useCallback, useMemo } from "react";
 import SearchableSelect from "@/components/form/SearchableSelect";
 import { getDoctorInitials } from "@/utils/format";
@@ -199,11 +200,13 @@ export default function QueueDashboard({ readOnly = false }: { readOnly?: boolea
 
   // ── Waiting-time monitor ──────────────────────────────────────────────
   // Minutes from joining the queue until seen by the doctor (or until now if
-  // still waiting). Recomputed when tokens change; the 30s refetch keeps it fresh.
+  // still waiting). The clock ticks every 30 s by itself: while the socket is
+  // up the list is refetched only on a change, and the waits stood still.
+  const now = useNow(30_000);
   const isWaitingStatus = (t: QueueTokenRow) => t.statusCode === "WAITING_FOR_VITALS" || t.statusCode === "READY_FOR_DOCTOR";
   const waitMinutes = (t: QueueTokenRow) => {
     if (!t.createdAt) return 0;
-    const end = t.consultationStartedAt ? new Date(t.consultationStartedAt).getTime() : Date.now();
+    const end = t.consultationStartedAt ? new Date(t.consultationStartedAt).getTime() : now;
     return Math.max(0, Math.round((end - new Date(t.createdAt).getTime()) / 60000));
   };
   const waitColor = (m: number) => (m >= 30 ? SEMANTIC.danger : m >= 15 ? SEMANTIC.warning : SEMANTIC.success);
@@ -346,7 +349,9 @@ export default function QueueDashboard({ readOnly = false }: { readOnly?: boolea
       </Box>
 
       {error && <Alert severity="error" sx={{ mb: 3 }}>{error}</Alert>}
-      {actionMutation.isError && <Alert severity="error" sx={{ mb: 3 }}>{actionMutation.error?.message || "Action failed"}</Alert>}
+      {/* A failed action is told by its toast in words (onError above). The raw axios
+          text ("Request failed with status code 409") used to sit here too, and
+          stayed until the next action worked (Dec 31 audit, low). */}
 
       <Paper elevation={0} sx={{ borderRadius: 3, border: "1px solid", borderColor: "divider", bgcolor: "background.paper", overflow: "hidden" }}>
         <TableContainer sx={{ maxHeight: "calc(100vh - 320px)" }}>

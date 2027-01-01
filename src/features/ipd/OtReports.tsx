@@ -1,3 +1,4 @@
+import { formatDateTime, formatDate } from "@/utils/format";
 import { useState } from "react";
 import { SEMANTIC, BRAND } from "@/styles/accents";
 import { apiErrorText } from "@/utils/apiError";
@@ -400,7 +401,7 @@ function Cancellations({ d }: { d: Any }) {
               {casePage.shown.map((c) => (
                 <TableRow key={String(c.surgeryId)}>
                   <TableCell sx={{ fontWeight: 600 }}>{String(c.procedureName)}</TableCell>
-                  <TableCell>{c.scheduledStart ? new Date(String(c.scheduledStart)).toLocaleString() : "-"}</TableCell>
+                  <TableCell>{c.scheduledStart ? formatDateTime(String(c.scheduledStart)) : "-"}</TableCell>
                   <TableCell>{String(c.reason ?? "-").replace(/_/g, " ").toLowerCase()}</TableCell>
                 </TableRow>
               ))}
@@ -449,7 +450,7 @@ function Complications({ d }: { d: Any }) {
                 <TableRow key={String(c.surgeryId)}>
                   <TableCell sx={{ fontWeight: 600 }}>{c.patientName} <Typography component="span" variant="caption" sx={{ color: "text.secondary" }}>{c.uhid}</Typography></TableCell>
                   <TableCell>{c.procedureName}</TableCell>
-                  <TableCell>{c.at ? new Date(String(c.at)).toLocaleDateString() : "-"}</TableCell>
+                  <TableCell>{c.at ? formatDate(String(c.at)) : "-"}</TableCell>
                   <TableCell>{c.detail}</TableCell>
                 </TableRow>
               ))}

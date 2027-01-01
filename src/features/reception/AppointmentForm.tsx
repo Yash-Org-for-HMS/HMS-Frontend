@@ -1,3 +1,4 @@
+import { todayLocal } from "@/utils/format";
 import { useState, useEffect } from "react";
 import { getApiErrorMessage } from "@/utils/apiError";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
@@ -48,17 +49,9 @@ const EMPTY_DROPDOWNS = { departments: [], doctors: [], statuses: [], doctorSche
 // and the submitted datetime) - this only formats it for display.
 const fmt12h = (hhmm: string) => dayjs(`2000-01-01T${hhmm}`).format("h:mm A");
 
-/**
- * Today as the date input writes it: LOCAL calendar date, not UTC.
- *
- * Three places in this form worked this out for themselves and one of them
- * used toISOString(), which is UTC - so east of Greenwich, every booking made
- * before 05:30 IST disagreed with the other two about what day it was.
- */
-function todayLocal(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
+// Today as the date input writes it: todayLocal (utils/format), the LOCAL
+// calendar date. One of three places here once used toISOString(), which is
+// UTC - so every booking before 05:30 IST disagreed about what day it was.
 
 export default function AppointmentForm({ isEmbedded = false, prefilledPatientId, initialDoctorId: doctorIdProp, initialDate: dateProp, onSuccess, onCancel }: AppointmentFormProps = {}) {
   const navigate = useNavigate();

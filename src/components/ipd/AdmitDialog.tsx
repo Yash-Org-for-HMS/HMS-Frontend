@@ -1,3 +1,4 @@
+import { formatINR } from "@/utils/format";
 import { useState, useEffect } from "react";
 import { BRAND } from "@/styles/accents";
 import { getApiErrorMessage } from "@/utils/apiError";
@@ -219,7 +220,7 @@ export default function AdmitDialog({ open, onClose, onAdmitted, prefilledPatien
                   // "which bed" means, and it was previously buried in one line
                   // of a menu too long to read.
                   secondary: [
-                    b.dailyCharge ? rateWithUnit(`₹${Number(b.dailyCharge).toFixed(0)}`, b.billingMode) : null,
+                    b.dailyCharge ? rateWithUnit(`${formatINR(Number(b.dailyCharge), 0)}`, b.billingMode) : null,
                     b.status === "RESERVED"
                       ? (!b.reservedForPatientId ? "reserved" : b.reservedForPatientId === form.patientId ? "held for this patient" : "held for another patient")
                       : null,

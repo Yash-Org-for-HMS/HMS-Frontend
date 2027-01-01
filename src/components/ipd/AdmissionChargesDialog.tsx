@@ -103,7 +103,9 @@ export default function AdmissionChargesDialog({
       refetch();
       // The discharge preview reads the same rows, so it must not go stale.
       qc.invalidateQueries({ queryKey: ["ipd-admission", admission.admissionId] });
-      qc.invalidateQueries({ queryKey: ["admissions"] });
+      // The admissions list too: its key is "ipd-admissions" -
+      // "admissions" matched no query, so it was never refreshed (Dec 31 audit, low).
+      qc.invalidateQueries({ queryKey: ["ipd-admissions"] });
       // So does the ward's own cupboard, on whichever screen shows it next.
       qc.invalidateQueries({ queryKey: ["ward-stock-ward"] });
       qc.invalidateQueries({ queryKey: ["ward-stock-wards"] });

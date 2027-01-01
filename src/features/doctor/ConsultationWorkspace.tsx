@@ -102,10 +102,6 @@ export default function ConsultationWorkspace() {
     followUpDate: "",
   });
 
-  useEffect(() => {
-    fetchContext();
-  }, [appointmentId]);
-
   const fetchContext = async () => {
     try {
       setLoading(true);
@@ -152,6 +148,10 @@ export default function ConsultationWorkspace() {
     }
   };
 
+  useEffect(() => {
+    fetchContext();
+  }, [appointmentId]);
+
   /**
    * Re-reads the consultation's diagnosis text after DiagnosisPanel changes it.
    *
@@ -170,27 +170,6 @@ export default function ConsultationWorkspace() {
       // DiagnosisPanel has already told the user if the write itself failed.
     }
   };
-
-  // Debounced auto-save: persist SOAP edits ~2s after the doctor stops typing so
-  // closing the tab mid-note no longer loses work. Skips while loading and when
-  // nothing has changed since the last save.
-  useEffect(() => {
-    if (loading) return;
-    const serialized = JSON.stringify(form);
-    if (serialized === lastSavedRef.current) return;
-    const t = setTimeout(async () => {
-      setSaveStatus("saving");
-      const result = await handleSave(true);
-      if (result !== null) {
-        lastSavedRef.current = serialized;
-        setSavedSnapshot(serialized);
-        setSaveStatus("saved");
-      } else {
-        setSaveStatus("error");
-      }
-    }, 2000);
-    return () => clearTimeout(t);
-  }, [form, loading]);
 
   const handleSave = async (isAutoSave = false) => {
     try {
@@ -226,6 +205,27 @@ export default function ConsultationWorkspace() {
       if (!isAutoSave) setSaving(false);
     }
   };
+
+  // Debounced auto-save: persist SOAP edits ~2s after the doctor stops typing so
+  // closing the tab mid-note no longer loses work. Skips while loading and when
+  // nothing has changed since the last save.
+  useEffect(() => {
+    if (loading) return;
+    const serialized = JSON.stringify(form);
+    if (serialized === lastSavedRef.current) return;
+    const t = setTimeout(async () => {
+      setSaveStatus("saving");
+      const result = await handleSave(true);
+      if (result !== null) {
+        lastSavedRef.current = serialized;
+        setSavedSnapshot(serialized);
+        setSaveStatus("saved");
+      } else {
+        setSaveStatus("error");
+      }
+    }, 2000);
+    return () => clearTimeout(t);
+  }, [form, loading]);
 
   const applyTemplate = (t: SoapTemplate) => {
     setForm((prev) => ({

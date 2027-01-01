@@ -1,3 +1,4 @@
+import { todayLocal } from "@/utils/format";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -201,7 +202,8 @@ type SaveRow = { roomClassId: string; roomName: string; payerName: string; payer
 /** Room rates start on a date (today or later), so days already spent keep their rate. */
 function SaveTariffs({ rows, branchId, branchName, onClose, onSaved }: { rows: SaveRow[]; branchId: string | null; branchName: string; onClose: () => void; onSaved: () => void }) {
   const toast = useToast();
-  const today = new Date().toISOString().slice(0, 10);
+  // Local, as the server checks it: UTC refused a save before 05:30 IST (Dec 31 audit, low).
+  const today = todayLocal();
   const [from, setFrom] = useState(today);
   const [busy, setBusy] = useState(false);
   const save = async () => {

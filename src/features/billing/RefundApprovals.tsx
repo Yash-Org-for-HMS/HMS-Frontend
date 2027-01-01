@@ -1,3 +1,4 @@
+import { formatINR } from "@/utils/format";
 import { useState } from "react";
 import {
   Box, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
@@ -52,8 +53,8 @@ interface PendingRefund {
   writeOffs?: WriteOffLine[];
 }
 
-const inr = (v: unknown) =>
-  `₹${Number(v ?? 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+// The shared formatter, not a copy of it (Dec 31 audit, low).
+const inr = (v: unknown) => formatINR(v as number | string | null | undefined);
 
 const when = (d?: string | null) =>
   d ? new Date(d).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "-";

@@ -1,3 +1,4 @@
+import { useNow } from "@/hooks/useNow";
 import { SEMANTIC, BRAND } from "@/styles/accents";
 import { greetingFor } from "@/utils/greeting";
 import { alpha } from "@mui/material/styles";
@@ -28,6 +29,8 @@ const NURSE_PURPLE = BRAND.action;
 const NURSE_PURPLE_DARK = BRAND.actionDark;
 
 export default function NurseDashboard() {
+  // Minutes waited, from a clock that ticks by itself (hooks/useNow).
+  const now = useNow(30_000);
   const { hospital, user } = useHospitalAuth();
   const navigate = useNavigate();
   // NurseLayout's live connection refreshes this on every outpatient change;
@@ -73,8 +76,11 @@ export default function NurseDashboard() {
   // queue, so with several doctors running the person who has been sitting
   // there an hour could appear below someone who walked in five minutes ago.
   // Sorting by wait is what makes this a worklist rather than a list.
-  const waitedMs = (t: any) => Date.now() - new Date(t.createdAt).getTime();
-  const pendingVitals = tokens.filter(needsVitals).sort((a, b) => waitedMs(b) - waitedMs(a));
+  // Longest wait = earliest arrival: sorted by when they joined, with no clock
+  // read mid-sort (Date.now() differed between two comparisons).
+  const arrived = (t: { createdAt: string }) => new Date(t.createdAt).getTime();
+  const waitedMs = (t: { createdAt: string }) => now - arrived(t);
+  const pendingVitals = tokens.filter(needsVitals).sort((a, b) => arrived(a) - arrived(b));
   // Counted from the same patients as the total: a visit cancelled after its
   // vitals were taken counted as done but not as a patient, past 100%.
   const doneVitals = tokens.filter((t) => hasVitals(t) && t?.statusCode !== "CANCELLED");

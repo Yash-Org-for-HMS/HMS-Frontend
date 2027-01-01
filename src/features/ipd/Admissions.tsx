@@ -153,13 +153,17 @@ export default function Admissions({ readOnly = false }: { readOnly?: boolean } 
   const { data: owedResp } = useQuery({
     queryKey: ["ipd-admissions-to-return"],
     queryFn: async () =>
-      (await axiosInstance.get("/ipd/admissions", { params: { pendingDeposit: "true", limit: 100 } })).data,
+      (await axiosInstance.get("/ipd/admissions", { params: { pendingDeposit: "true", limit: 1 } })).data,
     refetchOnWindowFocus: true,
   });
   // Only the two fields the badge and summary read, so the split between
   // "no reason recorded" and "deliberately held" stays type-checked.
   const owedRows: { depositBalance: number | string; advanceHoldReason?: string | null; refundPending?: number | string }[] = owedResp?.data || [];
-  const owedTotal = owedRows.reduce((t, a) => t + Number(a.depositBalance || 0), 0);
+  // The server's summary covers every such stay; one page of 100 under-reported
+  // past that (Dec 31 audit, low). The page is the fallback for an older server.
+  const owedSummary = owedResp?.summary as { admissions: number; totalHeld: string; unexplained: number; held: number; requested: number } | undefined;
+  const owedCount = owedSummary?.admissions ?? owedRows.length;
+  const owedTotal = owedSummary ? Number(owedSummary.totalHeld) : owedRows.reduce((t, a) => t + Number(a.depositBalance || 0), 0);
   const admissions: AdmissionRow[] = resp?.data || [];
   const meta = resp?.meta as { total: number; totalPages: number } | undefined;
 
@@ -257,10 +261,10 @@ export default function Admissions({ readOnly = false }: { readOnly?: boolean } 
                 // The count rides on the tab so money waiting to go back is
                 // visible without opening it - the whole failure this fixes was
                 // that nobody had a reason to look.
-                t.params.pendingDeposit && owedRows.length ? (
+                t.params.pendingDeposit && owedCount ? (
                   <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
                     {t.label}
-                    <Chip label={owedRows.length} size="small" sx={{ height: 18, fontSize: "0.6875rem", fontWeight: 700, bgcolor: alpha(SEMANTIC.warning, 0.16), color: SEMANTIC.warning }} />
+                    <Chip label={owedCount} size="small" sx={{ height: 18, fontSize: "0.6875rem", fontWeight: 700, bgcolor: alpha(SEMANTIC.warning, 0.16), color: SEMANTIC.warning }} />
                   </Box>
                 ) : t.label
               }
@@ -273,7 +277,7 @@ export default function Admissions({ readOnly = false }: { readOnly?: boolean } 
 
       {/* What the tab is for, and what it adds up to. Split by whether a reason
           was given at discharge, because only one of the two is an oversight. */}
-      {isReturnTab && owedRows.length > 0 && (
+      {isReturnTab && owedCount > 0 && (
         <Paper elevation={0} sx={{
           borderRadius: 3, border: "1px solid", borderColor: alpha(SEMANTIC.warning, 0.35),
           bgcolor: alpha(SEMANTIC.warning, 0.07), px: 2.5, py: 1.75, mb: 2,
@@ -282,26 +286,26 @@ export default function Admissions({ readOnly = false }: { readOnly?: boolean } 
           <Box>
             <Typography variant="h6" sx={{ fontWeight: 800, color: SEMANTIC.warning, lineHeight: 1.2 }}>{inr(owedTotal)}</Typography>
             <Typography variant="caption" sx={{ color: "text.secondary" }}>
-              still held across {owedRows.length} closed admission{owedRows.length === 1 ? "" : "s"}
+              still held across {owedCount} closed admission{owedCount === 1 ? "" : "s"}
             </Typography>
           </Box>
           <Box sx={{ display: "flex", gap: 2.5, flexWrap: "wrap" }}>
             {(() => {
               // A refund already asked for is being dealt with - not "no reason recorded".
-              const requested = owedRows.filter((a) => Number(a.refundPending || 0) > 0);
-              const unexplained = owedRows.filter((a) => !(Number(a.refundPending || 0) > 0) && !(a.advanceHoldReason || "").trim());
-              const held = owedRows.length - unexplained.length - requested.length;
+              const requested = owedSummary?.requested ?? owedRows.filter((a) => Number(a.refundPending || 0) > 0).length;
+              const unexplained = owedSummary?.unexplained ?? owedRows.filter((a) => !(Number(a.refundPending || 0) > 0) && !(a.advanceHoldReason || "").trim()).length;
+              const held = owedSummary?.held ?? owedRows.length - unexplained - requested;
               return (
                 <>
                   <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                    <b style={{ color: SEMANTIC.danger }}>{unexplained.length}</b> with no reason recorded
+                    <b style={{ color: SEMANTIC.danger }}>{unexplained}</b> with no reason recorded
                   </Typography>
                   <Typography variant="body2" sx={{ color: "text.secondary" }}>
                     <b>{held}</b> deliberately held
                   </Typography>
-                  {requested.length > 0 && (
+                  {requested > 0 && (
                     <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                      <b style={{ color: SEMANTIC.info }}>{requested.length}</b> refund requested, awaiting approval
+                      <b style={{ color: SEMANTIC.info }}>{requested}</b> refund requested, awaiting approval
                     </Typography>
                   )}
                 </>

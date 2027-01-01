@@ -84,6 +84,15 @@ const DATE_FMT: Intl.DateTimeFormatOptions = { day: "2-digit", month: "short", y
  *
  * Accepts a Date, timestamp, or date string.
  */
+/**
+ * Today as YYYY-MM-DD on this computer's calendar. Not toISOString, which is
+ * UTC: from midnight to 05:30 IST it gave yesterday.
+ */
+export function todayLocal(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 export function formatDate(value: string | number | Date | null | undefined): string {
   if (value == null || value === "") return "-";
   const d = new Date(value);

@@ -25,21 +25,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
 
-  useEffect(() => {
-    const token = sessionStorage.getItem("accessToken");
-    const storedUser = sessionStorage.getItem("user");
-
-    if (token && storedUser) {
-      try {
-        setUser(JSON.parse(storedUser));
-      } catch (err) {
-        console.error("Failed to parse user from local storage", err);
-        logout();
-      }
-    }
-    setLoading(false);
-  }, []);
-
   const login = useCallback((token: string, refresh: string, userData: User) => {
     sessionStorage.setItem("accessToken", token);
     sessionStorage.setItem("refreshToken", refresh);
@@ -62,6 +47,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       navigate("/login");
     }
   }, [navigate]);
+
+  useEffect(() => {
+    const token = sessionStorage.getItem("accessToken");
+    const storedUser = sessionStorage.getItem("user");
+
+    if (token && storedUser) {
+      try {
+        setUser(JSON.parse(storedUser));
+      } catch (err) {
+        console.error("Failed to parse user from local storage", err);
+        logout();
+      }
+    }
+    setLoading(false);
+  }, []);
 
   // Without this, every one of this provider's consumers re-rendered on any
   // provider re-render (e.g. the loading flip on mount), since a fresh object
