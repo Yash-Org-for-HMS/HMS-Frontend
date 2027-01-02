@@ -35,15 +35,6 @@ export interface LeadRegisterRow {
   createdAt?: string | null;
 }
 
-export interface TrialRegisterRow {
-  trialId?: string;
-  lead?: { hospitalName?: string | null } | null;
-  trialStartDate?: string | null;
-  trialEndDate?: string | null;
-  trialStatus: string;
-  autoExpire?: boolean | null;
-}
-
 export interface PlanRegisterRow extends WithBranchCount {
   planId?: string;
   planName: string;
@@ -123,13 +114,11 @@ export interface DashboardOnboardingRow {
 export interface AdminDashboardStats {
   totalHospitals?: number;
   activeHospitals?: number;
-  expiredHospitals?: number;
   totalBranches?: number;
   totalDoctors?: number;
   totalPatients?: number;
   totalLeads?: number;
   convertedLeads?: number;
-  activeTrials?: number;
   activePlans?: number;
   totalRevenue?: Money;
   hospitalsByPlan?: DashboardPlanRow[];

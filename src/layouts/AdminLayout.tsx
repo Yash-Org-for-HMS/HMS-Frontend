@@ -1,5 +1,4 @@
 import { useState, useEffect, type ReactNode } from "react";
-import { TRIALS_OFFERED } from "@/constants/commercial";
 import { isNavItemActive } from "@/components/layout/navActive";
 import { Outlet, useNavigate, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -24,7 +23,6 @@ import {
   DashboardRounded,
   LocalHospitalRounded,
   PeopleAltRounded,
-  TimerRounded,
   CardMembershipRounded,
   CategoryRounded,
   ReceiptLongRounded,
@@ -78,7 +76,6 @@ export default function AdminLayout() {
       heading: t("nav.group.salesPipeline", "Sales Pipeline"),
       items: [
         { text: t("nav.leads"), icon: <PeopleAltRounded />, path: "/leads" },
-        ...(TRIALS_OFFERED ? [{ text: t("nav.trials"), icon: <TimerRounded />, path: "/trials" }] : []),
       ],
     },
     {

@@ -3,7 +3,7 @@ import CredentialDialog from "@/components/CredentialDialog";
 import { BRAND } from "@/styles/accents";
 import { getApiErrorMessage, apiErrorText } from "@/utils/apiError";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   Box,
@@ -13,10 +13,8 @@ import {
   Paper,
   TextField,
   MenuItem,
-  Alert,
   Chip,
   Tooltip,
-  Autocomplete,
   IconButton,
   Divider,
 } from "@mui/material";
@@ -39,9 +37,6 @@ export default function HospitalForm() {
   const navigate = useNavigate();
   const { id } = useParams();
   const isEdit = Boolean(id);
-  const [searchParams] = useSearchParams();
-  const trialId = searchParams.get("trialId");
-  const isConvert = Boolean(trialId);
 
   const [loading, setLoading] = useState(false);
   const [convertResult, setConvertResult] = useState<{ email: string; temporaryPassword: string } | null>(null);
@@ -54,25 +49,10 @@ export default function HospitalForm() {
     queryKey: ["plans", "hospital-form-options"],
     queryFn: async () => (await axiosInstance.get("/plans", { params: { limit: 100 } })).data.data,
   });
-  const { data: convertedTrials = [] } = useQuery<any[]>({
-    queryKey: ["trials", "available"],
-    queryFn: async () =>
-      ((await axiosInstance.get("/trials", { params: { limit: 1000 } })).data.data as any[]).filter(
-        (t: any) => t.trialStatus !== "converted"
-      ),
-  });
-
   const { data: hospitalData, isLoading: initialLoading, isError, error, refetch } = useQuery({
     queryKey: ["hospital", id, reload],
     queryFn: async () => (await axiosInstance.get(`/hospitals/${id}`)).data.data,
     enabled: isEdit,
-  });
-
-  // When converting a trial, load it so we can prefill from its lead + plan.
-  const { data: trialData } = useQuery({
-    queryKey: ["trial", trialId],
-    queryFn: async () => (await axiosInstance.get(`/trials/${trialId}`)).data.data,
-    enabled: isConvert,
   });
 
   // Branch dialog target: null = closed, { editing } = open (editing null => add).
@@ -91,18 +71,6 @@ export default function HospitalForm() {
   const [errors, setErrors] = useState<Errors<typeof formData>>({});
   // A new hospital's branches, named here and created with it (the first is the main one).
   const [newBranches, setNewBranches] = useState<string[]>(["Main Branch"]);
-
-  // Prefill from the trial being converted (lead contact + the trial's plan).
-  useEffect(() => {
-    if (!trialData) return;
-    setFormData(prev => ({
-      ...prev,
-      hospitalName: trialData.lead?.hospitalName || prev.hospitalName,
-      officialEmail: trialData.lead?.email || prev.officialEmail,
-      officialPhone: trialData.lead?.phone || prev.officialPhone,
-      planId: trialData.subscriptionPlanId || prev.planId,
-    }));
-  }, [trialData]);
 
   // Seed the form + branches with the existing hospital when editing.
   useEffect(() => {
@@ -129,11 +97,6 @@ export default function HospitalForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isConvert && !formData.planId) {
-      toast.error("Please choose a subscription plan for this hospital");
-      return;
-    }
-
     const found = validate(formData, {
       hospitalName: [required("Hospital name")],
       officialEmail: [isEmail],
@@ -147,24 +110,6 @@ export default function HospitalForm() {
 
     setLoading(true);
     try {
-      if (isConvert && trialId) {
-        // Single provisioning path: convert the trial → hospital + admin login.
-        const res = await axiosInstance.post(`/trials/${trialId}/convert`, {
-          hospitalName: formData.hospitalName,
-          contactPersonName: trialData?.lead?.contactPersonName || formData.hospitalName || "Admin",
-          email: formData.officialEmail,
-          phone: formData.officialPhone,
-          planId: formData.planId,
-        });
-        const admin = res.data?.data?.admin;
-        if (admin?.temporaryPassword) {
-          setConvertResult({ email: admin.email, temporaryPassword: admin.temporaryPassword });
-        } else {
-          toast.success("Hospital created");
-          navigate("/hospitals");
-        }
-        return;
-      }
       if (isEdit) {
         await axiosInstance.put(`/hospitals/${id}`, formData);
       } else {
@@ -242,7 +187,7 @@ export default function HospitalForm() {
   return (
     <Container maxWidth="md" sx={{ py: 4 }}>
       <FormHeader
-        title={isConvert ? "Convert Trial → New Hospital" : isEdit ? t("hospitals.editHospital", "Edit Hospital") : t("hospitals.addHospital", "Add Hospital")}
+        title={isEdit ? t("hospitals.editHospital", "Edit Hospital") : t("hospitals.addHospital", "Add Hospital")}
         onBack={() => navigate("/hospitals")}
       />
 <Paper
@@ -258,49 +203,14 @@ export default function HospitalForm() {
       >
         <form onSubmit={handleSubmit}>
           <Grid container spacing={3}>
-            {isConvert && (
-              <Grid size={{ xs: 12 }}>
-                <Alert severity="info">
-                  Converting the trial for <b>{trialData?.lead?.hospitalName || "this prospect"}</b> - this provisions a live hospital on the selected plan and creates the admin login.
-                </Alert>
-              </Grid>
-            )}
             <Grid size={{ xs: 12 }}><Typography variant="subtitle1" sx={{ fontWeight: 700 }}>Organisation</Typography></Grid>
             <Grid size={{ xs: 12 }}>
-              <Autocomplete
-                freeSolo
-                forcePopupIcon={true}
-                options={convertedTrials.map((t) => t.lead?.hospitalName).filter(Boolean)}
+              <TextField
+                fullWidth
+                required
+                label={t("hospitals.name", "Hospital Name")}
                 value={formData.hospitalName}
-                onInputChange={(e, newValue) => {
-                  setFormData((prev) => ({ ...prev, hospitalName: newValue || "" }));
-                }}
-                onChange={(e, newValue) => {
-                  if (newValue) {
-                    const trial = convertedTrials.find(t => t.lead?.hospitalName === newValue);
-                    if (trial && trial.lead) {
-                      setFormData(prev => ({
-                        ...prev,
-                        hospitalName: trial.lead.hospitalName,
-                        officialEmail: prev.officialEmail || trial.lead.email || "",
-                        officialPhone: prev.officialPhone || trial.lead.phone || ""
-                      }));
-                    }
-                  }
-                }}
-                renderInput={(params) => (
-                  <TextField
-                    {...params}
-                    label={t("hospitals.name", "Hospital Name")}
-                    required
-                    
-                  />
-                )}
-                PaperComponent={({ children }) => (
-                  <Paper sx={{ bgcolor: "background.paper", color: "text.primary", border: "1px solid", borderColor: "divider" }}>
-                    {children}
-                  </Paper>
-                )}
+                onChange={(e) => setFormData((prev) => ({ ...prev, hospitalName: e.target.value }))}
               />
             </Grid>
             <Grid size={{ xs: 12, md: 6 }}>
@@ -366,29 +276,7 @@ export default function HospitalForm() {
                 <MenuItem value="ANNUAL">Annual</MenuItem>
               </TextField>
             </Grid>
-            {isConvert && (
-              <Grid size={{ xs: 12 }}>
-                <TextField
-                  select
-                  fullWidth
-                  required
-                  label="Subscription plan"
-                  name="planId"
-                  value={formData.planId}
-                  onChange={handleChange}
-                  helperText="The hospital's first branch starts on this plan."
-                >
-                  {plans.length === 0 ? (
-                    <MenuItem value="" disabled>No plans available - create one under Plans first</MenuItem>
-                  ) : (
-                    plans.map((p: any) => (
-                      <MenuItem key={p.planId} value={p.planId}>{p.planName}</MenuItem>
-                    ))
-                  )}
-                </TextField>
-              </Grid>
-            )}
-            {!isEdit && !isConvert && (
+            {!isEdit && (
               <>
                 <Grid size={{ xs: 12 }}><Divider sx={{ my: 0.5 }} /></Grid>
                 <Grid size={{ xs: 12 }}>
@@ -446,7 +334,6 @@ export default function HospitalForm() {
                 <Grid size={{ xs: 12 }}><Divider sx={{ my: 0.5 }} /></Grid>
               </>
             )}
-            {!isConvert && (
             <Grid size={{ xs: 12, sm: 6 }}>
               <TextField
                 select
@@ -475,7 +362,6 @@ export default function HospitalForm() {
                 <MenuItem value="inactive">Inactive</MenuItem>
               </TextField>
             </Grid>
-            )}
 
             <Grid size={{ xs: 12 }}>
               <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 2, mt: 3 }}>
@@ -494,12 +380,12 @@ export default function HospitalForm() {
                 <Button 
                   type="submit" 
                   variant="contained" 
-                  disabled={loading || (!isEdit && !isConvert && createOverLimit)} 
+                  disabled={loading || (!isEdit && createOverLimit)} 
                   startIcon={loading ? <HeartbeatLoader size={22} /> : <SaveRounded />}
                   sx={{ 
                   }}
                 >
-                  {loading ? t("common.saving", "Saving...") : isConvert ? "Convert & create hospital" : t("common.save", "Save Hospital")}
+                  {loading ? t("common.saving", "Saving...") : t("common.save", "Save Hospital")}
                 </Button>
               </Box>
             </Grid>
@@ -595,7 +481,7 @@ export default function HospitalForm() {
         onSaved={() => setReload(r => r + 1)}
       />
 
-      {/* One-time admin credentials, after a trial conversion or a direct create.
+      {/* One-time admin credentials, after a direct create.
           Was a plain Alert with the password as selectable text and no copy
           button - a one-time secret you had to highlight by hand and risk
           mistyping. The shared dialog copies each field, or both together. */}

@@ -3,7 +3,7 @@ import type { ChipProps } from "@mui/material";
 type MuiColor = ChipProps["color"];
 
 // Client-side status → MUI colour maps. Previously duplicated as local
-// `getStatusColor` functions in the lab/radiology queues and the trials list.
+// `getStatusColor` functions in the lab/radiology queues.
 // (Server-driven statuses that ship their own hex colour use <StatusChip>.)
 
 /** MUI Chip colour for a lab / radiology order status. */
@@ -36,12 +36,3 @@ export function paymentStatusColor(status: string): MuiColor {
   }
 }
 
-/** MUI Chip colour for a trial lifecycle status. */
-export function trialStatusColor(status: string): MuiColor {
-  switch (status) {
-    case "active": return "primary";
-    case "expired": return "error";
-    case "converted": return "success";
-    default: return "default";
-  }
-}

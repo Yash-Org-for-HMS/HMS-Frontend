@@ -1,6 +1,4 @@
-import { useNow } from "@/hooks/useNow";
 import SmsRounded from "@mui/icons-material/SmsRounded";
-import { TRIALS_OFFERED } from "@/constants/commercial";
 import { SEMANTIC, NEUTRAL, BRAND } from "@/styles/accents";
 import SimpleTable from "@/features/reports/kit/SimpleTable";
 import KpiCard from "@/features/reports/kit/KpiCard";
@@ -9,7 +7,7 @@ import ReportStatusChips from "@/features/reports/kit/ReportStatusChips";
 import { apiGet, apiGetList } from "@/api/client";
 import type {
   AdminDashboardStats, DashboardPlanRow, DashboardStatusRow, DashboardOnboardingRow,
-  HospitalRegisterRow, LeadRegisterRow, TrialRegisterRow, PlanRegisterRow, PlanWithMrr,
+  HospitalRegisterRow, LeadRegisterRow, PlanRegisterRow, PlanWithMrr,
   OnboardingRegisterRow, OnboardingGateKey,
   TenantSubscriptionsResponse, TenantSubscriptionRow, TenantSubscriptionState,
   AiUsageReportData,
@@ -100,7 +98,6 @@ function OverviewReport() {
           promising a page that doesn't exist. */}
       <Grid container spacing={2}>
         <Grid size={{ xs: 6, md: 3 }}><KpiCard icon={<LocalHospitalRounded />} label="Hospitals" info="Hospitals on the platform (deleted ones left out). Below: how many are active." value={data.totalHospitals ?? 0} sub={`${data.activeHospitals ?? 0} active`} href="/reports?view=hospitals" /></Grid>
-        {TRIALS_OFFERED && (<Grid size={{ xs: 6, md: 3 }}><KpiCard icon={<TimerRounded />} label="Active Trials" info="Free trials running right now." value={data.activeTrials ?? 0} sub={`${data.expiredHospitals ?? 0} expired`} accent={SEMANTIC.warning} href="/reports?view=trials&status=active" /></Grid>)}
         <Grid size={{ xs: 6, md: 3 }}><KpiCard icon={<PersonSearchRounded />} label="Leads" info="All sales leads ever recorded. Below: how many became paying hospitals." value={data.totalLeads ?? 0} sub={`${data.convertedLeads ?? 0} converted`} accent="#8b5cf6" href="/reports?view=leads" /></Grid>
         <Grid size={{ xs: 6, md: 3 }}><KpiCard icon={<AccountBalanceWalletRounded />} label="Est. MRR" info="Monthly recurring revenue: each hospital's plan price per month added up (annual plans divided by 12). Same figure as Subscription billing." value={inr(data.totalRevenue)} sub="monthly recurring" accent={SEMANTIC.success} href="/reports?view=subscriptions" /></Grid>
         <Grid size={{ xs: 6, md: 3 }}><KpiCard icon={<CardMembershipRounded />} label="Plans" info="Subscription plans set up on the platform." value={data.activePlans ?? 0} accent="#0891b2" href="/reports?view=subscriptions" /></Grid>
@@ -251,7 +248,6 @@ function LeadsReport() {
       <Grid container spacing={2}>
         <Grid size={{ xs: 6, md: 3 }}><KpiCard icon={<PeopleAltRounded />} label="Total leads" info="All sales leads in this list." value={data.length} accent="#8b5cf6" /></Grid>
         <Grid size={{ xs: 6, md: 3 }}><KpiCard icon={<CheckCircleRounded />} label="Converted" info="Leads that became paying hospitals." value={counts["converted"] || 0} accent={SEMANTIC.success} /></Grid>
-        {TRIALS_OFFERED && (<Grid size={{ xs: 6, md: 3 }}><KpiCard icon={<RocketLaunchRounded />} label="Trialing" info="Leads currently on a free trial." value={counts["trialing"] || 0} accent={SEMANTIC.warning} /></Grid>)}
         <Grid size={{ xs: 6, md: 3 }}><KpiCard icon={<HighlightOffRounded />} label="Lost" info="Leads marked as lost." value={counts["lost"] || 0} accent={SEMANTIC.danger} /></Grid>
       </Grid>
       <ReportStatusChips
@@ -262,72 +258,6 @@ function LeadsReport() {
         accent="#8b5cf6"
       />
       <SimpleTable title="Leads register" head={["Hospital", "Contact", "Email", "Phone", "Stage", "Assigned to", "Created"]} rows={rows} accent="#8b5cf6" />
-    </Box>
-  );
-}
-
-// ── Trials (from /trials) ────────────────────────────────────────────────────
-
-function TrialsReport() {
-  const [statusFilter] = useReportParam("status", "all");
-  // Days left, from a clock that ticks rather than one read mid-render.
-  const now = useNow(60_000);
-  const { data = [], isLoading, isError, error, refetch } = useQuery({
-    queryKey: ["admin-report-trials"],
-    queryFn: () => fetchAllRows<TrialRegisterRow>("/trials"),
-  });
-
-  if (isLoading) return <ReportSkeleton />;
-  if (isError) return <ErrorState message={apiErrorText(error)} onRetry={() => refetch()} />;
-
-  const byState = (s: string) => data.filter((t) => t.trialStatus === s).length;
-  const filtered = statusFilter === "all" ? data : data.filter((t) => t.trialStatus === statusFilter);
-
-  // Days left is the reason to look at an active trial at all - it says which
-  // ones are about to lapse. The register showed only the end date, leaving
-  // that arithmetic to the reader.
-  const daysLeft = (t: TrialRegisterRow) => {
-    if (!t.trialEndDate) return null;
-    const ms = new Date(t.trialEndDate).getTime() - now;
-    return Math.ceil(ms / 86_400_000);
-  };
-  const remaining = (t: TrialRegisterRow) => {
-    const d = daysLeft(t);
-    if (d == null) return "-";
-    if (t.trialStatus !== "active") return "-";
-    return d < 0 ? `${Math.abs(d)}d overdue` : d === 0 ? "today" : `${d}d`;
-  };
-
-  const rows = filtered.map((t) => [
-    t.lead?.hospitalName || "-",
-    formatDate(t.trialStartDate),
-    formatDate(t.trialEndDate),
-    remaining(t),
-    cap(t.trialStatus),
-    t.autoExpire ? "Yes" : "No",
-  ]);
-
-  const states = [...new Set(data.map((t) => t.trialStatus))].filter(Boolean).sort() as string[];
-  const expiringSoon = data.filter((t) => {
-    const d = daysLeft(t);
-    return t.trialStatus === "active" && d != null && d >= 0 && d <= 7;
-  }).length;
-
-  return (
-    <Box sx={{ display: "flex", flexDirection: "column", gap: 2.5 }}>
-      <Grid container spacing={2}>
-        {TRIALS_OFFERED && (<Grid size={{ xs: 6, md: 3 }}><KpiCard icon={<TimerRounded />} label="Total trials" info="All free trials ever started." value={data.length} accent={SEMANTIC.warning} /></Grid>)}
-        <Grid size={{ xs: 6, md: 3 }}><KpiCard icon={<RocketLaunchRounded />} label="Active" info="Trials running right now." value={byState("active")} accent={BRAND.action} /></Grid>
-        <Grid size={{ xs: 6, md: 3 }}><KpiCard icon={<WarningAmberRounded />} label="Expiring in 7 days" info="Active trials that end within the next 7 days. Follow up before they lapse." value={expiringSoon} accent={expiringSoon ? SEMANTIC.danger : NEUTRAL.muted} /></Grid>
-        <Grid size={{ xs: 6, md: 3 }}><KpiCard icon={<CheckCircleRounded />} label="Converted" info="Trials that turned into a paying hospital." value={byState("converted")} accent={SEMANTIC.success} /></Grid>
-      </Grid>
-      <ReportStatusChips
-        options={[
-          { key: "all", label: "All", count: data.length },
-          ...states.map((s) => ({ key: s, label: cap(s), count: byState(s) })),
-        ]}
-      />
-      <SimpleTable title="Trials register" head={["Hospital", "Start", "End", "Remaining", "Status", "Auto-expire"]} rows={rows} />
     </Box>
   );
 }
@@ -1156,7 +1086,6 @@ const GROUPS: ReportGroup[] = [
     heading: "Sales pipeline",
     items: [
       { key: "leads", label: "Leads", Comp: LeadsReport },
-      { key: "trials", label: "Trials", Comp: TrialsReport },
     ],
   },
   {

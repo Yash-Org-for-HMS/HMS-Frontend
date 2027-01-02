@@ -45,11 +45,8 @@ interface DashboardStats {
   tenantsOverdue?: number;
   /** Of those, the ones whose grace window has already closed. */
   tenantsPastGrace?: number;
-  trialHospitals: number;
-  expiredHospitals: number;
   totalLeads: number;
   convertedLeads: number;
-  activeTrials: number;
   activePlans: number;
   hospitalAdminCount: number;
   totalUsers: number;
@@ -221,7 +218,6 @@ export default function Dashboard() {
     { key: "contacted", label: "Contacted" },
     { key: "qualified", label: "Qualified" },
     { key: "demo_done", label: "Demo done" },
-    { key: "trialing", label: "On trial" },
     { key: "converted", label: "Converted" },
     { key: "lost", label: "Lost", exit: true },
   ];
@@ -288,7 +284,6 @@ export default function Dashboard() {
               // Needed, which was reporting the opposite one click away.
               { label: "Active", value: stats.activeHospitals, color: "#10B981" },
               { label: "Payment overdue", value: stats.tenantsOverdue ?? 0, color: (stats.tenantsOverdue ?? 0) > 0 ? "#EF4444" : "#94A3B8" },
-              { label: "On Trial", value: stats.trialHospitals, color: "#F59E0B" },
             ]}
           />
         </Grid>
@@ -298,7 +293,6 @@ export default function Dashboard() {
             primary={{ label: "Total Leads", value: stats.totalLeads }}
             subs={[
               { label: "Converted", value: stats.convertedLeads, color: "#10B981" },
-              { label: "Active Trials", value: stats.activeTrials, color: "#F59E0B" },
               { label: "Conversion", value: `${stats.totalLeads ? Math.round((stats.convertedLeads / stats.totalLeads) * 100) : 0}%` },
             ]}
           />

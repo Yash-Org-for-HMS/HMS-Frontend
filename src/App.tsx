@@ -38,8 +38,6 @@ const SubscriptionBilling = lazy(() => import("@/features/subscriptionBilling/Su
 const SubscriptionInvoicePrint = lazy(() => import("@/features/subscriptionBilling/SubscriptionInvoicePrint"));
 const LeadsList = lazy(() => import("@/features/leads/LeadsList"));
 const LeadForm = lazy(() => import("@/features/leads/LeadForm"));
-const TrialsList = lazy(() => import("@/features/trials/TrialsList"));
-const TrialForm = lazy(() => import("@/features/trials/TrialForm"));
 const HospitalsList = lazy(() => import("@/features/hospitals/HospitalsList"));
 const HospitalForm = lazy(() => import("@/features/hospitals/HospitalForm"));
 const HospitalOverview = lazy(() => import("@/features/superAdmins/HospitalOverview"));
@@ -245,7 +243,7 @@ const elGated = (C: ComponentType<any>, module: string, feature?: string, props:
  * is in neither list and still reaches NotFound.
  */
 const ADMIN_SEGMENTS = new Set([
-  "login", "plans", "subscription-billing", "leads", "trials", "hospitals",
+  "login", "plans", "subscription-billing", "leads", "hospitals",
   "onboarding", "super-admins", "rbac", "reports", "audit-logs", "announcements",
   "platform-messaging", "payment-gateway", "master-data", "server-releases", "hospital-servers",
 ]);
@@ -283,8 +281,6 @@ function App() {
             <Route path="/leads" element={el(LeadsList)} />
             <Route path="/leads/new" element={el(LeadForm)} />
             <Route path="/leads/:id/edit" element={el(LeadForm)} />
-            <Route path="/trials" element={el(TrialsList)} />
-            <Route path="/trials/new" element={el(TrialForm)} />
             <Route path="/hospitals" element={el(HospitalsList)} />
             <Route path="/hospitals/new" element={el(HospitalForm)} />
             <Route path="/hospitals/:id/edit" element={el(HospitalForm)} />

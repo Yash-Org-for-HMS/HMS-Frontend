@@ -4,7 +4,7 @@ import { usePrintWindow } from "@/utils/usePrintWindow";
 import type { ReactNode } from "react";
 import type {
   HospitalOverviewData, OverviewBranch, OverviewUser, SubscriptionInvoiceRow,
-  HospitalTrialRow, PlanRow,
+  PlanRow,
 } from "./hospitalOverview.types";
 import { getApiErrorMessage } from "@/utils/apiError";
 import { useState } from "react";
@@ -148,7 +148,6 @@ export default function HospitalOverview() {
 
   const onboarding = data.onboarding?.[0];
   const activeTrial = data.lead?.trials?.find((t) => t.trialStatus === "active");
-  const trials: HospitalTrialRow[] = data.lead?.trials ?? [];
   const users: OverviewUser[] = data.users ?? [];
   const activePlan = data.branches?.[0]?.subscriptionPlan?.planName || "No plan assigned";
   const billing = data.billing;
@@ -557,32 +556,6 @@ export default function HospitalOverview() {
               </Grid>
             </Grid>
           ) : <Typography color="text.secondary">This hospital wasn't created from a lead.</Typography>}
-        </Paper>
-        <Paper sx={cardSx}>
-          <SectionTitle>Trials</SectionTitle>
-          {trials.length ? (
-            <TableContainer>
-              <Table size="small">
-                <TableHead>
-                  <TableRow>
-                    {["Start", "End", "Auto-expire", "Status"].map((h) => (
-                      <TableCell key={h} sx={{ fontWeight: 700, color: "text.secondary" }}>{h}</TableCell>
-                    ))}
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {trials.map((t) => (
-                    <TableRow key={t.hospitalTrialId} hover>
-                      <TableCell>{formatDate(t.trialStartDate)}</TableCell>
-                      <TableCell>{formatDate(t.trialEndDate)}</TableCell>
-                      <TableCell>{t.autoExpire ? "Yes" : "No"}</TableCell>
-                      <TableCell><Chip size="small" label={t.trialStatus} sx={{ textTransform: "capitalize", fontWeight: 600 }} color={t.trialStatus === "active" ? "primary" : t.trialStatus === "converted" ? "success" : "default"} /></TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TableContainer>
-          ) : <Typography color="text.secondary">No trials for this hospital.</Typography>}
         </Paper>
       </Panel>
 

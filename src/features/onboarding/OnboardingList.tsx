@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { formatDate } from "@/utils/format";
-import { actionBuckets, daysUntil } from "./actionNeeded";
+import { actionBuckets } from "./actionNeeded";
 import { graceText } from "@/features/subscriptionBilling/grace";
 import { useNavigate } from "react-router-dom";
-import { SEMANTIC, BRAND } from "@/styles/accents";
+import { SEMANTIC } from "@/styles/accents";
 import {
   Box,
   Typography,
@@ -19,10 +19,8 @@ import {
 } from "@mui/material";
 import {
   HourglassBottomRounded,
-  TimerOffRounded,
   BlockRounded,
   EditNoteRounded,
-  RocketLaunchRounded,
   VisibilityRounded,
   CheckCircleRounded,
 } from "@mui/icons-material";
@@ -33,12 +31,10 @@ import PageContainer from "@/components/layout/PageContainer";
 import PageHeader from "@/components/layout/PageHeader";
 import { apiErrorText } from "@/utils/apiError";
 
-// How soon (in days) an active trial counts as "expiring soon".
-
 const SECTION_PAGE = 20;
 
 // Each heading pages its own rows. The rows are all in hand (the server already
-// narrowed to actionable tenants/trials), because the headline counts are of
+// narrowed to actionable tenants), because the headline counts are of
 // DISTINCT tenants across overlapping headings - paging on the server per
 // heading would make those counts wrong.
 function Section<T>({
@@ -82,29 +78,16 @@ export default function OnboardingList() {
     queryKey: ["action-hospitals"],
     queryFn: async () => (await axiosInstance.get("/hospitals", { params: { actionNeeded: "true", limit: 1000 } })).data,
   });
-  const tq = useQuery({
-    queryKey: ["action-trials"],
-    queryFn: async () => (await axiosInstance.get("/trials", { params: { actionNeeded: "true", limit: 1000 } })).data,
-  });
   // Never cut silently: say so if the to-do pile outgrows one read.
-  const truncated = (hq.data?.pagination?.total ?? 0) > (hq.data?.data?.length ?? 0)
-    || (tq.data?.pagination?.total ?? 0) > (tq.data?.data?.length ?? 0);
-
-  const loading = hq.isLoading || tq.isLoading;
-  const isError = hq.isError || tq.isError;
+  const truncated = (hq.data?.pagination?.total ?? 0) > (hq.data?.data?.length ?? 0);
 
   const hospitals: any[] = hq.data?.data ?? [];
-  const trials: any[] = tq.data?.data ?? [];
 
-  // Bucketing lives in actionNeeded.ts so its two awkward rules - the
-  // expiring window bounded at both ends, and counting distinct tenants
-  // across overlapping buckets - are covered by tests rather than by eye.
-  const {
-    expiring, expired, suspended, overdue, incomplete,
-    trialCount, hospitalCount, total,
-  } = actionBuckets(trials, hospitals);
+  // Bucketing lives in actionNeeded.ts so counting distinct tenants across
+  // overlapping buckets is covered by tests rather than by eye.
+  const { suspended, overdue, incomplete, total } = actionBuckets(hospitals);
 
-  if (loading) {
+  if (hq.isLoading) {
     return (
       <PageContainer>
         <PageSkeleton />
@@ -112,20 +95,18 @@ export default function OnboardingList() {
     );
   }
 
-  if (isError) {
+  if (hq.isError) {
     return (
       <PageContainer>
         <ErrorState
-          message={apiErrorText(hq.error) || apiErrorText(tq.error)}
-          onRetry={() => { hq.refetch(); tq.refetch(); }}
+          message={apiErrorText(hq.error)}
+          onRetry={() => { hq.refetch(); }}
         />
       </PageContainer>
     );
   }
 
   const summary = [
-    { label: "Trials expiring", value: expiring.length, color: SEMANTIC.warning },
-    { label: "Expired trials", value: expired.length, color: SEMANTIC.danger },
     { label: "Suspended", value: suspended.length, color: SEMANTIC.danger },
     { label: "Payment overdue", value: overdue.length, color: SEMANTIC.warning },
     { label: "Incomplete profiles", value: incomplete.length, color: SEMANTIC.info },
@@ -137,14 +118,14 @@ export default function OnboardingList() {
         title="Action Needed"
         subtitle={
           total === 0
-            ? "Tenants and trials that need your attention right now."
-            : `${hospitalCount} tenant${hospitalCount === 1 ? "" : "s"} and ${trialCount} trial${trialCount === 1 ? "" : "s"} need attention. One tenant can appear under more than one heading.`
+            ? "Tenants that need your attention right now."
+            : `${total} tenant${total === 1 ? "" : "s"} need${total === 1 ? "s" : ""} attention. One tenant can appear under more than one heading.`
         }
       />
 
       <Grid container spacing={2} sx={{ mb: 3 }}>
         {summary.map((s) => (
-          <Grid size={{ xs: 6, md: 2.4 }} key={s.label}>
+          <Grid size={{ xs: 12, md: 4 }} key={s.label}>
             <Card sx={{ bgcolor: "background.paper", border: "1px solid", borderColor: "divider", borderRadius: 3 }}>
               <CardContent sx={{ py: 2.5 }}>
                 <Typography variant="h4" fontWeight={800} sx={{ color: s.value ? s.color : "text.disabled" }}>{s.value}</Typography>
@@ -156,7 +137,7 @@ export default function OnboardingList() {
       </Grid>
 
       {truncated && (
-        <Alert severity="warning" sx={{ mb: 3 }}>Only the first 1,000 tenants and trials needing action are shown - counts may be low.</Alert>
+        <Alert severity="warning" sx={{ mb: 3 }}>Only the first 1,000 tenants needing action are shown - counts may be low.</Alert>
       )}
 
       {total === 0 ? (
@@ -167,37 +148,6 @@ export default function OnboardingList() {
         </Paper>
       ) : (
         <>
-          <Section icon={<HourglassBottomRounded />} title="Trials expiring soon" color={SEMANTIC.warning} rows={expiring} renderRow={(t) => {
-              const d = daysUntil(t.trialEndDate);
-              return (
-                <Row
-                  key={t.hospitalTrialId}
-                  primary={t.lead?.hospitalName || "Unknown"}
-                  secondary={d <= 0 ? "Expires today" : `Expires in ${d} day${d === 1 ? "" : "s"} · ${formatDate(t.trialEndDate)}`}
-                  actions={
-                    <>
-                      <Button size="small" variant="outlined" onClick={() => navigate("/trials")} sx={{ textTransform: "none" }}>Manage</Button>
-                      <Button size="small" variant="contained" startIcon={<RocketLaunchRounded />} onClick={() => navigate(`/hospitals/new?trialId=${t.hospitalTrialId}`)} sx={{ textTransform: "none", background: `linear-gradient(135deg, ${BRAND.action} 0%, ${BRAND.actionDark} 100%)` }}>Convert</Button>
-                    </>
-                  }
-                />
-              );
-            }} />
-
-          <Section icon={<TimerOffRounded />} title="Expired trials - convert or cancel" color={SEMANTIC.danger} rows={expired} renderRow={(t) => (
-              <Row
-                key={t.hospitalTrialId}
-                primary={t.lead?.hospitalName || "Unknown"}
-                secondary={`Trial ended ${formatDate(t.trialEndDate)}`}
-                actions={
-                  <>
-                    <Button size="small" variant="outlined" onClick={() => navigate("/trials")} sx={{ textTransform: "none" }}>Manage</Button>
-                    <Button size="small" variant="contained" startIcon={<RocketLaunchRounded />} onClick={() => navigate(`/hospitals/new?trialId=${t.hospitalTrialId}`)} sx={{ textTransform: "none", background: `linear-gradient(135deg, ${BRAND.action} 0%, ${BRAND.actionDark} 100%)` }}>Convert</Button>
-                  </>
-                }
-              />
-            )} />
-
           <Section icon={<BlockRounded />} title="Suspended hospitals" color={SEMANTIC.danger} rows={suspended} renderRow={(h) => (
               <Row
                 key={h.hospitalId}
