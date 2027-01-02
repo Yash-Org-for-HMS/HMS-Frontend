@@ -15,7 +15,6 @@ import { useEnabledModules } from "@/hooks/useEnabledModules";
 import SidebarProductHeader from "@/components/layout/SidebarProductHeader";
 import TopBar, { TopBarSpacer } from "@/components/layout/TopBar";
 import { floatingSidebarPaper } from "@/components/layout/floatingShell";
-import TrialBanner from "@/components/layout/TrialBanner";
 import { useAnnouncementBadge } from "@/features/announcements/useAnnouncementBadge";
 import { useSocket } from "@/hooks/useSocket";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -109,7 +108,6 @@ export default function HousekeepingLayout() {
           // sideways instead of the table scrolling inside its own card.
           minWidth: 0, p: 3, width: { lg: `calc(100% - ${drawerWidth}px)` }, minHeight: "100vh", display: "flex", flexDirection: "column" }}>
         <TopBarSpacer />
-        <TrialBanner />
         <ModuleGate module="IPD"><Outlet /></ModuleGate>
       </Box>
     </Box>

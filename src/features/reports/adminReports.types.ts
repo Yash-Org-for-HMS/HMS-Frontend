@@ -130,7 +130,6 @@ export interface AdminDashboardStats {
  * Where a tenant stands on its subscription right now - derived on the server,
  * never stored, so it cannot go stale the way a status column does.
  *
- * TRIAL      inside a trial; not billed yet, so not overdue either
  * NO_PLAN    live tenant with no plan assigned - nothing to bill
  * AWAITING_FIRST invoiced for the first time, and that invoice is not due yet
  * NOT_INVOICED   on a plan but no invoice has ever been raised
@@ -140,7 +139,7 @@ export interface AdminDashboardStats {
  * ACTIVE     paid up with room to spare
  */
 export type TenantSubscriptionState =
-  | "TRIAL" | "NO_PLAN" | "AWAITING_FIRST" | "NOT_INVOICED" | "PAST_GRACE" | "OVERDUE" | "DUE_SOON" | "ACTIVE";
+  | "NO_PLAN" | "AWAITING_FIRST" | "NOT_INVOICED" | "PAST_GRACE" | "OVERDUE" | "DUE_SOON" | "ACTIVE";
 
 export interface TenantSubscriptionRow {
   hospitalId: string;
@@ -172,7 +171,6 @@ export interface TenantSubscriptionsResponse {
   totals: {
     tenants: number;
     withPlan: number;
-    onTrial: number;
     noPlan: number;
     overdue: number;
     pastGrace: number;

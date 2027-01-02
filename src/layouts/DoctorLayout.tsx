@@ -20,7 +20,6 @@ import { useHospitalAuth } from "@/providers/HospitalAuthContext";
 import SidebarProductHeader from "@/components/layout/SidebarProductHeader";
 import TopBar, { TopBarSpacer } from "@/components/layout/TopBar";
 import { floatingSidebarPaper } from "@/components/layout/floatingShell";
-import TrialBanner from "@/components/layout/TrialBanner";
 import { axiosInstance } from "@/api/axios";
 import { useSocket } from "@/hooks/useSocket";
 import { DASHBOARD_POLL_MS, LIVE_DASHBOARD_FALLBACK_MS } from "@/constants/intervals";
@@ -189,7 +188,6 @@ export default function DoctorLayout() {
         }}
       >
         <TopBarSpacer />
-        <TrialBanner />
         <ModuleGate module="Doctor"><Outlet /></ModuleGate>
       </Box>
     </Box>

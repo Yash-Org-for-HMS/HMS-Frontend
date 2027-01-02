@@ -147,7 +147,6 @@ export default function HospitalOverview() {
   }
 
   const onboarding = data.onboarding?.[0];
-  const activeTrial = data.lead?.trials?.find((t) => t.trialStatus === "active");
   const users: OverviewUser[] = data.users ?? [];
   const activePlan = data.branches?.[0]?.subscriptionPlan?.planName || "No plan assigned";
   const billing = data.billing;
@@ -166,7 +165,6 @@ export default function HospitalOverview() {
 
   const lifecycle =
     data.status === "suspended" ? { label: "Suspended", color: SEMANTIC.danger }
-    : activeTrial ? { label: "On Trial", color: SEMANTIC.warning }
     : data.status === "active" ? { label: "Active", color: SEMANTIC.success }
     : { label: data.status || "Inactive", color: NEUTRAL.muted };
 

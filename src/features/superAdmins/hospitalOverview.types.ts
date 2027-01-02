@@ -96,16 +96,6 @@ export interface OverviewQuotas {
   storageGb: QuotaUsage;
 }
 
-export interface HospitalTrialRow {
-  hospitalTrialId: string;
-  hospitalLeadId?: string | null;
-  trialStartDate?: string | null;
-  trialEndDate?: string | null;
-  trialStatus?: string | null;
-  subscriptionPlanId?: string | null;
-  autoExpire?: boolean | null;
-}
-
 /** Present only for a hospital that came in through Sales Leads. */
 export interface OverviewLead {
   hospitalLeadId: string;
@@ -115,7 +105,6 @@ export interface OverviewLead {
   phone?: string | null;
   leadStatus?: string | null;
   assignedSalesAdminId?: string | null;
-  trials?: HospitalTrialRow[];
 }
 
 export interface OverviewOnboarding {

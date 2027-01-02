@@ -337,7 +337,6 @@ const SUB_STATE: Record<TenantSubscriptionState, { label: string; color: string;
   PAST_GRACE: { label: "Access at risk", color: SEMANTIC.danger, note: "Grace window closed - locked out at next login" },
   AWAITING_FIRST: { label: "Awaiting 1st payment", color: SEMANTIC.warning, note: "Invoiced for the first time and that invoice is not due yet - nothing is wrong here" },
   NOT_INVOICED: { label: "Not invoiced", color: SEMANTIC.danger, note: "On a plan, but no invoice has ever been raised - revenue nobody is asking for" },
-  TRIAL: { label: "On trial", color: "#8b5cf6", note: "Inside a trial - not billed yet" },
   NO_PLAN: { label: "No plan", color: NEUTRAL.muted, note: "No plan assigned, so nothing to bill" },
 };
 
@@ -347,7 +346,6 @@ const SUB_FILTERS: { key: string; label: string; match: (r: TenantSubscriptionRo
   // and not due yet. Never having been invoiced at all is.
   { key: "attention", label: "Needs attention", match: (r) => ["OVERDUE", "PAST_GRACE", "NOT_INVOICED"].includes(r.state) },
   { key: "expiring", label: "Expiring in 30 days", match: (r) => r.daysLeft != null && r.daysLeft >= 0 && r.daysLeft <= 30 },
-  { key: "trial", label: "On trial", match: (r) => r.state === "TRIAL" },
   { key: "noplan", label: "No plan", match: (r) => r.state === "NO_PLAN" },
 ];
 

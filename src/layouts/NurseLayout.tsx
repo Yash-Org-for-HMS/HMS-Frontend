@@ -18,7 +18,6 @@ import { useHospitalAuth } from "@/providers/HospitalAuthContext";
 import SidebarProductHeader from "@/components/layout/SidebarProductHeader";
 import TopBar, { TopBarSpacer } from "@/components/layout/TopBar";
 import { floatingSidebarPaper } from "@/components/layout/floatingShell";
-import TrialBanner from "@/components/layout/TrialBanner";
 import { useAnnouncementBadge } from "@/features/announcements/useAnnouncementBadge";
 import { useSocket } from "@/hooks/useSocket";
 import { useQueryClient } from "@tanstack/react-query";
@@ -178,7 +177,6 @@ export default function NurseLayout() {
         }}
       >
         <TopBarSpacer />
-        <TrialBanner />
         <Outlet />
       </Box>
     </Box>

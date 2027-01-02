@@ -197,7 +197,6 @@ export default function LeadsList() {
       case "contacted": return SEMANTIC.warningLight;
       case "qualified": return "#c084fc";
       case "demo_done": return SEMANTIC.infoLight;
-      case "trialing": return "#f472b6";
       case "converted": return SEMANTIC.successLight;
       case "lost": return SEMANTIC.dangerLight;
       default: return "#cbd5e1";
@@ -210,7 +209,6 @@ export default function LeadsList() {
       case "contacted": return "rgba(251, 191, 36, 0.15)";
       case "qualified": return "rgba(192, 132, 252, 0.15)";
       case "demo_done": return "rgba(96, 165, 250, 0.15)";
-      case "trialing": return "rgba(244, 114, 182, 0.15)";
       case "converted": return "rgba(52, 211, 153, 0.15)";
       case "lost": return "rgba(248, 113, 113, 0.15)";
       default: return "rgba(255, 255, 255, 0.05)";
@@ -269,7 +267,6 @@ export default function LeadsList() {
           <MenuItem value="contacted">{t("leads.statusContacted")}</MenuItem>
           <MenuItem value="qualified">{t("leads.statusQualified")}</MenuItem>
           <MenuItem value="demo_done">{t("leads.statusDemoDone")}</MenuItem>
-          <MenuItem value="trialing">In Trial</MenuItem>
           <MenuItem value="converted">{t("leads.statusConverted")}</MenuItem>
           <MenuItem value="lost">Lost</MenuItem>
         </TextField>
@@ -338,13 +335,12 @@ export default function LeadsList() {
                       {lead.assignedUser ? `${lead.assignedUser.firstName} ${lead.assignedUser.lastName}` : "Unassigned"}
                     </TableCell>
                     <TableCell>
-                      {/* "In Trial" / "Converted" are system-managed outcomes - set by
-                          starting a trial or converting the lead, never picked by hand -
-                          so they render as a read-only chip, not an editable dropdown. */}
-                      {lead.leadStatus === "trialing" || lead.leadStatus === "converted" ? (
-                        <Tooltip title={lead.leadStatus === "trialing" ? "Set when a trial was started for this lead" : "Set when this lead was converted to a hospital"}>
+                      {/* "Converted" is a system-managed outcome - set by converting the
+                          lead, never picked by hand - so it renders as a read-only chip. */}
+                      {lead.leadStatus === "converted" ? (
+                        <Tooltip title="Set when this lead was converted to a hospital">
                           <Chip
-                            label={lead.leadStatus === "trialing" ? "In Trial" : t("leads.statusConverted")}
+                            label={t("leads.statusConverted")}
                             size="small"
                             sx={{ fontWeight: 600, color: getStatusTextColor(lead.leadStatus), bgcolor: getStatusBgColor(lead.leadStatus) }}
                           />

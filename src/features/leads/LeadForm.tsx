@@ -195,8 +195,8 @@ export default function LeadForm() {
               />
             </Grid>
             {/* Starting stage is set only when creating; an existing lead's status
-                is managed from the leads list (and system stages like Trial/
-                Converted are set by their own actions), so it isn't edited here. */}
+                is managed from the leads list (and the Converted stage is set
+                by converting), so it isn't edited here. */}
             {!isEdit && (
               <Grid size={{ xs: 12 }}>
                 <TextField

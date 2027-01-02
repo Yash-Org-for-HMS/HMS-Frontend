@@ -19,7 +19,6 @@ import { useEnabledModules } from "@/hooks/useEnabledModules";
 import SidebarProductHeader from "@/components/layout/SidebarProductHeader";
 import TopBar, { TopBarSpacer } from "@/components/layout/TopBar";
 import { floatingSidebarPaper } from "@/components/layout/floatingShell";
-import TrialBanner from "@/components/layout/TrialBanner";
 import { axiosInstance } from "@/api/axios";
 import { useAnnouncementBadge } from "@/features/announcements/useAnnouncementBadge";
 import { useSocket } from "@/hooks/useSocket";
@@ -195,7 +194,6 @@ export default function HospitalLayout() {
         }}
       >
         <TopBarSpacer />
-        <TrialBanner />
         <Outlet />
       </Box>
     </Box>
