@@ -24,6 +24,8 @@ import PageHeader from "@/components/layout/PageHeader";
 import SearchableSelect from "@/components/form/SearchableSelect";
 import { rateLabel, billingModeText } from "@/features/ipd/billingUnit";
 import BedTariffsDialog from "./BedTariffsDialog";
+import RoomClassesDialog from "./RoomClassesDialog";
+import { useSearchParams } from "react-router-dom";
 
 const ACCENT = BRAND.action;
 
@@ -98,6 +100,13 @@ export default function FacilitySetup() {
 
   // Active room classes (Schedule of Charges) - pickable per bed to drive room-wise
   // pricing of charges on the discharge bill.
+  // Room classes are managed here only (?roomClasses=1 opens them, as the Schedule of Charges links).
+  const [params, setParams] = useSearchParams();
+  const [classesOpen, setClassesOpen] = useState(params.get("roomClasses") === "1");
+  const closeClasses = () => {
+    setClassesOpen(false);
+    if (params.has("roomClasses")) { params.delete("roomClasses"); setParams(params, { replace: true }); }
+  };
   const { data: roomClasses = [] } = useQuery<RoomClass[]>({
     queryKey: ["soc-room-classes"],
     queryFn: async () => (await axiosInstance.get("/hospital/soc/room-classes")).data.data,
@@ -113,6 +122,10 @@ export default function FacilitySetup() {
         subtitle="Define the wards, rooms, and beds available for admission. Day-to-day bed status is managed from the Reception panel."
         actions={
           <>
+            <Button variant="outlined" startIcon={<MeetingRoomRounded />} onClick={() => setClassesOpen(true)}
+              sx={{ textTransform: "none", mr: 1, borderColor: ACCENT, color: ACCENT }}>
+              Room classes
+            </Button>
             <Button variant="outlined" startIcon={<PaymentsRounded />} onClick={() => setRentOpen(true)}
               sx={{ textTransform: "none", mr: 1, borderColor: ACCENT, color: ACCENT }}>
               Bed tariffs
@@ -284,6 +297,7 @@ export default function FacilitySetup() {
       {dialog?.kind === "building" && <BuildingDialog edit={dialog.edit} onClose={() => setDialog(null)} onDone={done} />}
       {dialog?.kind === "floor" && <FloorDialog edit={dialog.edit} options={options} onClose={() => setDialog(null)} onDone={done} />}
       {dialog?.kind === "unit" && <ServiceUnitDialog edit={dialog.edit} options={options} onClose={() => setDialog(null)} onDone={done} />}
+      {classesOpen && <RoomClassesDialog onClose={closeClasses} />}
       {rentOpen && <BedTariffsDialog onClose={() => setRentOpen(false)} onDone={() => { setRentOpen(false); refetch(); }} />}
     </Box>
   );

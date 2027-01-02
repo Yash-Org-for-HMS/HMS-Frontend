@@ -52,9 +52,7 @@ const colOf = (t: { payerType: string; rateListId?: string | null }) => (t.rateL
 const short = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
 export default function BedTariffsDialog({ onClose }: { onClose: () => void; onDone?: () => void }) {
-  const toast = useToast();
   const [showHistory, setShowHistory] = useState(false);
-  const [newClass, setNewClass] = useState("");
   const [listsOpen, setListsOpen] = useState(false);
   // "" = the group's tariffs (every branch without its own); else one branch's.
   const { availableBranches, isOrgAdmin, activeBranchId } = useHospitalAuth();
@@ -72,17 +70,6 @@ export default function BedTariffsDialog({ onClose }: { onClose: () => void; onD
     ...(data?.payerTypes ?? []).map((p) => ({ code: p.code, label: p.label, rateListId: null as string | null })),
     ...(data?.rateLists ?? []).map((l) => ({ code: `RL:${l.rateListId}`, label: l.name, rateListId: l.rateListId as string | null })),
   ];
-
-  const addClass = async () => {
-    if (!newClass.trim()) return;
-    try {
-      await axiosInstance.post("/hospital/soc/room-classes", { name: newClass.trim() });
-      setNewClass("");
-      refetch();
-    } catch (e) {
-      toast.error(getApiErrorMessage(e, "Couldn't add that room class"));
-    }
-  };
 
   const name = (id: string) => data?.roomClasses.find((c) => c.roomClassId === id)?.name ?? "Room class";
   const payer = (t: Tariff) => (t.rateListId ? data?.rateLists?.find((l) => l.rateListId === t.rateListId)?.name : data?.payerTypes.find((p) => p.code === t.payerType)?.label) ?? t.payerType;
@@ -156,11 +143,9 @@ export default function BedTariffsDialog({ onClose }: { onClose: () => void; onD
               Rent + nursing. A dash bills at the cash rate (an insurer / TPA list falls back to Insurance first).
             </Typography>
 
-            <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
-              <TextField size="small" placeholder="Add a room class (e.g. Deluxe)" value={newClass} onChange={(e) => setNewClass(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addClass(); } }} sx={{ width: 240 }} />
-              <Button startIcon={<AddRounded />} onClick={addClass} disabled={!newClass.trim()} sx={{ textTransform: "none" }}>Add</Button>
-            </Box>
+            <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>
+              A new room class is added under Wards &amp; beds, Room classes.
+            </Typography>
 
             {data.history.length > 0 && (
               <Box sx={{ mt: 2 }}>
