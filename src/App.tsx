@@ -93,6 +93,7 @@ const FormBuilder = lazy(() => import("@/features/hospitalAuth/formBuilder/FormB
 const AuditLogs = lazy(() => import("@/features/hospitalAuth/settings/AuditLogs"));
 const FinancialDashboard = lazy(() => import("@/features/billing/FinancialDashboard"));
 const GstReport = lazy(() => import("@/features/billing/GstReport"));
+const GstPage = lazy(() => import("@/features/billing/GstPage"));
 
 // Reception
 const ReceptionDashboard = lazy(() => import("@/features/reception/ReceptionDashboard"));
@@ -114,7 +115,6 @@ const OtSchedule = lazy(() => import("@/features/ipd/OtSchedule"));
 const OtCaseRecord = lazy(() => import("@/features/ipd/OtCaseRecord"));
 const OtCaseBilling = lazy(() => import("@/features/ipd/OtCaseBilling"));
 const OtBillPrint = lazy(() => import("@/features/ipd/OtBillPrint"));
-const OtReports = lazy(() => import("@/features/ipd/OtReports"));
 const QueueDashboard = lazy(() => import("@/features/reception/QueueDashboard"));
 const AbhaTokensPage = lazy(() => import("@/features/reception/abha/AbhaTokensPage"));
 const Billing = lazy(() => import("@/features/billing/Billing"));
@@ -377,9 +377,9 @@ function App() {
             {/* `reports` before `:id`, matching the reception routes. Router
                 ranking would pick the static segment either way; the order is
                 for whoever reads it next. */}
-            <Route path="/hospital/claims/reports" element={el(ClaimReports)} />
+            <Route path="/hospital/claims/reports" element={<Navigate to="/hospital/reports" replace />} />
             <Route path="/hospital/claims/:id" element={el(ClaimDetail)} />
-            <Route path="/hospital/nurse-reports" element={el(NurseReports)} />
+            <Route path="/hospital/nurse-reports" element={<Navigate to="/hospital/reports" replace />} />
             <Route path="/hospital/module-access" element={el(ModuleAccess)} />
             <Route path="/hospital/setup-import" element={el(SetupImport)} />
             <Route path="/hospital/setup-center" element={el(SetupCenter)} />
@@ -399,6 +399,7 @@ function App() {
             <Route path="/hospital/store-room" element={el(StoreRoomPage)} />
             <Route path="/hospital/soc" element={el(ScheduleOfCharges)} />
             <Route path="/hospital/price-book" element={el(PriceBook)} />
+            <Route path="/hospital/gst" element={el(GstPage)} />
             <Route path="/hospital/medicines" element={elGated(MedicineCatalog, "Pharmacy", "Medicine Catalog")} />
             <Route path="/hospital/form-builder" element={el(FormTemplatesList)} />
             <Route path="/hospital/form-builder/new" element={el(FormBuilder)} />
@@ -416,7 +417,7 @@ function App() {
             <Route path="/hospital/ipd/beds" element={elGated(BedBoard, "IPD", "Bed Board", { readOnly: true })} />
             <Route path="/hospital/ipd/ot-schedule" element={elGated(OtSchedule, "IPD", "Operating List", { readOnly: true })} />
             <Route path="/hospital/ipd/ot-cases/:id" element={elGated(OtCaseRecord, "IPD", "Operative Record")} />
-            <Route path="/hospital/ipd/ot-reports" element={elGated(OtReports, "IPD", "Theatre Reports")} />
+            <Route path="/hospital/ipd/ot-reports" element={<Navigate to="/hospital/reports" replace />} />
             <Route path="/hospital/billing" element={elGated(Billing, "Billing", "Billing Overview", { readOnly: true })} />
             {/* Add more hospital routes here as they are built */}
           </Route>

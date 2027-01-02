@@ -19,6 +19,7 @@ describe("the category menu keeps each page's own access rule", () => {
     expect(m.Hospital).toEqual(["/hospital/profile", "/hospital/settings", "/hospital/branches", "/hospital/module-access", "/hospital/subscription"]);
     expect(m.People).toEqual(["/hospital/staff", "/hospital/doctors", "/hospital/organogram", "/hospital/users"]);
     expect(m.Pricing).toContain("/hospital/insurance");
+    expect(m.Pricing).toContain("/hospital/gst");
   });
 
   it("a branch admin keeps branch settings and the org chart, not hospital-only pages", () => {
@@ -26,7 +27,7 @@ describe("the category menu keeps each page's own access rule", () => {
     expect(m["Setup Center"]).toBe("/hospital/setup-center");
     expect(m.Hospital).toEqual(["/hospital/branch-settings"]);
     expect(m.People).toEqual(["/hospital/doctors", "/hospital/organogram"]);
-    expect(m.Pricing).toEqual(["/hospital/soc", "/hospital/price-book"]);
+    expect(m.Pricing).toEqual(["/hospital/soc", "/hospital/price-book", "/hospital/gst"]);
   });
 
   it("an HR admin sees only the pages its role lists", () => {

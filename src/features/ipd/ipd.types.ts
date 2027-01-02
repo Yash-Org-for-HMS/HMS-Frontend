@@ -65,6 +65,8 @@ export interface AdmissionRow {
 /** One bed the patient occupied, and what it costs - the discharge bill's basis. */
 export interface BedSegment {
   bedId?: string | null;
+  /** A critical-care ward (ICU and the like): its room rent never takes GST. */
+  critical?: boolean;
   label: string;
   dailyCharge: Money;
   from: string;
@@ -132,6 +134,10 @@ export interface AdmissionDetail extends AdmissionRow {
   estimatedBedCharge: Money;
   /** Nursing charges from the bed tariffs for the stay so far (0 without tariffs). */
   estimatedNursingCharge?: Money;
+  /** GST on room rent over the daily limit (GST page > Rooms), as the bill will charge it. */
+  estimatedRoomGst?: Money;
+  /** The room GST rule, so a rent changed on the discharge screen re-works its GST. */
+  roomGstRule?: { enabled: boolean; taxPercent: number; dailyLimit: number };
   pendingCharges: PendingCharge[];
   pendingChargesTotal: Money;
   /**

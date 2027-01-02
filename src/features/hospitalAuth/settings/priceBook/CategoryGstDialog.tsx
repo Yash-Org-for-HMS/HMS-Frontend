@@ -12,7 +12,7 @@ import { type Item, num } from "./types";
 const RATES = [0, 5, 12, 18, 28];
 
 export default function CategoryGstDialog({ categoryId, categoryName, current, items, onClose, onSaved }: {
-  categoryId: string; categoryName: string; current: number | null; items: Item[]; onClose: () => void; onSaved: (msg: string) => void;
+  categoryId: string; categoryName: string; current: number | null; items: Pick<Item, "isActive" | "itemType" | "taxPercent">[]; onClose: () => void; onSaved: (msg: string) => void;
 }) {
   const [rate, setRate] = useState(current == null ? "" : String(current));
   const [apply, setApply] = useState(true);

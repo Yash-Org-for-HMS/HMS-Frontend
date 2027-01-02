@@ -4,13 +4,12 @@ import dayjs from "dayjs";
 import { useQuery } from "@tanstack/react-query";
 import {
   Alert, AlertTitle, Box, Button, Chip, Paper, Table, TableBody, TableCell, TableContainer,
-  TableHead, TableRow, TextField, Typography, useTheme, alpha, Tabs, Tab, MenuItem, Pagination,
+  TableHead, TableRow, TextField, Typography, useTheme, alpha, MenuItem, Pagination,
 }from "@mui/material";
 import { DownloadRounded, ReceiptLongRounded } from "@mui/icons-material";
 import { Link as RouterLink } from "react-router-dom";
 import { axiosInstance } from "@/api/axios";
 import ErrorState from "@/components/ErrorState";
-import GstSetup from "./GstSetup";
 import { ListSkeleton } from "@/components/TableRowsSkeleton";
 import PageHeader from "@/components/layout/PageHeader";
 import { apiErrorText } from "@/utils/apiError";
@@ -99,7 +98,6 @@ export default function GstReport() {
   const theme = useTheme();
   const [{ from, to }, setRange] = useState(monthBounds);
   /** 0 = the return, 1 = the catalogue it is computed from. */
-  const [view, setView] = useState(0);
   /** "" = every registration in scope; a GSTIN = that return only. */
   const [gstin, setGstin] = useState("");
   /** Invoice-register page (1-based); back to 1 whenever the range or registration changes. */
@@ -118,9 +116,9 @@ export default function GstReport() {
   const issues: { text: string; to?: string }[] = [];
   if (r && !r.gstinSet) issues.push({ text: "Your GSTIN is not set on the hospital profile - it must appear on every tax invoice.", to: "/hospital/profile" });
   if (r && r.taxedLinesMissingHsn > 0) issues.push({ text: `${r.taxedLinesMissingHsn} taxed invoice line${r.taxedLinesMissingHsn === 1 ? "" : "s"} in this range carry no HSN/SAC code, so they are missing from the HSN summary GSTR-1 Table 12 requires.` });
-  if (r && r.medicinesMissingHsn > 0) issues.push({ text: `${r.medicinesMissingHsn} of ${r.medicinesTotal} medicines have no HSN code - sales of these can't be reported HSN-wise.`, to: "/pharmacy/medicines" });
-  if (r && r.taxableChargeItemsMissingHsn > 0) issues.push({ text: `${r.taxableChargeItemsMissingHsn} taxable charge item${r.taxableChargeItemsMissingHsn === 1 ? "" : "s"} have no SAC code.`, to: "/hospital/soc" });
-  if (r && r.medicinesTotal > 0 && r.medicinesZeroRated === r.medicinesTotal) issues.push({ text: `All ${r.medicinesTotal} medicines are set to 0% GST. Medicines are normally taxable (commonly 5% or 12%) even though healthcare services are exempt - if that's not deliberate, this report will under-state your liability.`, to: "/pharmacy/medicines" });
+  if (r && r.medicinesMissingHsn > 0) issues.push({ text: `${r.medicinesMissingHsn} of ${r.medicinesTotal} medicines have no HSN code - sales of these can't be reported HSN-wise.`, to: "/hospital/gst?list=medicines" });
+  if (r && r.taxableChargeItemsMissingHsn > 0) issues.push({ text: `${r.taxableChargeItemsMissingHsn} taxable charge item${r.taxableChargeItemsMissingHsn === 1 ? "" : "s"} have no SAC code.`, to: "/hospital/gst?gaps=1" });
+  if (r && r.medicinesTotal > 0 && r.medicinesZeroRated === r.medicinesTotal) issues.push({ text: `All ${r.medicinesTotal} medicines are set to 0% GST. Medicines are normally taxable (commonly 5% or 12%) even though healthcare services are exempt - if that's not deliberate, this report will under-state your liability.`, to: "/hospital/gst?list=medicines" });
 
   // Several registrations and none picked: the figures add them all up, which is
   // not one return - the header must not name a single GSTIN.
@@ -181,26 +179,19 @@ export default function GstReport() {
         title="GST Report"
         subtitle="Taxable value, GST collected, and the HSN summary needed to file"
         actions={
-          data && (
-            <Button variant="outlined" startIcon={<DownloadRounded />} onClick={exportSummary} sx={{ textTransform: "none" }}>
-              Export summary
-            </Button>
-          )
+          <Box sx={{ display: "flex", gap: 1 }}>
+            {/* Rates and codes are set on the GST page; this page only reads the return. */}
+            <Button component={RouterLink} to="/hospital/gst" variant="outlined" sx={{ textTransform: "none" }}>Change GST rates</Button>
+            {data && (
+              <Button variant="outlined" startIcon={<DownloadRounded />} onClick={exportSummary} sx={{ textTransform: "none" }}>
+                Export summary
+              </Button>
+            )}
+          </Box>
         }
       />
 
-      {/* The return, and the catalogue it is computed from. Separate views
-          rather than one long page: reading a return and configuring rates
-          are different jobs, done at different times, by the same person. */}
-      <Tabs
-        value={view} onChange={(_, v) => setView(v)}
-        sx={{ mb: 3, borderBottom: 1, borderColor: "divider" }}
-      >
-        <Tab sx={{ textTransform: "none", fontWeight: 700 }} label="Return" />
-        <Tab sx={{ textTransform: "none", fontWeight: 700 }} label="Rates & HSN codes" />
-      </Tabs>
-
-      {view === 1 ? <GstSetup /> : <>
+      <>
       <Box sx={{ display: "flex", gap: 2, mb: 3, flexWrap: "wrap", alignItems: "center" }}>
         <TextField type="date" label="From" size="small" value={from}
           onChange={(e) => { setRegPage(1); setRange((x) => ({ ...x, from: e.target.value })); }} InputLabelProps={{ shrink: true }} />
@@ -482,7 +473,7 @@ export default function GstReport() {
           )}
         </>
       )}
-      </>}
+      </>
     </Box>
   );
 }

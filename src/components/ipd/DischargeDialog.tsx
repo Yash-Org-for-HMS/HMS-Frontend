@@ -126,7 +126,7 @@ export default function DischargeDialog({ open, onClose, onDone, admissionId }: 
   // Bed rent and nursing per run of one rate, named as the bill names them, so a
   // rate can be changed for this bill. Not while a package covers the room.
   const bedRates = bedSegments.flatMap((seg, si) => (seg.days > 0 ? (seg.runs ?? []) : []).flatMap((run, ri) => ([
-    { key: `BED:${si}:${ri}:RENT`, label: `Room rent - ${seg.label}`, rate: Number(run.rent), units: run.days, unit: seg.unit },
+    { key: `BED:${si}:${ri}:RENT`, label: `Room rent - ${seg.label}`, rate: Number(run.rent), units: run.days, unit: seg.unit, critical: !!seg.critical },
     { key: `BED:${si}:${ri}:NURSING`, label: `Nursing - ${seg.label}`, rate: Number(run.nursing), units: run.days, unit: seg.unit },
   ]).filter((r) => r.rate > 0)));
   const bedDelta = (kind: "RENT" | "NURSING") => bedRates.filter((r) => r.key.endsWith(kind) && changes[r.key]).reduce((s, r) => s + (changes[r.key].price - r.rate) * r.units, 0);
@@ -134,6 +134,13 @@ export default function DischargeDialog({ open, onClose, onDone, admissionId }: 
   const bedCharge = Number(detail?.estimatedBedCharge || 0) + bedDelta("RENT");
   // The nursing charge a bed tariff carries, billed per unit beside the rent.
   const nursingCharge = Number(detail?.estimatedNursingCharge || 0) + bedDelta("NURSING");
+  // GST on room rent over the daily limit (GST page > Rooms), as the bill charges
+  // it: worked out here from the rate the bill will use, so a rent changed on this
+  // screen moves it. With a package the server's figure (after cover) stands.
+  const rule = detail?.roomGstRule;
+  const roomGst = packageBedCovered > 0 || !rule ? Number(detail?.estimatedRoomGst || 0)
+    : bedRates.filter((r) => r.key.endsWith("RENT") && rule.enabled && (!r.unit || r.unit === "day") && !r.critical)
+      .reduce((s, r) => { const price = changes[r.key]?.price ?? r.rate; return s + (price > rule.dailyLimit ? Math.round(price * r.units * rule.taxPercent) / 100 : 0); }, 0);
   // Clinical charges (doctor visits / lab / radiology) accrued during the stay
   // that will roll onto the final bill - previewed so the total is honest.
   const pendingCharges: PendingCharge[] = detail?.pendingCharges || [];
@@ -171,7 +178,7 @@ export default function DischargeDialog({ open, onClose, onDone, admissionId }: 
   // authoritatively from the rate card.
   const pendingTax = pendingCharges.reduce((s, c) => s + changedTax(c), 0);
   const taxTotal = pendingTax + extras.reduce((s, e, i) => s + extraAmount(e, i) * ((e.taxPercent || 0) / 100), 0);
-  const total = bedCharge + nursingCharge - packageBedCovered + pendingTotal + extrasTotal + taxTotal;
+  const total = bedCharge + nursingCharge + roomGst - packageBedCovered + pendingTotal + extrasTotal + taxTotal;
   // A refund already asked for is promised away, so it is not used on the bill
   // (the server's completeDischarge takes it off the same way).
   const deposit = Math.max(0, Number(detail?.depositBalance || 0) - Number(detail?.refundPending || 0));
@@ -275,6 +282,12 @@ export default function DischargeDialog({ open, onClose, onDone, admissionId }: 
               <Box sx={{ display: "flex", justifyContent: "space-between", mt: 0.75 }}>
                 <Typography variant="body2" sx={{ color: "text.secondary" }}>Nursing charges (from the bed tariff)</Typography>
                 <Typography variant="body2" sx={{ fontWeight: 700 }}>{formatINR(nursingCharge)}</Typography>
+              </Box>
+            )}
+            {roomGst > 0 && (
+              <Box sx={{ display: "flex", justifyContent: "space-between", mt: 0.75 }}>
+                <Typography variant="body2" sx={{ color: "text.secondary" }}>GST on room rent ({rule?.taxPercent ?? 5}%, rooms over {formatINR(rule?.dailyLimit ?? 5000, 0)} a day)</Typography>
+                <Typography variant="body2" sx={{ fontWeight: 700 }}>{formatINR(roomGst)}</Typography>
               </Box>
             )}
             {packageBedCovered === 0 && bedRates.length > 0 && (

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
-import { Box, Typography, Table, TableHead, TableRow, TableCell, TableBody, TableContainer, CircularProgress, Alert, Select, MenuItem, TablePagination, Input } from "@mui/material";
+import { Box, Typography, Table, TableHead, TableRow, TableCell, TableBody, TableContainer, CircularProgress, Alert, TablePagination, Button } from "@mui/material";
+import { Link as RouterLink } from "react-router-dom";
 import { axiosInstance } from "@/api/axios";
 import { useToast } from "@/providers/ToastContext";
 import { getApiErrorMessage } from "@/utils/apiError";
@@ -16,7 +17,6 @@ import { shown, validPrice, HEAD, SCROLL_AREA } from "./types";
  */
 type Med = { medicineId: string; hospitalId: string | null; medicineCode: string; medicineName: string | null; genericName: string; sellingPrice: string | number; gstPercent: string | number };
 type Edit = { mrp?: string; gst?: string };
-const GST = [0, 5, 12, 18, 28];
 const PAGE = 50;
 
 export default function MedicinesView({ search, onDirty }: { search: string; onDirty: (n: number) => void }) {
@@ -92,11 +92,11 @@ export default function MedicinesView({ search, onDirty }: { search: string; onD
                       label={`${name(m)} MRP`} changed={e.mrp !== undefined && e.mrp !== shown(m.sellingPrice)} />
                   </TableCell>
                   <TableCell>
-                    <Select input={<Input disableUnderline disableInjectingGlobalStyles />} disabled={shared} value={e.gst ?? String(Number(m.gstPercent))} onChange={(ev) => setEdit(m, { gst: ev.target.value })}
-                      inputProps={{ "aria-label": `${name(m)} GST` }}
-                      sx={{ fontSize: 14, px: 0.75, borderRadius: 1.5, bgcolor: e.gst !== undefined && Number(e.gst) !== Number(m.gstPercent) ? "rgba(245, 158, 11, 0.14)" : "transparent" }}>
-                      {[...new Set([...GST, Number(m.gstPercent)])].sort((a, b) => a - b).map((g) => <MenuItem key={g} value={String(g)}>{g}%</MenuItem>)}
-                    </Select>
+                    {/* GST is set on the GST page only. */}
+                    <Button component={RouterLink} to={`/hospital/gst?list=medicines&q=${encodeURIComponent(name(m))}`} size="small" title="Change on the GST page"
+                      aria-label={`${name(m)} GST`} sx={{ textTransform: "none", minWidth: 0, px: 0.75, color: "text.primary", fontWeight: 500 }}>
+                      {Number(m.gstPercent)}%
+                    </Button>
                   </TableCell>
                 </TableRow>
               );

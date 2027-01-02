@@ -90,7 +90,6 @@ export default function ScheduleOfCharges() {
   const [structureItem, setStructureItem] = useState<Item | null>(null);
   const [packageItem, setPackageItem] = useState<Item | null>(null);
   const [catalogOpen, setCatalogOpen] = useState(false);
-  const [roomDialogOpen, setRoomDialogOpen] = useState(false);
   const [showEmpty, setShowEmpty] = useState(false);          // reveal the seeded, still-empty categories
   const [manageAnchor, setManageAnchor] = useState<null | HTMLElement>(null);
   // The price list on show: "" = Standard, else a payer rate list (an insurer's /
@@ -110,7 +109,7 @@ export default function ScheduleOfCharges() {
   });
 
   // Room classes drive the dynamic per-room pricing columns.
-  const { data: roomClasses = [], refetch: refetchRoomClasses } = useQuery<RoomClass[]>({
+  const { data: roomClasses = [] } = useQuery<RoomClass[]>({
     queryKey: ["soc-room-classes"],
     queryFn: async () => (await axiosInstance.get("/hospital/soc/room-classes")).data.data,
   });
@@ -254,8 +253,9 @@ export default function ScheduleOfCharges() {
               <MenuItem onClick={() => { setManageAnchor(null); setCatDialog({ mode: "add", parentId: null }); }}>
                 <AddRounded fontSize="small" sx={{ mr: 1.25, color: "text.secondary" }} /> New category
               </MenuItem>
-              <MenuItem onClick={() => { setManageAnchor(null); setRoomDialogOpen(true); }}>
-                <MeetingRoomRounded fontSize="small" sx={{ mr: 1.25, color: "text.secondary" }} /> Room classes &amp; pricing
+              {/* Room classes are added and renamed on Wards & beds, beside the beds that use them. */}
+              <MenuItem component={RouterLink} to="/hospital/facility-setup?roomClasses=1" onClick={() => setManageAnchor(null)}>
+                <MeetingRoomRounded fontSize="small" sx={{ mr: 1.25, color: "text.secondary" }} /> Room classes (on Wards &amp; beds)
               </MenuItem>
             </Menu>
           </>
@@ -515,9 +515,6 @@ export default function ScheduleOfCharges() {
           onClose={() => setItemDialog(null)}
           onDone={() => { setItemDialog(null); refetchItems(); refetch(); }}
         />
-      )}
-      {roomDialogOpen && (
-        <RoomClassesDialog roomClasses={roomClasses} onClose={() => setRoomDialogOpen(false)} onChanged={() => { refetchRoomClasses(); refetchItems(); }} />
       )}
       {historyItem && (
         <PriceHistoryDialog item={historyItem} onClose={() => setHistoryItem(null)} />
@@ -872,7 +869,7 @@ function ItemDialog({ mode, item, categoryId, categoryCode, categoryName, defaul
   useEffect(() => { let alive = true; loadSocCatalog().then((c) => { if (alive) setCatalog(c[categoryCode] || []); }); return () => { alive = false; }; }, [categoryCode]);
   const [code, setCode] = useState(item?.itemCode ?? "");
   const [price, setPrice] = useState(item ? String(item.price) : "");
-  // A new charge starts at the list's GST rate (set in the Price Book), if it has one.
+  // A new charge starts at the list's GST rate (set on the GST page), if it has one.
   const [tax, setTax] = useState(item ? (Number(item.taxPercent) > 0 ? String(item.taxPercent) : "") : defaultTax ? String(defaultTax) : "");
   const [hsn, setHsn] = useState(item?.hsnCode ?? "");
   const [unit, setUnit] = useState(item?.unit ?? "");
@@ -993,15 +990,19 @@ function ItemDialog({ mode, item, categoryId, categoryCode, categoryName, defaul
           </Stack>
           {priceLocked && (
             <>
-              <TextField label="HSN/SAC (optional)" value={hsn} onChange={(e) => setHsn(e.target.value)} fullWidth inputProps={{ maxLength: 10 }} />
               {!roomRent && (
                 <Typography variant="body2" sx={{ color: "text.secondary" }}>
                   {item?.priceAtBilling ? "OPD: typed at billing" : `OPD ₹${Number(item?.price ?? 0)}`}
                   {" · "}{item?.ipdPriceAtBilling ? "IPD: typed at billing" : item?.ipdPrice != null ? `IPD ₹${Number(item.ipdPrice)}` : "IPD: same as OPD"}
-                  {" · "}GST {Number(item?.taxPercent ?? 0)}%
+                  {" · "}GST {Number(item?.taxPercent ?? 0)}%{item?.hsnCode ? ` · HSN ${item.hsnCode}` : ""}
                   {item?.roomPrices?.length ? ` · ${item.roomPrices.length} room-class price${item.roomPrices.length === 1 ? "" : "s"}` : ""}
                 </Typography>
               )}
+              {/* GST and HSN are set on the GST page only. */}
+              <Alert severity="info" sx={{ alignItems: "center", py: 0.25 }}
+                action={<Button component={RouterLink} to={roomRent ? "/hospital/gst?list=rooms" : `/hospital/gst?list=${categoryId}&q=${encodeURIComponent(item?.itemName ?? "")}`} size="small" sx={{ textTransform: "none", fontWeight: 700, whiteSpace: "nowrap" }}>Open GST page</Button>}>
+                {roomRent ? "Room GST is set on the GST page, under Room rent." : "This charge's GST and HSN code are changed on the GST page."}
+              </Alert>
               <EditInPriceBook view={roomRent ? "__ROOM_RENT__" : categoryId} text={roomRent ? "Room rent is changed in the Price Book, under Room rent & nursing." : "This charge's prices are changed in the Price Book."} />
             </>
           )}
@@ -1021,7 +1022,7 @@ function ItemDialog({ mode, item, categoryId, categoryCode, categoryName, defaul
               InputProps={{ startAdornment: <InputAdornment position="start">₹</InputAdornment> }} />}
             <TextField label="Tax % (optional)" type="number" value={tax} onChange={(e) => setTax(e.target.value)} fullWidth disabled={roomRent}
               inputProps={{ min: 0, max: 100 }}
-              helperText={defaultTax != null && !item ? `This list's rate is ${defaultTax}%` : "0 / blank = GST-exempt"} />
+              helperText={defaultTax != null && !item ? `This list's rate is ${defaultTax}% · change later on the GST page` : "0 / blank = no GST · change later on the GST page"} />
             <TextField label="HSN/SAC (optional)" value={hsn} onChange={(e) => setHsn(e.target.value)} fullWidth
               inputProps={{ maxLength: 10 }} />
           </Stack>}
@@ -1069,69 +1070,6 @@ function ItemDialog({ mode, item, categoryId, categoryCode, categoryName, defaul
       <DialogActions sx={{ p: 2 }}>
         <Button color="inherit" onClick={onClose} disabled={saving}>Cancel</Button>
         <Button variant="contained" onClick={save} disabled={saving}>Save</Button>
-      </DialogActions>
-    </Dialog>
-  );
-}
-
-// ── Room classes manager (the pricing-matrix columns) ────────────────────────
-function RoomClassesDialog({ roomClasses, onClose, onChanged }: { roomClasses: RoomClass[]; onClose: () => void; onChanged: () => void }) {
-  const toast = useToast();
-  const confirm = useConfirm();
-  const [newName, setNewName] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  const add = async () => {
-    if (!newName.trim()) return;
-    setBusy(true);
-    try { await axiosInstance.post("/hospital/soc/room-classes", { name: newName.trim() }); setNewName(""); onChanged(); toast.success("Room class added"); }
-    catch (e) { toast.error(getApiErrorMessage(e, "Failed to add room class")); }
-    finally { setBusy(false); }
-  };
-  const toggle = async (rc: RoomClass) => {
-    try { await axiosInstance.put(`/hospital/soc/room-classes/${rc.roomClassId}`, { isActive: !rc.isActive }); onChanged(); }
-    catch (e) { toast.error(getApiErrorMessage(e, "Failed to update")); }
-  };
-  const rename = async (rc: RoomClass) => {
-    const name = window.prompt("Room class name", rc.name);
-    if (name == null || !name.trim() || name.trim() === rc.name) return;
-    try { await axiosInstance.put(`/hospital/soc/room-classes/${rc.roomClassId}`, { name: name.trim() }); onChanged(); }
-    catch (e) { toast.error(getApiErrorMessage(e, "Failed to rename")); }
-  };
-  const remove = async (rc: RoomClass) => {
-    const ok = await confirm({ title: "Delete room class?", message: `Delete "${rc.name}"? Any per-room prices set for this class will be removed (charges fall back to their base price).`, confirmText: "Delete", destructive: true });
-    if (!ok) return;
-    try { await axiosInstance.delete(`/hospital/soc/room-classes/${rc.roomClassId}`); onChanged(); toast.success("Room class deleted"); }
-    catch (e) { toast.error(getApiErrorMessage(e, "Failed to delete")); }
-  };
-
-  return (
-    <Dialog open onClose={onClose} maxWidth="xs" fullWidth>
-      <DialogTitle>Room Classes</DialogTitle>
-      <DialogContent>
-        <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mb: 1.5 }}>
-          Room classes are your IPD room tiers - each becomes a per-room IPD price column when adding a charge (e.g. General, Semi-Private, Private, Deluxe, ICU). OPD bills use the base price.
-        </Typography>
-        <Box sx={{ display: "flex", gap: 1, mb: 2 }}>
-          <TextField size="small" fullWidth placeholder="New room class name" value={newName}
-            onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") add(); }} />
-          <Button variant="contained" onClick={add} disabled={busy || !newName.trim()}>Add</Button>
-        </Box>
-        <Stack spacing={0.5}>
-          {roomClasses.length === 0 && <Typography variant="body2" sx={{ color: "text.secondary", textAlign: "center", py: 2 }}>No room classes yet.</Typography>}
-          {roomClasses.map((rc) => (
-            <Box key={rc.roomClassId} sx={{ display: "flex", alignItems: "center", gap: 1, py: 0.5, borderBottom: "1px solid", borderColor: "divider" }}>
-              <Typography sx={{ flex: 1, fontWeight: 600, color: rc.isActive ? "text.primary" : "text.disabled" }}>{rc.name}</Typography>
-              {!rc.isActive && <Chip label="Inactive" size="small" sx={{ height: 18, fontSize: "0.625rem" }} />}
-              <Tooltip title="Rename"><IconButton size="small" onClick={() => rename(rc)}><EditRounded fontSize="small" /></IconButton></Tooltip>
-              <Switch size="small" checked={rc.isActive} onChange={() => toggle(rc)} />
-              <Tooltip title="Delete"><IconButton size="small" onClick={() => remove(rc)}><DeleteRounded fontSize="small" sx={{ color: "error.main" }} /></IconButton></Tooltip>
-            </Box>
-          ))}
-        </Stack>
-      </DialogContent>
-      <DialogActions sx={{ p: 2 }}>
-        <Button variant="contained" onClick={onClose}>Done</Button>
       </DialogActions>
     </Dialog>
   );

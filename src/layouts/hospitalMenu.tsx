@@ -75,6 +75,7 @@ export const HOSPITAL_MENU: HospitalMenuEntry[] = [
   { text: "Pricing", icon: <PriceChangeRounded />, section: SET_UP, pages: [
     { text: "Schedule of Charges", path: "/hospital/soc", adminOnly: true },
     { text: "Price Book", path: "/hospital/price-book", adminOnly: true },
+    { text: "GST", path: "/hospital/gst", adminOnly: true },
     // Insurers, TPAs and schemes, and the rate list each bills by (backend: hospital admin only).
     { text: "Insurance & TPA", path: "/hospital/insurance", adminOnly: true, needs: ["H_ADMIN"] },
   ] },
@@ -155,6 +156,7 @@ const FIND_WORDS: Record<string, string> = {
   "/hospital/users": "login password user access roles permissions",
   "/hospital/soc": "rates prices charges tariff services lab radiology fees",
   "/hospital/price-book": "rates prices tariff",
+  "/hospital/gst": "gst tax hsn sac rate room rent",
   "/hospital/insurance": "tpa insurer rate list cashless claims corporate cghs",
   "/hospital/medicines": "drugs pharmacy formulary",
   "/hospital/vaccines": "immunisation immunization",

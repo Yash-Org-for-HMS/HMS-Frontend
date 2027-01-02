@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams, Link as RouterLink } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Box, Paper, Typography, Chip, TextField, MenuItem, Button, Table, TableHead,
   TableRow, TableCell, TableBody, TableContainer, Dialog, DialogTitle, DialogContent, DialogActions, Alert,
-  InputAdornment, Autocomplete, CircularProgress, Select, Input, TablePagination,
+  InputAdornment, Autocomplete, CircularProgress, TablePagination,
 } from "@mui/material";
 import { SearchRounded, FactCheckRounded, TableViewRounded } from "@mui/icons-material";
 import { axiosInstance } from "@/api/axios";
@@ -22,7 +22,6 @@ import MedicinesView from "./priceBook/MedicinesView";
 import VaccinesView from "./priceBook/VaccinesView";
 import RateCardView from "./priceBook/RateCardView";
 import ExcelDialog from "./priceBook/ExcelDialog";
-import CategoryGstDialog from "./priceBook/CategoryGstDialog";
 import PriceBookNav, { type NavGroup } from "./priceBook/PriceBookNav";
 import { type Category, type Item, type Branch, type RoomClass, type RateList, type Payer, type Edit, ROOM_RENT_ID, PRICE_BOOK_VIEW, HEAD, SCROLL_AREA, num, shown, validPrice } from "./priceBook/types";
 
@@ -40,7 +39,6 @@ import { type Category, type Item, type Branch, type RoomClass, type RateList, t
 
 type CheckResult = { itemName: string; side: string; typed: boolean; price?: number; taxPercent?: number; tax?: number; total?: number; why: string; notes: string[] };
 
-const GST_SLABS = [0, 5, 12, 18, 28];
 const PAGE_SIZE = 50;
 const head = HEAD;
 // Lists that are not Schedule of Charges categories.
@@ -92,7 +90,6 @@ export default function PriceBook() {
   const [checkOpen, setCheckOpen] = useState(false);
   const [specialItem, setSpecialItem] = useState<Item | null>(null);
   const [excelOpen, setExcelOpen] = useState(false);
-  const [gstOpen, setGstOpen] = useState(false);
   // Excel saves group prices: the hospital admin's.
   const { isOrgAdmin } = useHospitalAuth();
   // Unsaved changes inside the doctors / medicines / vaccines lists (they keep their own).
@@ -192,9 +189,10 @@ export default function PriceBook() {
                     : "GST is added on top. Grey IPD price = same as OPD."}
               </Typography>
             </Box>
-            {!ownView && !branchMode && isOrgAdmin && activeCategory && (
-              <Button size="small" variant="outlined" onClick={() => setGstOpen(true)} sx={{ textTransform: "none", whiteSpace: "nowrap" }}>
-                {activeCategory.defaultTaxPercent != null ? `List GST: ${num(activeCategory.defaultTaxPercent)}%` : "Set list GST"}
+            {/* GST is set on the GST page only; the Price Book shows it. */}
+            {!ownView && !branchMode && activeCategory && (
+              <Button size="small" variant="outlined" component={RouterLink} to={`/hospital/gst?list=${activeCategory.chargeCategoryId}`} sx={{ textTransform: "none", whiteSpace: "nowrap" }}>
+                Change GST
               </Button>
             )}
             {ownView !== ROOM_RENT_ID && (
@@ -233,7 +231,8 @@ export default function PriceBook() {
                     {!isLoading && !itemsFailed && rows.length === 0 && <TableRow><TableCell colSpan={5} sx={{ color: "text.secondary", py: 3 }}>{search ? `Nothing matches "${search}".` : "No items in this list."}</TableCell></TableRow>}
                     {pageRows.map((it) => (
                       <PriceRow key={it.chargeItemId} item={it} edit={edits[it.chargeItemId] ?? {}} branchId={branchMode ? branchId : null}
-                        onEdit={(p) => setEdit(it.chargeItemId, p)} onSpecial={() => setSpecialItem(it)} onRoomRent={() => switchCategory(ROOM_RENT_ID)} />
+                        onEdit={(p) => setEdit(it.chargeItemId, p)} onSpecial={() => setSpecialItem(it)} onRoomRent={() => switchCategory(ROOM_RENT_ID)}
+                        gstLink={it.itemType === "BED" ? "/hospital/gst?list=rooms" : `/hospital/gst?list=${activeCat}&q=${encodeURIComponent(it.itemName)}`} />
                     ))}
                   </TableBody>
                 </Table>
@@ -274,19 +273,13 @@ export default function PriceBook() {
       )}
       {checkOpen && <CheckPriceDialog branches={branches} onClose={() => setCheckOpen(false)} />}
       {excelOpen && <ExcelDialog onClose={() => setExcelOpen(false)} />}
-      {gstOpen && activeCategory && (
-        <CategoryGstDialog categoryId={activeCategory.chargeCategoryId} categoryName={activeCategory.categoryName}
-          current={activeCategory.defaultTaxPercent != null ? num(activeCategory.defaultTaxPercent) : null} items={items}
-          onClose={() => setGstOpen(false)}
-          onSaved={(msg) => { setGstOpen(false); qc.invalidateQueries({ queryKey: ["price-book-categories"] }); qc.invalidateQueries({ queryKey: ["price-book-items"] }); toast.success(msg); }} />
-      )}
     </Box>
   );
 }
 
 /** One row of inline prices. A grey value is the price that applies when the box is left empty. */
-function PriceRow({ item, edit, branchId, onEdit, onSpecial, onRoomRent }: {
-  item: Item; edit: Edit; branchId: string | null; onEdit: (p: Edit) => void; onSpecial: () => void; onRoomRent: () => void;
+function PriceRow({ item, edit, branchId, onEdit, onSpecial, onRoomRent, gstLink }: {
+  item: Item; edit: Edit; branchId: string | null; onEdit: (p: Edit) => void; onSpecial: () => void; onRoomRent: () => void; gstLink: string;
 }) {
   const roomRent = item.itemType === "BED";
   const typed = !!item.priceAtBilling;
@@ -331,11 +324,10 @@ function PriceRow({ item, edit, branchId, onEdit, onSpecial, onRoomRent }: {
           )}
           {!branchId && (
             <TableCell>
-              <Select input={<Input disableUnderline disableInjectingGlobalStyles />} value={edit.tax ?? String(num(item.taxPercent))} onChange={(e) => onEdit({ tax: e.target.value })}
-                inputProps={{ "aria-label": `${item.itemName} GST` }}
-                sx={{ fontSize: 14, px: 0.75, borderRadius: 1.5, bgcolor: edit.tax !== undefined ? "rgba(245, 158, 11, 0.14)" : "transparent", "&:hover": { bgcolor: "action.hover" } }}>
-                {[...new Set([...GST_SLABS, num(item.taxPercent)])].sort((a, b) => a - b).map((g) => <MenuItem key={g} value={String(g)}>{g}%</MenuItem>)}
-              </Select>
+              <Button component={RouterLink} to={gstLink} size="small" title="Change on the GST page" aria-label={`${item.itemName} GST`}
+                sx={{ textTransform: "none", minWidth: 0, px: 0.75, color: "text.primary", fontWeight: 500 }}>
+                {roomRent ? "Rooms" : `${num(item.taxPercent)}%`}
+              </Button>
             </TableCell>
           )}
           <TableCell>
